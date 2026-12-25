@@ -3,6 +3,7 @@
 #include <JuceHeader.h>
 #include <vector>
 #include <cmath>
+#include <cstring>
 
 // ============================================================================
 //  EL DIEZMADOR — bajar de 4x a la tasa de salida sin traerse el pliegue.
@@ -187,19 +188,71 @@ namespace Diezmador
 
     //  DIEZMA. `src` tiene `largoDeRender (salida, os)`; escribe `salida`.
     //
-    //  El bucle salta de `os` en `os` y aprovecha la simetria: la mitad de
-    //  multiplicaciones que taps.
+    //  El bucle aprovecha la simetria: la mitad de multiplicaciones que taps.
+    //
+    //  Y DE OCHO SALIDAS EN OCHO. Este filtro era la MITAD de lo que cuesta
+    //  sintetizar la fabrica -22 de 47 mil millones de instrucciones en el primer
+    //  arranque-, y sumado una salida detras de otra no se puede vectorizar: cada
+    //  suma espera a la anterior. Con ocho a la vez cada una lleva SU suma y en el
+    //  MISMO orden de siempre, asi que el resultado es el mismo bit a bit -que es
+    //  lo que manda aqui: un proyecto guardado no puede sonar distinto-. Las
+    //  muestras de una misma fase se ponen seguidas, y ya en doble precision.
+    //
+    //  Los pares van con el tipo vectorial de GCC y Clang, que es NEON en el
+    //  telefono y SSE2 en el escritorio: con un bucle normal el compilador
+    //  guardaba las ocho sumas en memoria en cada vuelta y no se ganaba nada.
     inline void diezma (const float* src, float* dst, int salida, int os = kOs) noexcept
     {
-        const auto& h = coeficientes (os);
-        const int mitad = mitadDe (os);
-        for (int n = 0; n < salida; ++n)
+        typedef double Par __attribute__ ((vector_size (16)));
+        const auto lee = [] (const double* d) noexcept { Par v; std::memcpy (&v, d, sizeof v); return v; };
+
+        constexpr int kTanda = 64, kJuntas = 8;
+        const double* h = coeficientes (os).data();
+        const int mitad = mitadDe (os), fila = 2 * mitad / os + kTanda + 1;
+        double fase[2 * (kTapsPatron / 2) + (kTanda + 1) * kOsPatron];
+
+        int n0 = 0;
+        for (; n0 + kJuntas <= salida; )
         {
-            const float* p = src + n * os;           // el centro cae en p[mitad]
-            double acc = (double) p[mitad] * h[(size_t) mitad];
+            const int m = juce::jmin (kTanda, salida - n0) / kJuntas * kJuntas;
+            const float* p = src + n0 * os;           // el centro de la primera cae en p[mitad]
+            const int total = (m - 1) * os + 2 * mitad + 1;
+            for (int k = 0; k < os; ++k)
+                for (int i = k, q = k * fila; i < total; i += os) fase[q++] = (double) p[i];
+
+            //  El sitio de la muestra i: su fase es la fila y va una mas alla cada
+            //  `os`. Hacia atras y hacia delante se anda la tabla, sin dividir.
+            for (int g = 0; g < m; g += kJuntas)
+            {
+                int ka = mitad % os, kb = ka;     // las dos fases
+                const double* c = fase + ka * fila + mitad / os + g;
+                const double* a = c;
+                const double* b = c;
+                const int vuelta = (os - 1) * fila - 1;
+                const Par h0 { h[mitad], h[mitad] };
+                Par s0 = lee (c) * h0, s1 = lee (c + 2) * h0, s2 = lee (c + 4) * h0, s3 = lee (c + 6) * h0;
+                for (int j = 1; j <= mitad; ++j)
+                {
+                    if (--ka < 0)   { ka = os - 1; a += vuelta; } else a -= fila;
+                    if (++kb == os) { kb = 0;      b -= vuelta; } else b += fila;
+                    const Par hj { h[mitad + j], h[mitad + j] };
+                    s0 += (lee (a)     + lee (b))     * hj;
+                    s1 += (lee (a + 2) + lee (b + 2)) * hj;
+                    s2 += (lee (a + 4) + lee (b + 4)) * hj;
+                    s3 += (lee (a + 6) + lee (b + 6)) * hj;
+                }
+                const Par todas[4] { s0, s1, s2, s3 };
+                for (int l = 0; l < kJuntas; ++l) dst[n0 + g + l] = (float) todas[l / 2][l % 2];
+            }
+            n0 += m;
+        }
+        for (; n0 < salida; ++n0)                     // las que no llegan a ocho
+        {
+            const float* p = src + n0 * os;
+            double acc = (double) p[mitad] * h[mitad];
             for (int j = 1; j <= mitad; ++j)
-                acc += ((double) p[mitad - j] + (double) p[mitad + j]) * h[(size_t) (mitad + j)];
-            dst[n] = (float) acc;
+                acc += ((double) p[mitad - j] + (double) p[mitad + j]) * h[mitad + j];
+            dst[n0] = (float) acc;
         }
     }
 }

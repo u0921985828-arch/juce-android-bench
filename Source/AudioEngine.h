@@ -1694,9 +1694,9 @@ public:
     //  que era una para las treinta y dos tiras; desde que el delay es de cada
     //  canal escriben la del cero, que es donde `enCanalCero` pone los pads y
     //  por tanto lo mismo que hacian. Otro canal va por `setFxParam`.
-    void setDlyTime  (float ms)  noexcept { fxP[0][kFxDly][0].store (ms, std::memory_order_relaxed); }
-    void setDlyFb    (float f)    noexcept { fxP[0][kFxDly][1].store (f,  std::memory_order_relaxed); }
-    void setDlyMix   (float m)    noexcept { fxP[0][kFxDly][2].store (m,  std::memory_order_relaxed); }
+    void setDlyTime  (float ms)  noexcept { fxP[0][kFxDly][0].store (ms, std::memory_order_relaxed); tocaCanal (0); }
+    void setDlyFb    (float f)    noexcept { fxP[0][kFxDly][1].store (f,  std::memory_order_relaxed); tocaCanal (0); }
+    void setDlyMix   (float m)    noexcept { fxP[0][kFxDly][2].store (m,  std::memory_order_relaxed); tocaCanal (0); }
     //  Para el banco: lo que la automatizacion acaba de escribir. Sin un
     //  getter, «el evento llego» solo se puede mirar por el sonido, y ahi un
     //  cambio de mezcla del delay tarda su cola en notarse.
@@ -1859,7 +1859,7 @@ public:
     bool getLiveQuantise() const noexcept { return liveQuant.load (std::memory_order_relaxed); }
 
     void setFltSweep (int canal, float s) noexcept
-    { fxParamDe (canal, kFxFlt, 0).store (s, std::memory_order_relaxed); }
+    { fxParamDe (canal, kFxFlt, 0).store (s, std::memory_order_relaxed); tocaCanal (canal); }
 
     //  DONDE CAE EL BARRIDO, escrito UNA vez.
     //
@@ -2242,6 +2242,8 @@ public:
         if (v > 0.0f && fxEsEnvio[fx]) reservaMesa (canal);
         canalSend[(size_t) canal][(size_t) fx].store (juce::jlimit (0.0f, 1.0f, v),
                                                       std::memory_order_relaxed);
+        cadenaTocada.store (true, std::memory_order_release);
+        tocaCanal (canal);
         refrescaSendMask();
     }
 
@@ -2266,6 +2268,7 @@ public:
         v = juce::jlimit (0.0f, 1.0f, v);
         if (v > 0.0f && llegaEnvio (hacia, desde)) return false;
         canalEnvio[(size_t) desde][(size_t) hacia].store (v, std::memory_order_relaxed);
+        envioTocado.store (true, std::memory_order_release);
         return true;
     }
     float getCanalEnvio (int desde, int hacia) const noexcept
@@ -2440,9 +2443,9 @@ public:
     }
 
     //  Del canal cero, por lo mismo que `setDlyTime`.
-    void setRevSize (float s) noexcept { fxP[0][kFxRev][0].store (s, std::memory_order_relaxed); }
-    void setRevDamp (float d) noexcept { fxP[0][kFxRev][1].store (d, std::memory_order_relaxed); }
-    void setRevMix  (float m) noexcept { fxP[0][kFxRev][2].store (m, std::memory_order_relaxed); }
+    void setRevSize (float s) noexcept { fxP[0][kFxRev][0].store (s, std::memory_order_relaxed); tocaCanal (0); }
+    void setRevDamp (float d) noexcept { fxP[0][kFxRev][1].store (d, std::memory_order_relaxed); tocaCanal (0); }
+    void setRevMix  (float m) noexcept { fxP[0][kFxRev][2].store (m, std::memory_order_relaxed); tocaCanal (0); }
 
     //  EL EQ. Sus diez numeros no pasan por atomicos uno a uno: `Eq5` guarda
     //  los cinco pares y una bandera `sucio`, y el hilo de audio recalcula los
@@ -2461,7 +2464,7 @@ public:
     void  setGeqBanda (int canal, int b, float dB) noexcept { insDe (canal).geqFx.ponBanda (b, dB); }
     float getGeqBanda (int canal, int b) const noexcept     { return insDe (canal).geqFx.banda (b); }
     void setEqMix   (int canal, float m) noexcept
-    { fxParamDe (canal, kFxEq, 2).store (m, std::memory_order_relaxed); }
+    { fxParamDe (canal, kFxEq, 2).store (m, std::memory_order_relaxed); tocaCanal (canal); }
     // How much silence a bounce must keep past the last note so the tail is
     // not guillotined. Only AUDIBLE stages count — a ten-second delay with
     // its mix at zero must not pad every export.
@@ -2606,6 +2609,13 @@ public:
     static constexpr int kMaxScopeColumns = 256;
 
     // --- Output peak meters (message thread): max |sample| since last read ---
+    //  reposo#: si hay algo que ver, SIN gastarlo: los dos de abajo y `fetchTriggered` vacian lo que leen.
+    bool haySenalQueVer() const noexcept
+    {
+        return triggeredMask.load (std::memory_order_relaxed) != 0
+            || outPeakL.load (std::memory_order_relaxed) >= 0.004f
+            || outPeakR.load (std::memory_order_relaxed) >= 0.004f;
+    }
     float readOutPeakL() noexcept { return outPeakL.exchange (0.0f, std::memory_order_relaxed); }
     float readOutPeakR() noexcept { return outPeakR.exchange (0.0f, std::memory_order_relaxed); }
 
@@ -4131,6 +4141,7 @@ private:
 
     struct Mezcla
     {
+        std::uint32_t canalFed = 0;   // cpu#vela: los canales a los que les entra algo este bloque
         juce::AudioBuffer<float>* out = nullptr;
         int startSample = 0, numSamples = 0, busChans = 0;
         float kSend = 0.0f;
@@ -4680,6 +4691,7 @@ private:
     struct Ruta { int desde = 0, hacia = 0; float g0 = 0.0f, g1 = 0.0f; };
     std::array<Ruta, (size_t) (kNumCanales * kNumCanales)> rutas {};
     int numRutas = 0, profMax = 0;
+    bool rutasVivas = false;   // cpu#vela
     std::array<int, kNumCanales> profCanal {};
     std::array<float, kNumCanales> smRetCan {};
     std::array<bool, kNumCanales> retVivo {};
@@ -4789,6 +4801,41 @@ private:
     //  KiB, y se reserva en `prepareToPlay` como todo lo demas.
     std::array<juce::AudioBuffer<float>, kNumCanales> secoDeCanal;
     std::array<bool, kNumBuses> busRinging {};
+
+    //  ============================================================
+    //  cpu#vela: UN CANAL CALLADO SE DUERME
+    //  ============================================================
+    //
+    //  Medido con callgrind sobre la fila «silencio»: 154 000 instrucciones por
+    //  bloque sin una sola voz viva, y el nueve por ciento de la sesion de verdad.
+    //  Los treinta y dos canales corrian cada bloque las treinta y nueve cabeceras
+    //  de etapa -suavizar mandos que nadie mueve, dos tangentes por filtro- y la
+    //  cadena y la tabla de rutas se recalculaban enteras sin que nadie las tocara.
+    //
+    //  Un canal sin nada que entre ni que suene solo hace una cosa: acercar sus
+    //  suavizados al mando. A los 333 ms ese acercamiento es menor que un bit y ya
+    //  no cambia nada, asi que correrlo o no correrlo da LO MISMO, bit a bit. Se
+    //  le da un segundo de vela y se deja de correr hasta que le entre senal o
+    //  alguien le mueva un mando. El tempo, el tamano del bloque y la calidad
+    //  despiertan a todos, que es lo unico que comparten.
+    static constexpr double kVelaSeg = 1.0;
+    std::array<std::atomic<bool>, kNumCanales> canalTocado {};
+    std::atomic<bool> cadenaTocada { true }, envioTocado { true };
+    std::array<int, kNumCanales> canalVela {};
+    std::uint32_t canalSuena = 0;                 // con algun bus sonando de cola
+    int    velaBloque = 0, velaCalidad = -1;
+    double velaNegra = 0.0;
+    void tocaCanal (int c) noexcept
+    {
+        if (tieneCanal (c)) canalTocado[(size_t) c].store (true, std::memory_order_release);
+        else for (auto& t : canalTocado) t.store (true, std::memory_order_release);
+    }
+    void despiertaTodo() noexcept
+    {
+        tocaCanal (-1);
+        cadenaTocada.store (true, std::memory_order_release);
+        envioTocado.store (true, std::memory_order_release);
+    }
     juce::AudioBuffer<float> padScratch;
 
     // Scope ring (post-FX mono), written by the audio thread.

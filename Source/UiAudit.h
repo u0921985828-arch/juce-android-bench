@@ -66,7 +66,12 @@
 // ============================================================================
 namespace UiAudit
 {
-    inline bool enabled()  { return juce::SystemStats::getEnvironmentVariable ("ZATI_AUDIT", {}).isNotEmpty(); }
+    //  rendimiento#15: una vez, que se pregunta desde los `paint` y cada lectura creaba dos cadenas.
+    inline bool enabled()
+    {
+        static const bool e = juce::SystemStats::getEnvironmentVariable ("ZATI_AUDIT", {}).isNotEmpty();
+        return e;
+    }
 
     inline juce::String env (const char* k) { return juce::SystemStats::getEnvironmentVariable (k, {}); }
 

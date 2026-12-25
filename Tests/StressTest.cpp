@@ -6494,6 +6494,95 @@ int main()
                      ok ? "OK" : zatiFalla());
     }
 
+    //  LO QUE UN CANAL MANDA A OTRO VIAJA AL REBOTE.
+    //
+    //  No viajaba: con la reverb puesta en un canal de retorno, la cancion
+    //  exportada salia sin reverb. Con DOS cifras: igual que el original y
+    //  distinta de un motor sin el envio, que un codigo que lo ignorase en los
+    //  dos lados cumpliria la primera.
+    {
+        auto siembra = [] (AudioEngine& e, bool conEnvio)
+        {
+            e.prepareToPlay (48000.0, 256); e.setPolyphony (16, 4);
+            e.setPadCanal (0, 0); e.setPadGain (0, 0.7f);
+            e.publishSample (0, makeSample (48000.0, 0.15, 440.0f));
+            e.setCanalSend (9, AudioEngine::kFxRev, 1.0f);
+            if (conEnvio) e.setCanalEnvio (0, 9, 0.8f);
+        };
+        auto suena = [] (AudioEngine& e, std::vector<float>& out)
+        {
+            juce::AudioBuffer<float> b (2, 256);
+            for (int i = 0; i < 300; ++i)
+            {
+                if (i == 100) e.postNoteOn (0, 1.0f);
+                b.clear(); e.renderNextBlock (b, 0, 256);
+                for (int n = 0; n < 256; ++n) out.push_back (b.getSample (0, n));
+            }
+        };
+        const auto a = std::make_unique<AudioEngine>(), r = std::make_unique<AudioEngine>(), c = std::make_unique<AudioEngine>();
+        siembra (*a, true); siembra (*r, false); siembra (*c, false);
+        r->copyStateFrom (*a);
+        std::vector<float> va, vr, vc;
+        suena (*a, va); suena (*r, vr); suena (*c, vc);
+        int difA = 0, difC = 0;
+        for (size_t i = 0; i < vr.size(); ++i)
+        {
+            if (! juce::exactlyEqual (vr[i], va[i])) ++difA;
+            if (! juce::exactlyEqual (vr[i], vc[i])) ++difC;
+        }
+        const bool ok = difA == 0 && difC > 1000;
+        std::printf ("%-34s %d contra el original, %d contra uno sin envio   %s\n",
+                     "el envio entre canales va al rebote", difA, difC, ok ? "OK" : zatiFalla());
+    }
+
+    //  cpu#vela: UN CANAL DORMIDO SUENA COMO UNO QUE NO DURMIO, BIT A BIT.
+    //
+    //  El mismo guion en dos motores, y al segundo se le toca un envio con su
+    //  mismo valor en cada bloque, que es lo que lo tiene despierto siempre. El
+    //  pad entra en el canal al final: con uno dentro y un efecto puesto el
+    //  canal no se duerme nunca. La primera entrada pilla el mando recien
+    //  movido y luego callado -una vela corta lo congela a medio camino- y la
+    //  segunda un mando movido con el canal ya dormido, que sin el aviso entra
+    //  con el valor viejo.
+    {
+        auto corre = [] (bool despierto, bool dormidoYa, std::vector<float>& out)
+        {
+            const auto monton = std::make_unique<AudioEngine>();
+            AudioEngine& e = *monton;
+            e.prepareToPlay (48000.0, 256); e.setPolyphony (16, 4);
+            e.setPadCanal (0, AudioEngine::kSinCanal); e.setPadGain (0, 0.7f);
+            e.publishSample (0, makeSample (48000.0, 0.15, 440.0f));
+            e.setCanalSend (1, AudioEngine::kFxFlt, 1.0f);
+            e.setFxParam (1, AudioEngine::kFxFlt, 2, 1.0f);
+            juce::AudioBuffer<float> b (2, 256);
+            const int seg = 48000 / 256;
+            for (int i = 0; i < 3 * seg; ++i)
+            {
+                if (despierto) e.setCanalSend (1, AudioEngine::kFxFlt, 1.0f);
+                if (i == (dormidoYa ? 2 * seg - 40 : seg / 2)) e.setFxParam (1, AudioEngine::kFxFlt, 0, -0.6f);
+                if (i == 2 * seg) { e.setPadCanal (0, 1); e.postNoteOn (0, 1.0f); }
+                b.clear(); e.renderNextBlock (b, 0, 256);
+                for (int n = 0; n < 256; ++n) out.push_back (b.getSample (0, n));
+            }
+        };
+        int dif[2] = { 0, 0 }; float pico = 1.0f;
+        for (int caso = 0; caso < 2; ++caso)
+        {
+            std::vector<float> duerme, vela;
+            corre (false, caso == 1, duerme); corre (true, caso == 1, vela);
+            float mio = 0.0f;
+            for (size_t i = 0; i < duerme.size(); ++i)
+            {
+                if (! juce::exactlyEqual (duerme[i], vela[i])) ++dif[caso];
+                mio = juce::jmax (mio, std::abs (duerme[i]));
+            }
+            pico = juce::jmin (pico, mio);
+        }
+        const bool ok = dif[0] == 0 && dif[1] == 0 && pico > 0.05f;
+        std::printf ("%-34s %d y %d muestras distintas, pico %.2f   %s\n",
+                     "un canal dormido no se nota", dif[0], dif[1], (double) pico, ok ? "OK" : zatiFalla());
+    }
+
     //  LS9 el ancho estereo del pad viaja al motor de exportar.
     {
         const auto monton_a = std::make_unique<AudioEngine>();

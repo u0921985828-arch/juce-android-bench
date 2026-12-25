@@ -134,6 +134,7 @@ public:
         }
 
         const bool silent = (pk <= 0.0f && peak < 0.0005f);
+        vivo = ! silent || movio;   // reposo#
         if (silent && wasSilent && ! movio) return;
 
         wasSilent = silent;
@@ -158,6 +159,7 @@ public:
         return m;
     }
 
+    bool   sigueVivo()   const noexcept { return vivo; }   // reposo#
     float  nivelAguja()  const noexcept { return peak; }
     double avisoClipMs() const noexcept { return clipMs; }
 
@@ -699,6 +701,7 @@ private:
     int          canalNum { -1 };
     float        canalVu  { 0.0f };
     bool         wasSilent { false };
+    bool         vivo { true };   // reposo#: aun cae algo
     juce::String readout { "ZATI" };
     float        dragFromX { -1.0f };
 };

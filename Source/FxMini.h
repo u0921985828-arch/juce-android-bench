@@ -97,7 +97,7 @@ public:
         bool movio = false;
         for (int i = 0; i < kPuntos && ! movio; ++i)
             movio = std::abs (curva[(size_t) i] - pintado[(size_t) i]) > 0.004f;
-        if (! movio) return;
+        if (! movio) { curva = pintado; return; }   // y se queda la pintada, o un repintado ajeno sacaria la otra a trozos
 
         pintado = curva;
         repaint();

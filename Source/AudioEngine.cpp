@@ -261,6 +261,8 @@ void AudioEngine::prepareToPlay (double sampleRate, int maxBlockSize, int inputC
     for (auto& b : salidaDeCanal) { b.setSize (2, juce::jmax (1, maxBlock)); b.clear(); }
     entradaRet.setSize (2, juce::jmax (1, maxBlock));
     busRinging.fill (false);
+    canalSuena = 0;
+    despiertaTodo();   // cpu#vela
 
     //  LA LINEA DEL DELAY, LA DEL AMBIENTE, LA DEL PING-PONG Y LA SALA ya no
     //  se preparan aqui para todos: son de cada canal y se reservan cuando un
@@ -1160,7 +1162,7 @@ void AudioEngine::renderNextBlock (juce::AudioBuffer<float>& out,
     };
 
     //  cpu#cadena: las dieciseis listas de la cadena, una vez por bloque.
-    recalculaCadenas();
+    if (cadenaTocada.exchange (false, std::memory_order_acquire)) recalculaCadenas();   // cpu#vela
     faseGanancias (mz); marca();
     faseEventos(); marca();
     faseSecuenciador (mz); marca();
@@ -1209,6 +1211,9 @@ void AudioEngine::faseGanancias (Mezcla& mz) noexcept
     enviaCanal.fill (false);
     profCanal.fill (0);
     const float kBlock = 1.0f - std::exp ((float) -numSamples / (0.020f * (float) systemSampleRate));
+    //  cpu#vela: la tabla entera solo cuando alguien toca una ruta; quieta y sin ninguna viva no hay nada que leer.
+    const bool miraRutas = envioTocado.exchange (false, std::memory_order_acquire) || rutasVivas;
+    if (miraRutas)
     for (int c = 0; c < kNumCanales; ++c)
         for (int d = 0; d < kNumCanales; ++d)
         {
@@ -1222,6 +1227,7 @@ void AudioEngine::faseGanancias (Mezcla& mz) noexcept
             rutas[(size_t) numRutas++] = { c, d, g0, g1 };
             enviaCanal[(size_t) c] = true;
         }
+    rutasVivas = numRutas > 0;
     if (numRutas > 0)
     {
         hayEnvios = true;
@@ -1377,7 +1383,7 @@ void AudioEngine::faseGanancias (Mezcla& mz) noexcept
             sm += kSend * (target - sm);
             const float g = (sm < 0.0005f && target < 0.0005f) ? 0.0f : sm;
             sendGain[p][f] = g * smCan;
-            if (sendGain[p][f] > 0.0f) { any = true; busFed[(size_t) busDe (canal, f)] = true; }
+            if (sendGain[p][f] > 0.0f) { any = true; busFed[(size_t) busDe (canal, f)] = true; mz.canalFed |= 1u << (unsigned) canal; }
             if (! juce::exactlyEqual (sm, 0.0f)) hot = true;      // aun no ha terminado de bajar
             //  Y EL SECO SE LO LLEVA LA CADENA ENTERA: lo que entra en el primer
             //  eslabon deja de ir por el camino seco, porque va a salir por el
@@ -1391,9 +1397,15 @@ void AudioEngine::faseGanancias (Mezcla& mz) noexcept
         smSendHot[(size_t) p] = hot;
     }
 
-    for (int b = 0; b < kNumBuses; ++b)
-        if (busFed[b] || busRinging[(size_t) b])
-            fxBus[(size_t) b].clear (startSample, numSamples);
+    //  cpu#vela: solo los canales con algo dentro; los buses de los demas nadie los lee.
+    const std::uint32_t conAlgo = mz.canalFed | canalSuena;
+    for (int c = 0; c < kNumCanales; ++c)
+        if ((conAlgo >> (unsigned) c) & 1u)
+            for (int f = 0; f < kNumFx; ++f)
+            {
+                const auto b = (size_t) busDe (c, f);
+                if (busFed[b] || busRinging[b]) fxBus[b].clear (startSample, numSamples);
+            }
 }
 
 void AudioEngine::renderVoices (Mezcla& mz, int s, int nn) noexcept
@@ -2292,6 +2304,18 @@ void AudioEngine::faseBuses (Mezcla& mz) noexcept
     {
         const int chans = busChans;
 
+        //  cpu#vela: lo que despierta a un canal. Lo compartido se compara, que asi
+        //  no hay que acordarse de avisar en cada sitio que mueve el tempo.
+        {
+            const int cal = calidad.load (std::memory_order_relaxed);
+            const double negra = negrasPorMuestraInv();
+            const bool todos = numSamples != velaBloque || cal != velaCalidad || ! juce::exactlyEqual (negra, velaNegra);
+            velaBloque = numSamples; velaCalidad = cal; velaNegra = negra;
+            for (int c = 0; c < kNumCanales; ++c)
+                if (canalTocado[(size_t) c].exchange (false, std::memory_order_acquire) || todos)
+                    canalVela[(size_t) c] = (int) (kVelaSeg * systemSampleRate);
+        }
+
         // Block-rate smoothing coefficient for a ~20 ms time constant.
         const float kBlock = 1.0f - std::exp ((float) -numSamples / (0.020f * (float) systemSampleRate));
         //  Y el de ~20 ms POR MUESTRA, para el tiempo de DLY y PNG. Uno y no
@@ -2792,9 +2816,15 @@ void AudioEngine::faseBuses (Mezcla& mz) noexcept
                     secoDeCanal[(size_t) R].copyFrom (ch, startSample, fxBus[b], ch, startSample, numSamples);
                 }
                 busFed[b] = true;
+                mz.canalFed |= 1u << (unsigned) R;
             }
+        //  cpu#vela: quien corre en esta pasada. Ver `kVelaSeg`.
+        std::uint32_t despiertos = mz.canalFed | canalSuena;
+        for (int c = 0; c < kNumCanales; ++c)
+            if (canalVela[(size_t) c] > 0) despiertos |= 1u << (unsigned) c;
         for (int canal = 0; canal < kNumCanales; ++canal)
         {
+            if (((despiertos >> (unsigned) canal) & 1u) == 0) continue;       // cpu#vela
             if (hayEnvios && profCanal[(size_t) canal] != pasada) continue;   // efectos#rutas: cada canal en la pasada de su nivel
             canalEtapa = canal;
             Inserto& I = ins[(size_t) canal];
@@ -3069,6 +3099,7 @@ void AudioEngine::faseBuses (Mezcla& mz) noexcept
         //  muestra a la de antes. Esa es la fila de control del banco.
         for (int canal = 0; canal < kNumCanales; ++canal)
         {
+            if (((despiertos >> (unsigned) canal) & 1u) == 0) continue;       // cpu#vela
             if (hayEnvios && profCanal[(size_t) canal] != pasada) continue;   // efectos#rutas: cada canal en la pasada de su nivel
             canalEtapa = canal;
             Inserto& I = ins[(size_t) canal];
@@ -3144,6 +3175,7 @@ void AudioEngine::faseBuses (Mezcla& mz) noexcept
         //  Ver `fxPorCanal`.
         for (int canal = 0; canal < kNumCanales; ++canal)
         {
+            if (((despiertos >> (unsigned) canal) & 1u) == 0) continue;       // cpu#vela
             if (hayEnvios && profCanal[(size_t) canal] != pasada) continue;   // efectos#rutas: cada canal en la pasada de su nivel
             canalEtapa = canal;
             Inserto& I = ins[(size_t) canal];
@@ -3474,6 +3506,7 @@ void AudioEngine::faseBuses (Mezcla& mz) noexcept
         //  muestra a la de antes. Esa es la fila de control del banco.
         for (int canal = 0; canal < kNumCanales; ++canal)
         {
+            if (((despiertos >> (unsigned) canal) & 1u) == 0) continue;       // cpu#vela
             if (hayEnvios && profCanal[(size_t) canal] != pasada) continue;   // efectos#rutas: cada canal en la pasada de su nivel
             canalEtapa = canal;
             Inserto& I = ins[(size_t) canal];
@@ -4954,6 +4987,22 @@ void AudioEngine::faseBuses (Mezcla& mz) noexcept
         canalEtapa = 0;
         }
 
+        //  cpu#vela: quien sigue sonando de cola, y cuanta vela le queda a cada uno.
+        for (int c = 0; c < kNumCanales; ++c)
+        {
+            const std::uint32_t bit = 1u << (unsigned) c;
+            const bool conAlgo = ((mz.canalFed | canalSuena) & bit) != 0;
+            if (! conAlgo)
+            {
+                canalVela[(size_t) c] = juce::jmax (0, canalVela[(size_t) c] - numSamples);
+                continue;
+            }
+            canalVela[(size_t) c] = (int) (kVelaSeg * systemSampleRate);
+            bool suena = false;
+            for (int f = 0; f < kNumFx && ! suena; ++f) suena = busRinging[(size_t) busDe (c, f)];
+            if (suena) canalSuena |= bit; else canalSuena &= ~bit;
+        }
+
         //  EL ANILLO DEL VISOR SE VACIA CUANDO EL EFECTO MIRADO NO SACA NADA.
         //
         //  `mirPre` y `mirPost` solo se escriben mientras la etapa corre, y el
@@ -5876,6 +5925,7 @@ void AudioEngine::setFxParam (int canal, int fx, int par, float v) noexcept
     //  hay una segunda copia de esa condicion.
     fxParamDe (canal, fx, par).store (par == 2 ? juce::jlimit (0.0f, 1.0f, v) : v,
                                       std::memory_order_relaxed);
+    tocaCanal (canalDeParam (canal, fx));   // cpu#vela
 
     if (fx == kFxEq)
     {
@@ -6798,6 +6848,14 @@ void AudioEngine::copyStateFrom (const AudioEngine& s) noexcept
     //  uso, y sin `canalSend` saldria sin ninguno.
     copyArr (padCanal,  s.padCanal);
     for (size_t i = 0; i < canalSend.size(); ++i) copyArr (canalSend[i], s.canalSend[i]);
+    //  Y LO QUE UN CANAL MANDA A OTRO, que no viajaba: la exportacion salia sin
+    //  los retornos, o sea sin la reverb de quien la tuviera en uno. El suavizado
+    //  va con ella, que el rebote no puede empezar abriendo un envio.
+    for (size_t i = 0; i < canalEnvio.size(); ++i) copyArr (canalEnvio[i], s.canalEnvio[i]);
+    for (size_t i = 0; i < canalEnvio.size(); ++i)
+        for (size_t j = 0; j < canalEnvio[i].size(); ++j)
+            smEnv[i][j] = canalEnvio[i][j].load (std::memory_order_relaxed);
+    despiertaTodo();
     copyArr (canalGain, s.canalGain);
     copyArr (canalMute, s.canalMute);
     copyArr (canalSolo, s.canalSolo);

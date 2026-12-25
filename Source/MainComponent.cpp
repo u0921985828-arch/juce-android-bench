@@ -74,20 +74,47 @@ public:
             for (const auto& r : sucio)
                 enAparato.add ((r.toFloat() * esc).getSmallestIntegerContainer());
 
-            juce::Graphics ig (imagen);
-            ig.reduceClipRegion (enAparato);
-            if (! duena.isOpaque())
+            //  UNA PASADA POR RECTANGULO, si son pocos. pintar#pasadas
+            //
+            //  Con varios en el mismo recorte, JUCE rasteriza cada forma entera y
+            //  le EXCLUYE despues, linea a linea, todo lo que no esta en ninguno:
+            //  con el cristal y tres pads destellando, un quinto de lo que cuesta
+            //  un cuadro sonando se iba en `EdgeTable::excludeRectangle`. Con un
+            //  rectangulo solo no hay nada que excluir, y lo que no lo toca ni se
+            //  rasteriza -ver los `ve` de `MainComponent::paint`-. Son rectangulos
+            //  disjuntos en pixeles enteros, asi que sale lo mismo pixel a pixel.
+            const auto pasa = [this, esc] (const juce::RectangleList<int>& recorte, long long area)
             {
-                ig.getInternalContext().setFill (juce::Colours::transparentBlack);
-                ig.getInternalContext().fillRect (imagen.getBounds(), true);
-                ig.getInternalContext().setFill (juce::Colours::black);
+                juce::Graphics ig (imagen);
+                ig.reduceClipRegion (recorte);
+                if (! duena.isOpaque())
+                {
+                    ig.getInternalContext().setFill (juce::Colours::transparentBlack);
+                    ig.getInternalContext().fillRect (imagen.getBounds(), true);
+                    ig.getInternalContext().setFill (juce::Colours::black);
+                }
+                ig.addTransform (juce::AffineTransform::scale (esc));
+                UiAudit::areaRecorte = area;
+                duena.paintEntireComponent (ig, true);
+                UiAudit::areaRecorte = -1;
+            };
+            const auto areaDe = [esc] (juce::Rectangle<int> r)
+            { return (long long) std::llround ((double) r.getWidth() * (double) r.getHeight() / ((double) esc * (double) esc)); };
+
+            enAparato.consolidate();
+            if (enAparato.getNumRectangles() <= kPasadasMax)
+            {
+                const int antes = UiAudit::fondosPintados;
+                for (const auto& r : enAparato)
+                    pasa (juce::RectangleList<int> (r), areaDe (r));
+                UiAudit::fondosPintados = juce::jmin (UiAudit::fondosPintados, antes + 1);   // el cuadro es uno
             }
-            ig.addTransform (juce::AffineTransform::scale (esc));
-            long long area = 0;
-            for (const auto& r : sucio) area += (long long) r.getWidth() * (long long) r.getHeight();
-            UiAudit::areaRecorte = area;
-            duena.paintEntireComponent (ig, true);
-            UiAudit::areaRecorte = -1;
+            else
+            {
+                long long area = 0;
+                for (const auto& r : enAparato) area += areaDe (r);
+                pasa (enAparato, area);
+            }
             sucio.clear();
         }
 
@@ -117,6 +144,8 @@ public:
     void releaseResources() override                              { imagen = {}; }
 
 private:
+    //  A partir de aqui, repetir la cara cuesta mas que excluir.
+    static constexpr int kPasadasMax = 10;
     juce::Component& duena;
     juce::Image imagen;
     juce::RectangleList<int> sucio;
@@ -511,7 +540,10 @@ MainComponent::MainComponent()
 
     //  Ver `OidoDeToques`: cada dedo que se levanta deja el estado encargado.
     oidoDeToques.alSoltar = [this] { estadoTrasToqueMs = kEstadoTrasToqueMs; };
-    juce::Desktop::getInstance().addGlobalMouseListener (&oidoDeToques);
+    oidoDeToques.alTocar  = [this] { toqueUltimoMs = juce::Time::getMillisecondCounterHiRes(); };
+    //  rendimiento#5: en el arbol y no en `Desktop`: con un oyente global JUCE
+    //  sondea el puntero diez veces por segundo mientras la app viva.
+    addMouseListener (&oidoDeToques, true);
 
     //  Ver textoInvalidoConserva: todos los mandos de la cara y de las fichas.
     textoInvalidoConserva (*this);
@@ -9644,7 +9676,7 @@ void MainComponent::closeAllSheets()
 
 MainComponent::~MainComponent()
 {
-    juce::Desktop::getInstance().removeGlobalMouseListener (&oidoDeToques);
+    removeMouseListener (&oidoDeToques);
 
     //  EL PUENTE MIDI SE CIERRA ANTES QUE NADA, y no es una precaucion: es un
     //  uso despues de liberar, todas las veces, con la salida encendida.
@@ -15997,6 +16029,22 @@ juce::String MainComponent::lineaDeContinuidad (int anchoDisponible,
 void MainComponent::miraContinuidad()
 {
     if (cajaContinuidad.isEmpty()) return;
+    //  rendimiento#6: lo que la decide, en un numero; componerla son hasta tres
+    //  medidas de texto, y era la mitad de lo que gastaba la cara quieta.
+    int llenos = 0;
+    for (int i = 0; i < kNumPads; ++i) llenos += padHasSample[(size_t) i] ? 1 : 0;
+    const auto ahora = juce::Time::currentTimeMillis();
+    const bool salvo = session.ultimaEscrituraMs() > 0 && ahora - session.ultimaEscrituraMs() < kASalvoMs;
+    const auto fecha = proyectoFecha.toMilliseconds();
+    const auto horas = fecha > 0 ? (ahora - fecha) / 3600000 : -1;
+    std::uint64_t clave = (std::uint64_t) currentProject.hashCode64();
+    for (const auto v : { (juce::int64) llenos, (juce::int64) (salvo ? 1 : 0), (juce::int64) (proyectoModificado() ? 1 : 0),
+                          (juce::int64) horas, fecha, (juce::int64) cajaContinuidad.getWidth(), (juce::int64) Lang::current(),
+                          (juce::int64) (1000.0f * ZatiColours::escalaTexto.load()) })
+        clave = (clave ^ (std::uint64_t) v) * 1099511628211ull;
+    if (clave == continuidadClave) return;
+    continuidadClave = clave;
+
     const auto linea = lineaDeContinuidad (cajaContinuidad.getWidth(), fuenteContinuidad());
     if (linea == lineaVista) return;
     lineaVista = linea;
@@ -16109,7 +16157,21 @@ juce::String MainComponent::textoCosturaEfectos()
 void MainComponent::miraCosturas()
 {
     if (cajaCosturaCtrl.isEmpty() && cajaCosturaFx.isEmpty()) return;
-    const auto ahora = textoCosturaControl() + "\n" + textoCosturaEfectos();
+    //  rendimiento#8: primero lo que las decide, en un numero; componerlas son dos
+    //  traducciones y cuatro cadenas, y eso era en cada cuadro.
+    std::uint64_t clave = 14695981039346656037ull;
+    const auto mete = [&clave] (int v) { clave = (clave ^ (std::uint64_t) (std::uint32_t) v) * 1099511628211ull; };
+    int entran = 0;
+    for (int i = 0; i < kNumPads; ++i) entran += engine.getPadCanal (i) == canalActual ? 1 : 0;
+    const bool puesto = fxEstaPuesto (focusedFx);
+    mete (entran); mete (canalActual); mete (focusedFx); mete ((int) platoModo); mete (puesto ? 1 : 0);
+    mete ((int) Lang::current()); mete (platoModo == ModoPlato::fx && puesto ? paginaPlatoActual (focusedFx) : -2);
+    mete (revEsMuelle() ? 1 : 0); mete (platoAtras.isVisible() ? 1 : 0);
+    if (clave == costurasClave) return;
+    costurasClave = clave;
+
+    //  Con las flechas: el rayado se aparta de ellas, y a veces cambian solas.
+    const auto ahora = textoCosturaControl() + "\n" + textoCosturaEfectos() + (platoAtras.isVisible() ? "\n<>" : "");
     if (ahora == costurasVistas) return;
     costurasVistas = ahora;
     if (! cajaCosturaCtrl.isEmpty()) repaint (cajaCosturaCtrl);
@@ -24502,7 +24564,17 @@ void MainComponent::timerCallback()
             //  mensajes cada veinte segundos (Tribunal 2026-09, 4.6), y si no
             //  cambio nada ni se escribe (8.4).
             const Bitacora::Tarea marca ("guardar/periodico");
-            if (! cargandoPads) session.pideEstado (textoSesion());
+            //  rendimiento#14: componerlo son 40 ms de este hilo en un movil y salia
+            //  identico cada veinte segundos con la maquina en la mesa. Si nadie ha
+            //  tocado nada ni ha sonado nada desde el anterior, no hay estado nuevo;
+            //  y cada cinco minutos se compone igual, por lo que no pase por aqui.
+            const bool quieto = conReposo && estadoPedidoMs >= 0.0 && juce::jmax (reposoDesdeMs, toqueUltimoMs) < estadoPedidoMs
+                                  && ahora - estadoPedidoMs < kEstadoSiempreMs;
+            if (! cargandoPads && ! quieto)
+            {
+                estadoPedidoMs = ahora;
+                session.pideEstado (textoSesion());
+            }
         }
     }
 
@@ -24597,6 +24669,17 @@ void MainComponent::lastreDeBanco()
     juce::ignoreUnused (basura);
 }
 
+bool MainComponent::algoSeMueve() const
+{
+    //  Un menu abierto vive en su propia ventana y sus toques no llegan a `oidoDeToques`.
+    const auto* menus = juce::ModalComponentManager::getInstanceWithoutCreating();
+    return hayDestello || busyJobs > 0 || recordingActive || resamplingActive
+        || (menus != nullptr && menus->getNumModalComponents() > 0)
+        || vuL > 0.0f || vuR > 0.0f || vuCanal > 0.0f
+        || engine.isPlaying() || engine.isRecording() || engine.haySenalQueVer()
+        || cristal.sigueVivo();
+}
+
 void MainComponent::enVBlank (double timestampSec)
 {
     const double ahora = juce::Time::getMillisecondCounterHiRes();
@@ -24614,6 +24697,23 @@ void MainComponent::enVBlank (double timestampSec)
     //  vblanks a 60-120 Hz: se apuntan -el respaldo del reloj los necesita
     //  para no pintar- y no se pinta nada.
     if (! appInForeground) return;
+
+    //  reposo#: ver kReposoTrasMs.
+    if (conReposo)
+    {
+        if (algoSeMueve() || ahora - toqueUltimoMs < kReposoTrasMs)
+        {
+            //  Al despertar, el cuadro dura lo que un cuadro: con el hueco de la
+            //  siesta dentro, un destello nacia ya apagado.
+            if (ahora - reposoDesdeMs > kReposoTrasMs && cuadroUltimoMs > 0.0) cuadroUltimoMs = ahora - periodo;
+            reposoDesdeMs = ahora;
+        }
+        else if (ahora - reposoDesdeMs > kReposoTrasMs)
+        {
+            const bool lampara = movimiento && fxEncendido (focusedFx) && slotDeFx (focusedFx) >= 0;
+            if (ahora - cuadroUltimoMs < (lampara ? kReposoLamparaMs : kReposoLentoMs)) return;
+        }
+    }
 
     if (cuadroSaltar > 0) { --cuadroSaltar; ++UiAudit::cuadrosSaltados; return; }
 
@@ -25025,6 +25125,7 @@ void MainComponent::pintaCuadro (double dtMs)
     const std::uint64_t trig = engine.fetchTriggered() | std::exchange (trigInyectado, std::uint64_t {});
     const float caida = (float) std::exp (-dtMs / kTauDestelloMs);
     relojDestello += dtMs;
+    hayDestello = false;   // reposo#
     for (int i = 0; i < kNumPads; ++i)
     {
         const auto k = (size_t) i;
@@ -25046,6 +25147,7 @@ void MainComponent::pintaCuadro (double dtMs)
             //  -a 120 Hz, 37 ms- o sea un parpadeo en vez de un destello.
             padFlash[(size_t) i] *= caida;
             if (padFlash[(size_t) i] < 0.02f) padFlash[(size_t) i] = 0.0f;
+            hayDestello = hayDestello || padFlash[(size_t) i] > 0.0f;
             //  La CUENTA sigue corriendo con el movimiento apagado y lo unico
             //  que se salta es el repintado — igual que debajo de una ficha. Si
             //  se parara, al volver a encenderlo dieciseis pads se quedarian

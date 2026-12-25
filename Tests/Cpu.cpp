@@ -73,6 +73,15 @@ static constexpr double kBudget = 1000.0 * (double) kBs / kSr;   // 2.67 ms
 struct Medida { double medianaMs = 0, p95Ms = 0, peorMs = 0; double pico = 0;
                 std::uint32_t huella = 2166136261u; };   // rendimiento: FNV de los bits que salen, para optimizar sin cambiar el sonido
 
+//  cpu#perfil: ZATI_FILA=n corre SOLO la fila n -contando montajes desde cero-, para
+//  perfilar una etapa con callgrind sin las otras cincuenta y siete encima.
+static int montaje = -1;
+static bool tocaFila()
+{
+    static const char* v = std::getenv ("ZATI_FILA");
+    return v == nullptr || std::atoi (v) == montaje;
+}
+
 static Medida corre (AudioEngine& e, juce::AudioBuffer<float>& buf, int nBlocks,
                      const std::function<void (int)>& antes = {})
 {
@@ -88,6 +97,7 @@ static Medida corre (AudioEngine& e, juce::AudioBuffer<float>& buf, int nBlocks,
     std::vector<double> t;
     t.reserve ((size_t) nBlocks);
     Medida m;
+    if (! tocaFila()) return m;
 
     for (int b = 0; b < nBlocks; ++b)
     {
@@ -117,6 +127,7 @@ static double base = 0.0;   // el silencio, para restarlo
 
 static void fila (const char* nombre, const Medida& m, bool restaBase = true)
 {
+    if (! tocaFila()) return;
     const double neto = restaBase ? juce::jmax (0.0, m.medianaMs - base) : m.medianaMs;
     std::printf ("%-32s %7.3f ms  neto %7.3f  p95 %7.3f  peor %7.3f  carga %5.1f%%  pico %.3f  huella %08x\n",
                  nombre, m.medianaMs, neto, m.p95Ms, m.peorMs,
@@ -128,6 +139,7 @@ static void fila (const char* nombre, const Medida& m, bool restaBase = true)
 //  arrastraba la etapa anterior.
 static void prepara (AudioEngine& e, bool tono = false)
 {
+    ++montaje;
     //  calidad#: ZATI_CALIDAD fija el peldano para poder medir los tres con el
     //  mismo banco. Sin variable, el peldano 0: lo que ve un telefono que da.
     {

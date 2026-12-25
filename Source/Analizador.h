@@ -41,6 +41,20 @@ public:
 
     using Bines = std::array<float, kBines>;
 
+    //  rendimiento#3: la ventana de Hann, una vez para todos los analizadores y no 1024 cosenos por cuadro.
+    static const std::array<float, kFft>& hann() noexcept
+    {
+        static const auto t = []
+        {
+            std::array<float, kFft> v {};
+            for (int i = 0; i < kFft; ++i)
+                v[(size_t) i] = 0.5f - 0.5f * std::cos (2.0f * juce::MathConstants<float>::pi
+                                                          * (float) i / (float) (kFft - 1));
+            return v;
+        }();
+        return t;
+    }
+
     //  Una ventana de Hann y la FFT. La ventana no es un adorno: sin ella el
     //  corte de los extremos mete faldones en TODOS los bines y el analizador
     //  sale con un suelo plano que no es el de la señal.
@@ -56,9 +70,7 @@ public:
 
         for (int i = 0; i < kFft; ++i)
         {
-            const float w = 0.5f - 0.5f * std::cos (2.0f * juce::MathConstants<float>::pi
-                                                     * (float) i / (float) (kFft - 1));
-            buf[(size_t) i] = datos[n - kFft + i] * w;
+            buf[(size_t) i] = datos[n - kFft + i] * hann()[(size_t) i];
         }
         std::fill (buf.begin() + kFft, buf.end(), 0.0f);
         fft.performFrequencyOnlyForwardTransform (buf.data());

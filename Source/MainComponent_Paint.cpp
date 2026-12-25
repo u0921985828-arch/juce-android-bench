@@ -50,6 +50,23 @@ void MainComponent::paint (juce::Graphics& g)
 
     pintaFondo (g);
 
+    //  pintar#pasadas: LO QUE NO TOCA EL RECORTE NI SE COMPONE. JUCE no dibuja
+    //  fuera, pero el rotulo se media, la forma se rasterizaba y despues se
+    //  tiraba; y con el cristal repintandose sesenta veces por segundo eso era
+    //  la cabecera, las tres costuras y las dos placas en cada cuadro.
+    const auto ve = [&g] (juce::Rectangle<int> r) { return g.clipRegionIntersects (r); };
+    //  La banda de una costura, que sale de los dos filos y no del texto.
+    const auto bandaDe = [] (int seamTop, int zoneTop)
+    {
+        const float y = (float) (seamTop + zoneTop) * 0.5f;
+        return juce::Range<float> (y - 5.0f, y + 6.0f);
+    };
+    const auto veCostura = [this, &ve, &bandaDe] (int seamTop, int zoneTop)
+    {
+        const auto c = bandaDe (seamTop, zoneTop);
+        return ve (juce::Rectangle<int> (0, (int) std::floor (c.getStart()) - 4, getWidth(), (int) std::ceil (c.getLength()) + 9));
+    };
+
     //  1b. Structure. A white field with rows of caps on it is a list of
     //  buttons; an instrument has plates, seams and engraved lettering, and
     //  all three are drawn with lines rather than shaded. These cost no
@@ -139,7 +156,7 @@ void MainComponent::paint (juce::Graphics& g)
 
     // 2. The pad plate: the pads are bolted to a recessed panel, not floating
     //    on the face. One tone step down, one hairline, four screws.
-    if (! padPlateArea.isEmpty())
+    if (! padPlateArea.isEmpty() && ve (padPlateArea))
     {
         //  The tonal step has to be big enough to see. At 3% the plate was
         //  technically there and read as a rendering artefact; the face needs
@@ -165,7 +182,7 @@ void MainComponent::paint (juce::Graphics& g)
     //  The control plate: CTRL 1-3 and the six modules are one zone, and
     //  giving it its own plate is what turns the middle of the face from a
     //  white field with rows on it into a section of an instrument.
-    if (! ctrlPlateArea.isEmpty())
+    if (! ctrlPlateArea.isEmpty() && ve (ctrlPlateArea))
     {
         auto cp = ctrlPlateArea.toFloat();
         g.setColour (ZatiColours::plate);
@@ -189,8 +206,9 @@ void MainComponent::paint (juce::Graphics& g)
     //  labelled LOAD, REC and PLAY. resized() reserves the seam height for
     //  these, so they can never land on the section above.
     //  Y LAS DOS COSTURAS CON DATOS se apuntan: ver miraCosturas.
-    cajaCosturaCtrl = cajaCosturaFx = {};
-    if (! ctrlPlateArea.isEmpty())
+    if (ctrlPlateArea.isEmpty()) cajaCosturaCtrl = {};
+    if (fxRowArea.isEmpty())     cajaCosturaFx = {};
+    if (! ctrlPlateArea.isEmpty() && veCostura (ctrlSeamTop, ctrlPlateArea.getY()))
     {
         //  Y CON EL NOMBRE ENTERO DEL EFECTO que gobiernan: ver nombreLargoFx.
         huecoFlechas = platoAtras.isVisible() ? (float) (Metrics::hit + Metrics::xs) : 0.0f;
@@ -217,12 +235,12 @@ void MainComponent::paint (juce::Graphics& g)
     //  y en direcciones CONTRARIAS, porque EFECTOS tiene el plato encima y la
     //  fila debajo y PADS al reves. Es la queja, con su cifra.
     juce::Range<float> bandaEfectos;
-    if (! fxRowArea.isEmpty())
+    const int fxZona = fxRowArea.getY() + ZatiLookAndFeel::aireTapaVertical (fxRowArea.getHeight());
+    if (! fxRowArea.isEmpty()) bandaEfectos = bandaDe (fxSeamTop, fxZona);
+    if (! fxRowArea.isEmpty() && veCostura (fxSeamTop, fxZona))
     {
         //  Con el canal y los pads que entran: ver textoCosturaEfectos.
-        bandaEfectos = engraveIn (textoCosturaEfectos(), fxSeamTop,
-                                  fxRowArea.getY() + ZatiLookAndFeel::aireTapaVertical (fxRowArea.getHeight()),
-                                  faceColumn);
+        engraveIn (textoCosturaEfectos(), fxSeamTop, fxZona, faceColumn);
         cajaCosturaFx = juce::Rectangle<int> (0, fxSeamTop, getWidth(), fxRowArea.getY() - fxSeamTop)
                             .getUnion (juce::Rectangle<float> (0.0f, bandaEfectos.getStart(), (float) getWidth(), bandaEfectos.getLength())
                                            .expanded (0.0f, 2.0f).getSmallestIntegerContainer());
@@ -251,7 +269,7 @@ void MainComponent::paint (juce::Graphics& g)
         //  drawing the rule across the WHOLE face - straight through the chips
         //  it was just told to avoid. On a window too narrow for both pairs and
         //  a word, the word wins and the rule simply does not appear.
-        if (span.getWidth() > 2)
+        if (span.getWidth() > 2 && veCostura (padSeamTop, padPlateArea.getY()))
             engraveIn (T ("PADS"), padSeamTop, padPlateArea.getY(), span);
     }
 
@@ -381,7 +399,7 @@ void MainComponent::paint (juce::Graphics& g)
     // 3. Recessed LCD bezel around the scope, with the screws that hold the
     //    window down. This is the one object on the face that should read as
     //    hardware rather than as a rectangle of dark paint.
-    if (! screenBezel.isEmpty())
+    if (! screenBezel.isEmpty() && ve (screenBezel.expanded (4)))
     {
         auto r = screenBezel.toFloat();
         //  A thinner bezel, now that nothing is bolted through it. The five
@@ -409,7 +427,7 @@ void MainComponent::paint (juce::Graphics& g)
     //    Across the width it reads the way a printed stripe on a piece of
     //    studio gear reads: it tells you what the box is before it tells you
     //    anything else. No touch targets here - a readout, not a control.
-    if (! headerArea.isEmpty())
+    if (! headerArea.isEmpty() && ve (headerArea.expanded (4, 12)))
     {
         auto h = headerArea;
         g.setColour (ZatiColours::ink);
@@ -585,6 +603,7 @@ void MainComponent::paint (juce::Graphics& g)
             //  cazaria como rotulo tapado. Un rotulo no puede sobrevivir al
             //  control que nombra.
             if (r.isEmpty() || ! ks[i]->isVisible()) continue;   // plato#paginas: un hueco no lleva rotulo ni casilla
+            if (! ve (r.expanded (16, ZatiLookAndFeel::kCtrlName + ZatiLookAndFeel::kCtrlChip))) continue;
             const bool touched = macroTouched[(size_t) i];
 
             // Label names, readout measures — never the other way round.

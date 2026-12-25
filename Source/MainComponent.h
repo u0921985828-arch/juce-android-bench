@@ -198,6 +198,27 @@ private:
     //  permite. Un aparato que no llega cae hasta ahi y no mas.
     void enVBlank (double timestampSec);
 
+    //  ============================================================
+    //  reposo#: SI NO SE MUEVE NADA, NO SE HACE EL CUADRO
+    //  ============================================================
+    //
+    //  El cuadro quieto no pintaba -las guardas de cada pieza ya estaban- pero
+    //  SE CALCULABA entero sesenta veces por segundo: la FFT del cristal sobre
+    //  silencio, las dos costuras compuestas para compararlas consigo mismas,
+    //  los sesenta y cuatro destellos. Es lo que gasta bateria con la maquina en
+    //  la mesa.
+    //
+    //  Con todo quieto el cuadro entero pasa a cuatro por segundo, que recoge lo
+    //  que cambie sin tocar nada; con solo la lampara de un efecto respirando, a
+    //  veinte. Un golpe, un dedo o el PLAY lo despiertan en el MISMO vblank: la
+    //  pregunta se hace en cada uno y son una docena de comparaciones.
+    static constexpr double kReposoTrasMs = 1500.0, kReposoLentoMs = 250.0, kReposoLamparaMs = 50.0;
+    bool   algoSeMueve() const;
+    double reposoDesdeMs = 0.0;        // la ultima vez que algo se movio
+    double toqueUltimoMs = -1.0e9;
+    bool   hayDestello   = false;
+    const bool conReposo = UiAudit::env ("ZATI_REPOSO") != "0";
+
     //  UN VIEWPORT QUE AVISA cuando la vista se mueve -la lista se arrastra
     //  por su contenido- para que la barra de la casa diga donde esta. Lo
     //  llevan la mesa, las fichas que se desplazan y el manual: tres listas,
@@ -1631,6 +1652,8 @@ private:
     void miraCosturas();
     juce::Rectangle<int> cajaCosturaCtrl, cajaCosturaFx;   // donde las pone `paint`
     juce::String costurasVistas;            // lo que se vio la ultima vez
+    std::uint64_t costurasClave = 0;        // rendimiento#8
+    std::uint64_t continuidadClave = 0;     // rendimiento#6
 
     // --- Export -----------------------------------------------------------
     //  The bounce runs on its own thread through a clone of the engine (see
@@ -2372,6 +2395,8 @@ private:
     //  siquiera lo que diga la tabla.
     double sessionSyncMs  = 0.0;
     double sessionStateMs = 0.0;
+    double estadoPedidoMs = -1.0;           // rendimiento#14: cuando se compuso el ultimo
+    static constexpr double kEstadoSiempreMs = 300000.0;
 
     //  GUARDAR TRAS TOCAR. El estado entero iba al disco cada veinte segundos
     //  y en onPause, y nada mas: un tempo escrito o un FINO puesto y la app
@@ -2383,8 +2408,11 @@ private:
     //  y si nada cambio el escritor ni escribe (SessionKeeper, 8.4).
     struct OidoDeToques : juce::MouseListener
     {
-        std::function<void()> alSoltar;
-        void mouseUp (const juce::MouseEvent&) override { if (alSoltar) alSoltar(); }
+        std::function<void()> alSoltar, alTocar;   // alTocar: reposo#, cualquier gesto despierta el dibujo
+        void mouseUp   (const juce::MouseEvent&) override { if (alTocar) alTocar(); if (alSoltar) alSoltar(); }
+        void mouseDown (const juce::MouseEvent&) override { if (alTocar) alTocar(); }
+        void mouseDrag (const juce::MouseEvent&) override { if (alTocar) alTocar(); }
+        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override { if (alTocar) alTocar(); }
     };
     OidoDeToques oidoDeToques;
     double estadoTrasToqueMs = -1.0;
