@@ -4789,6 +4789,7 @@ void AudioEngine::faseBuses (Mezcla& mz) noexcept
                     //  no cuesta nada ni corta nada.
                     I.reverb.pideLineas (calidad.load (std::memory_order_relaxed) >= 1 ? 8 : 16);
                     I.reverb.setTipo (P (kFxRev, 4), P (kFxRev, 5));
+                    I.reverb.setEstiron (P (kFxRev, kParEstiron));   // muelle#
                     I.reverb.setParameters (P (kFxRev, 0), P (kFxRev, 1));
                     I.reverb.process (fxBus[busIdx (kFxRev)], startSample, numSamples);
                     returnBus (kFxRev);

@@ -141,6 +141,19 @@ def main():
             malas.append ("con %s, el plato queda sin flechas (%d) o con los mandos apagados (%d)"
                           % (caso, fl, mn))
 
+    #  8. EL ESTIRON DEL MUELLE. Del telefono: «tampoco se puede controlar el
+    #     como se estira el muelle». Solo existe con ese tipo puesto: en una
+    #     sala seria un mando que se mueve, dice un numero y no hace nada.
+    st, sp, mt, mp, pasos, esc, val, tras = (int (x) for x in r["estiron"].split (":"))
+    print ("muelle   SALA: estiron %d, %d paginas; MUELLE: %d, %d; a %d flechas; escribe %d, motor %d %%; de vuelta en SALA toca p%d"
+           % (st, sp, mt, mp, pasos, esc, val, tras))
+    if st != 0 or mt != 1 or mp != sp + 1:
+        malas.append ("el ESTIRON tiene que salir solo con el tipo MUELLE")
+    if pasos > 3 or esc != 1 or val != 50:
+        malas.append ("con las flechas no se llega al ESTIRON o no escribe lo suyo (pasos %d, escritos %d, motor %d)" % (pasos, esc, val))
+    if tras == 8:
+        malas.append ("al quitar el MUELLE el plato se queda con un mando que no hace nada")
+
     print()
     if malas:
         for m in malas: print ("FALLA  " + m)

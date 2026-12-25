@@ -141,7 +141,7 @@ public:
     //  tuvo, porque sus OCHO estaban todos ocupados: p4 y p5 son el centro y
     //  el recorrido, y p6/p7 el corte de salida.
     //
-    //  El noveno es `kParTipoMod` y solo lo tienen esos tres. Que la tabla
+    //  El noveno es `kParTipoMod` en esos tres, y el ESTIRON del muelle en la REV. Que la tabla
     //  crezca no cuesta nada que se note -16 canales x 39 tipos x un flotante
     //  son 2.4 KB- y el plato sigue ensenando TRES mandos elegidos de la lista,
     //  asi que la cara no cambia de forma: lo unico que cambia es que la lista
@@ -151,6 +151,9 @@ public:
     static constexpr int   kParGraves   = 6, kParAgudos = 7;
     //  modulacion#: el noveno, el TIPO de CHO, FLA y PHA.
     static constexpr int   kParTipoMod  = 8;
+    //  muelle#: y en la REV el noveno es el ESTIRON del muelle, -1..1. De fabrica
+    //  CERO: es lo que traen en esa columna los proyectos ya guardados.
+    static constexpr int   kParEstiron  = 8;
     static constexpr float kGravesOff   = 20.0f, kAgudosOff = 20000.0f;
     static constexpr float kSinMando    = -1.0e9f;
     //  Y HASTA DONDE LLEGA EL CUARTO. Cero es libre en Hz; por encima es el
@@ -519,7 +522,7 @@ public:
              //  existe, y es a proposito: un proyecto guardado antes no trae la
              //  columna, cae aqui y se abre en ANALOGICO. Quien quiera el coro
              //  de antes lo tiene en el mismo mando, en DIGITAL.
-             : par == kParTipoMod ? (tieneMando (f, kParTipoMod) ? (float) kModAnalogico : 0.0f)
+             : par == kParTipoMod ? (tieneMando (f, kParTipoMod) && f != kFxRev ? (float) kModAnalogico : 0.0f)
              : par == kParGraves ? kGravesOff : kAgudosOff;
     }
     //  Si el tipo tiene ese mando. p0..p2 siempre; p3 (enganche) solo los que
@@ -531,8 +534,8 @@ public:
                          || f == kFxRot || f == kFxDuc || f == kFxRep || f == kFxDly || f == kFxPng
                          || f == kFxStp)   // sampling#
              : par < 6  ? ! juce::exactlyEqual (kFxDefExtra[f][par - 4], kSinMando)
-             //  modulacion#: el noveno es de los tres de la familia de modulacion y de nadie mas.
-             : par == kParTipoMod ? (f == kFxCho || f == kFxFla || f == kFxPha)
+             //  modulacion#: el noveno es de los tres de la familia de modulacion, y de la REV (kParEstiron).
+             : par == kParTipoMod ? (f == kFxCho || f == kFxFla || f == kFxPha || f == kFxRev)
              : f != kFxEq && f != kFxGeq;   // analogico#: el grafico trae su cara y no lleva cortes
     }
 

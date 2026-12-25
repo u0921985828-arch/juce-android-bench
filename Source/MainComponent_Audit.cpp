@@ -3531,6 +3531,16 @@ void MainComponent::auditOpen (const juce::String& pedido)
         focusFx (f);
         for (int i = 1; i < which.getTrailingIntValue(); ++i) pulsaTapa (&platoAdelante);
     }
+    //  muelle#: la REV en el tipo MUELLE, en la pagina de su ESTIRON.
+    else if (which == "platorev")
+    {
+        closeAllSheets();
+        ponEnRanura (0, AudioEngine::kFxRev);
+        setFxEnabled (AudioEngine::kFxRev, true);
+        focusFx (AudioEngine::kFxRev);
+        escribeFxParam (AudioEngine::kFxRev, 4, (float) Fdn::kMuelle);
+        pulsaTapa (&platoAdelante); pulsaTapa (&platoAdelante);
+    }
     else if (which == "mandos")
     {
         closeAllSheets();
@@ -9559,6 +9569,35 @@ void MainComponent::auditPlato()
         }
     }
 
+    //  8. EL ESTIRON DEL MUELLE: solo con ese tipo puesto, se llega con las
+    //     flechas, escribe el suyo y al cambiar de tipo desaparece. muelle#
+    juce::String estiron;
+    {
+        const int rev = AudioEngine::kFxRev;
+        ponCanalActual (4);
+        ponEnRanura (0, rev); setFxEnabled (rev, true); focusFx (rev);
+        ponModoPlato (ModoPlato::fx);
+        auto esta = [this, rev]
+        {
+            for (const auto& d : candidatosPlato()) if (d.f == rev && d.pi == AudioEngine::kParEstiron) return 1;
+            return 0;
+        };
+        auto paginas = [this, rev] { PaginaPlato pg[kPaginasPlato]; return paginasPlato (rev, pg); };
+        escribeFxParam (rev, 4, 0.0f);
+        const int salaTiene = esta(), salaPag = paginas();
+        escribeFxParam (rev, 4, (float) Fdn::kMuelle);
+        const int muTiene = esta(), muPag = paginas();
+        int pasos = 0;
+        while (pasos < 5 && destinoPlato (0).pi != AudioEngine::kParEstiron) { pulsaTapa (&platoAdelante); ++pasos; }
+        auto e0 = foto();
+        macroCtrl1.setValue (0.5, juce::sendNotificationSync);
+        const int escritos = cuenta (e0, foto());
+        const float motor = engine.getFxParam (AudioEngine::canalDeParam (canalActual, rev), rev, AudioEngine::kParEstiron);
+        escribeFxParam (rev, 4, 0.0f);
+        estiron << salaTiene << ":" << salaPag << ":" << muTiene << ":" << muPag << ":" << pasos << ":" << escritos
+                << ":" << juce::roundToInt (motor * 100.0f) << ":" << destinoPlato (0).pi;
+    }
+
     std::cout << "{\"plato\":1"
               << ",\"fabrica\":\""       << fabrica << "\""
               << ",\"ficha\":"           << fichaAbierta
@@ -9580,6 +9619,7 @@ void MainComponent::auditPlato()
               << ",\"inst_mando\":"      << juce::String (instMando, 3)
               << ",\"inst_valor\":"      << juce::String (instValor, 3)
               << ",\"aux\":\""           << casos << "\""
+              << ",\"estiron\":\""       << estiron << "\""
               << "}" << std::endl;
 }
 
@@ -11784,7 +11824,7 @@ void MainComponent::auditTapas()
     //  bancos y las dieciseis tapas de pad.
     static const char* kFichas[] = {
         "", "pads", "pad2", "pad3", "sec", "paso", "secp", "song", "songm",
-        "piano", "pianod", "mix", "mixc", "cannom", "cannomd", "canal", "xy", "eq", "eqb", "plato", "mandos", "platopad",
+        "piano", "pianod", "mix", "mixc", "cannom", "cannomd", "canal", "xy", "eq", "eqb", "plato", "platorev", "mandos", "platopad",
         "set", "asp", "lang", "proj", "gest", "midi", "midf", "rack", "rackf",
         "ranura", "ranural", "preset", "preseteq", "inst", "instg", "instd",
         "chop", "expo", "manual", "tour", "pick"

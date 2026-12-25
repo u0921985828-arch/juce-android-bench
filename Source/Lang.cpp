@@ -1059,6 +1059,7 @@ namespace
         { "TRIANGULO|tipo", "TRIÁNGULO", "TRIANGLE",  "三角",       "مثلث" },
         { "RAMPA|tipo",     "RAMPA",    "RAMP",       "锯齿",       "منحدر" },
         { "PREVIO|x",       "PREVIO",   "PRE-DELAY",  "预延迟",     "تأخير مسبق" },
+        { "ESTIRON|x",      "ESTIRÓN",  "STRETCH",    "拉伸",       "شد" },
         { "RECORRIDO|x",    "RECORRIDO","SWEEP",      "幅度",       "مدى" },
         { "RANGO|x",        "RANGO",    "RANGE",      "范围",       "نطاق" },
         { "RAPIDO|x",       "RÁPIDO",   "FAST",       "快",         "سريع" },

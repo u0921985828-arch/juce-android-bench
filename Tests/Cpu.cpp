@@ -148,6 +148,10 @@ static void prepara (AudioEngine& e, bool tono = false)
                     e.setFxParam (c, f, AudioEngine::kParTipoMod, t);
         }
     }
+    //  muelle#: ZATI_REVTIPO fija el tipo de REV, para comparar el muelle con la sala.
+    if (const char* v = std::getenv ("ZATI_REVTIPO"))
+        for (int c = 0; c < AudioEngine::kNumCanales; ++c)
+            e.setFxParam (c, AudioEngine::kFxRev, 4, (float) juce::jlimit (0, 4, juce::String (v).getIntValue()));
     e.prepareToPlay (kSr, kBs);
     e.setPolyphony (32, 4);
     for (int p = 0; p < 16; ++p)

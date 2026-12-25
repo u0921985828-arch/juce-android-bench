@@ -6385,6 +6385,7 @@ namespace
         { 11, 8, "TIPO|rev",       0.0,     1.0, 1.0,     0.0, 21 },   // CHO
         { 12, 8, "TIPO|rev",       0.0,     1.0, 1.0,     0.0, 21 },   // FLA
         { 13, 8, "TIPO|rev",       0.0,     1.0, 1.0,     0.0, 21 },   // PHA
+        {  5, 8, "ESTIRON|x",     -1.0,     1.0, 0.01,    0.0, 12 },   // REV  muelle#: solo en el tipo MUELLE
     };
 }
 
@@ -6574,7 +6575,10 @@ void MainComponent::escribeFxParam (int f, int pi, float v)
     //  el hilo de audio, asi que copiarlo habria sido la misma regla escrita
     //  dos veces. Ver AudioEngine::setFxParam.
     engine.setFxParam (canalActual, f, pi, v);
-    if (f == focusedFx && pi == 4) refrescaVisorPlato();   // efectos#tipos: el tipo de reverb cambia la cola dibujada
+    if (f == focusedFx && (pi == 4 || pi == AudioEngine::kParEstiron)) refrescaVisorPlato();   // efectos#tipos: el tipo de reverb cambia la cola dibujada
+    //  muelle#: al salir del muelle, el mando que tenia el ESTIRON vuelve al suyo.
+    if (f == AudioEngine::kFxRev && pi == 4 && f == focusedFx && platoModo == ModoPlato::fx
+        && platoFx[(size_t) f][0] == AudioEngine::kParEstiron) configuraPlato();
     if (autoUltimo.canal != canalActual || autoUltimo.fx != f || autoUltimo.par != pi)   // LS8 PP3
     {
         autoUltimo = { canalActual, f, pi };
@@ -8360,7 +8364,8 @@ void MainComponent::refrescaVisorPlato()
         platoMini.refresca ((float) fxParam (focusedFx, 0).getValue(),
                             (float) fxParam (focusedFx, 1).getValue(),
                             (float) fxParam (focusedFx, 2).getValue(),
-                            AudioEngine::tieneMando (focusedFx, 4) ? engine.getFxParam (canalActual, focusedFx, 4) : 0.0f);
+                            AudioEngine::tieneMando (focusedFx, 4) ? engine.getFxParam (canalActual, focusedFx, 4) : 0.0f,
+                            focusedFx == AudioEngine::kFxRev ? engine.getFxParam (canalActual, focusedFx, AudioEngine::kParEstiron) : 0.0f);
 
     //  Y SE LE DICE AL MOTOR DE CUAL SE CAPTURA. El plato enseña UN visor a la
     //  vez y la curva grande del EQ es ese mismo sitio con otro inquilino, asi
@@ -8455,6 +8460,11 @@ bool MainComponent::platoEsInstrumento() const
 //  ficha. En un efecto son sus mandos menos el ENGANCHE -que no es un giro sino
 //  cinco posiciones, y tiene sus chips-; en un pad, los nueve; en un
 //  instrumento, sus doce.
+bool MainComponent::revEsMuelle() const
+{
+    return Fdn::tipoDe (engine.getFxParam (canalActual, AudioEngine::kFxRev, 4)) == Fdn::kMuelle;
+}
+
 juce::Array<MainComponent::Destino> MainComponent::candidatosPlato()
 {
     juce::Array<Destino> r;
@@ -8462,7 +8472,8 @@ juce::Array<MainComponent::Destino> MainComponent::candidatosPlato()
     {
         const int f = juce::jlimit (0, kNumFx - 1, focusedFx);
         for (int pi = 0; pi < kParamsPorFx; ++pi)
-            if (pi != 3 && AudioEngine::tieneMando (f, pi))
+            if (pi != 3 && AudioEngine::tieneMando (f, pi)
+                && ! (f == AudioEngine::kFxRev && pi == AudioEngine::kParEstiron && ! revEsMuelle()))   // muelle#: en los otros tipos no haria nada
                 r.add ({ f, pi, nullptr });
     }
     else if (platoEsInstrumento())
@@ -8488,7 +8499,8 @@ MainComponent::Destino MainComponent::destinoPlato (int k)
         int pi = platoFx[(size_t) f][(size_t) k];
         if (pi == kPlatoVacio) return { -1, -1, nullptr };   // plato#paginas: un hueco no mueve nada
         if (! juce::isPositiveAndBelow (pi, kParamsPorFx) || pi == 3
-            || ! AudioEngine::tieneMando (f, pi))
+            || ! AudioEngine::tieneMando (f, pi)
+            || (f == AudioEngine::kFxRev && pi == AudioEngine::kParEstiron && ! revEsMuelle()))   // muelle#
             pi = k;
         return { f, pi, nullptr };
     }
@@ -16026,7 +16038,7 @@ juce::String MainComponent::textoCosturaControl()
     //  plato#paginas: con paginas, el titulo dice el efecto y la pagina («RETARDO · SONIDO»).
     if (platoModo == ModoPlato::fx && fxEstaPuesto (focusedFx) && ! fxTraeCara (focusedFx))
     {
-        PaginaPlato pg[3];
+        PaginaPlato pg[kPaginasPlato];
         const int n = paginasPlato (focusedFx, pg), cur = paginaPlatoActual (focusedFx);
         if (n > 1 && cur >= 0)
             return T (nombreLargoFx (focusedFx)) + " " + juce::String::charToString ((juce::juce_wchar) 0x00B7) + " " + T (pg[cur].nombre);
@@ -16038,13 +16050,15 @@ juce::String MainComponent::textoCosturaControl()
 
 //  plato#paginas: las paginas de un efecto. SONIDO son los dos primeros; CARACTER los propios del tipo (p4, p5) si los
 //  tiene; SALIDA los dos cortes. La tercera rueda es siempre MEZCLA.
-int MainComponent::paginasPlato (int f, PaginaPlato out[3]) const
+int MainComponent::paginasPlato (int f, PaginaPlato out[kPaginasPlato]) const
 {
     int n = 0;
     out[n++] = { "SONIDO", 0, 1 };
     int e[2], ne = 0;
     for (int pi : { 4, 5 }) if (AudioEngine::tieneMando (f, pi)) e[ne++] = pi;
     if (ne > 0) out[n++] = { "CARACTER", e[0], ne > 1 ? e[1] : kPlatoVacio };
+    //  muelle#: el estiron solo existe con el muelle puesto.
+    if (f == AudioEngine::kFxRev && revEsMuelle()) out[n++] = { "MUELLE|preset", AudioEngine::kParEstiron, kPlatoVacio };
     if (AudioEngine::tieneMando (f, AudioEngine::kParGraves)) out[n++] = { "SALIDA", AudioEngine::kParGraves, AudioEngine::kParAgudos };
     return n;
 }
@@ -16052,7 +16066,7 @@ int MainComponent::paginasPlato (int f, PaginaPlato out[3]) const
 int MainComponent::paginaPlatoActual (int f) const
 {
     if (! juce::isPositiveAndBelow (f, kNumFx)) return -1;
-    PaginaPlato pg[3];
+    PaginaPlato pg[kPaginasPlato];
     const int n = paginasPlato (f, pg);
     const auto& t = platoFx[(size_t) f];
     for (int i = 0; i < n; ++i)
@@ -16063,7 +16077,7 @@ int MainComponent::paginaPlatoActual (int f) const
 void MainComponent::pasaPaginaPlato (int paso)
 {
     if (platoModo != ModoPlato::fx || ! juce::isPositiveAndBelow (focusedFx, kNumFx)) return;
-    PaginaPlato pg[3];
+    PaginaPlato pg[kPaginasPlato];
     const int n = paginasPlato (focusedFx, pg);
     if (n < 2) return;
     const int cur = paginaPlatoActual (focusedFx);

@@ -4646,7 +4646,9 @@ private:
     //  plato#paginas: SONIDO, CARACTER y SALIDA; los dos mandos de la izquierda cambian y MEZCLA queda a la derecha.
     static constexpr int kPlatoVacio = -2;    // un hueco del plato: el mando no se pinta ni se toca
     struct PaginaPlato { const char* nombre; int a, b; };
-    int  paginasPlato (int f, PaginaPlato out[3]) const;
+    static constexpr int kPaginasPlato = 4;
+    bool revEsMuelle() const;   // muelle#
+    int  paginasPlato (int f, PaginaPlato out[kPaginasPlato]) const;
     int  paginaPlatoActual (int f) const;
     void pasaPaginaPlato (int paso);
     bool mandoVacio (int k) const;

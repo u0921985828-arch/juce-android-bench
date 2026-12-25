@@ -1033,7 +1033,7 @@ void MainComponent::maquetaMaquina (Cara& c)
 
         //  plato#paginas: las flechas, una a cada lado del titulo de la costura y del alto de un dedo, centradas en ella.
         {
-            PaginaPlato pg[3];
+            PaginaPlato pg[kPaginasPlato];
             const bool conPaginas = platoModo == ModoPlato::fx && fxEstaPuesto (focusedFx) && ! fxTraeCara (focusedFx)
                                     && paginasPlato (focusedFx, pg) > 1;
             platoAtras.setVisible (conPaginas);

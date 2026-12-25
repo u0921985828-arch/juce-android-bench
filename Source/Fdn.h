@@ -5,7 +5,7 @@
 #include <array>
 #include <cmath>
 #include <limits>
-#include "Analogico.h"   // muelle#: Svf para la banda del tanque y tanhR para el transductor
+#include "Muelle.h"
 
 //  UNA REVERB DE RED DE RETARDOS REALIMENTADA (FDN).
 //
@@ -88,194 +88,6 @@ public:
         { { 18.0f, 0.45f, -0.6f }, { 31.0f, 0.40f, 0.7f }, { 47.0f, 0.36f, -0.8f }, { 63.0f, 0.32f, 0.5f },
           { 79.0f, 0.28f, -0.4f }, { 94.0f, 0.25f, 0.8f }, { 107.0f, 0.22f, -0.7f }, { 118.0f, 0.19f, 0.3f } },
     };
-    //  ========================================================================
-    //  muelle# - POR QUE EL MUELLE NO SONABA A MUELLE, MEDIDO
-    //  ========================================================================
-    //
-    //  «El spring reverb me deja mucho que desear.» El banco lo convirtio en
-    //  dos cifras y las dos decian lo mismo:
-    //
-    //    · DISPERSION 3 kHz contra 300 Hz: **-0.1 ms**. En un tanque de verdad
-    //      los agudos viajan MAS DESPACIO por el muelle, asi que un golpe sale
-    //      como un «boing» que baja de tono: decenas de milisegundos de retraso
-    //      de los agudos. Cero dispersion no es un muelle, es una placa.
-    //    · 8 kHz a **+6.0 dB** de 1 kHz. Un tanque de muelles no pasa agudos
-    //      -ni graves-; lo que sonaba era una cola brillante y fina, que es
-    //      exactamente «metalico y roto» en vez de «calido».
-    //
-    //  Y la causa de lo primero estaba en un SIGNO. La cadena era de allpass de
-    //  primer orden con `a = -0.70`, y un allpass de primer orden con a
-    //  NEGATIVO retrasa los GRAVES (retardo de grupo (1+|a|)/(1-|a|) en
-    //  continua y (1-|a|)/(1+|a|) en Nyquist): justo al reves que un muelle.
-    //
-    //  LO QUE HAY AHORA:
-    //    · Allpass ESTIRADOS: `(a + z^-K)/(1 + a z^-K)` con K = 4 y a = +0.80.
-    //      Un estirado cuesta lo mismo que uno de primer orden -una multiplica
-    //      y una suma por etapa- y da K veces su retardo, que es como se
-    //      llega a veinte milisegundos sin cien etapas. Con a positivo el
-    //      retraso se lo llevan los AGUDOS, que es el boing.
-    //    · El TANQUE tiene banda: paso alto de dos polos en 90 Hz y paso bajo
-    //      de dos polos en 4.2 kHz dentro del lazo. Eso es lo que quita el
-    //      brillo de placa y deja el cuerpo de muelle.
-    //    · Y el transductor SATURA: la entrada al muelle pasa por `tanhR`, que
-    //      es la calidez de verdad -armonicos de orden bajo- y no un filtro.
-    //  Y EL ALLPASS NO HACE EL BOING, QUE ES LO QUE DIJO LA MEDIDA.
-    //
-    //  El retardo de grupo de un allpass estirado K veces es un PICO ESTRECHO
-    //  en fs/(2K), no una rampa: con K = 8 el pico cae justo en 3 kHz y aun asi
-    //  la banda de 3 kHz -Q 4, o sea 750 Hz de ancho- solo se movio 4.1 ms,
-    //  porque a los lados del pico el retardo es casi cero. Treinta etapas mas
-    //  no arreglan eso; lo que hace falta es que los agudos RECORRAN mas muelle.
-    //
-    //  ASI QUE LA DISPERSION ES POR TOMAS. El muelle se lee en TRES sitios y
-    //  cada banda sale del suyo: los graves de la toma mas corta, los agudos de
-    //  la mas larga. Eso es literalmente la relacion de dispersion de un
-    //  muelle -la onda de flexion viaja mas despacio cuanto mas alta es la
-    //  frecuencia- y cuesta dos lecturas y dos filtros mas por muestra. La
-    //  cadena de allpass se queda, mas corta, para el frote metalico que
-    //  acompana al boing.
-    static constexpr int   kMuelleAp = 8;       // etapas de dispersion por muelle
-    static constexpr int   kMuelleK  = 8;       // el estiron de cada etapa
-    //  Cuanto ANTES sale cada banda respecto de la mas alta, en ms.
-    static constexpr float kMuelleAntesMs[2] = { 28.0f, 14.0f };   // graves, medios
-    static constexpr float kMuelleCorte[2]   = { 700.0f, 2200.0f };
-    static constexpr int   kMuelle44[2] = { 1631, 1897 };
-    static constexpr float kMuelleA[2]  = { 0.86f, 0.84f };
-    //  muelle#: la salida del tanque, COMPENSADA por lo que la normalizacion de
-    //  las tomas le quito. Normalizar la suma arregla la ganancia de LAZO, que
-    //  es lo que se engancha, pero tambien baja la salida 3 dB, y eso no es lo
-    //  que se queria cambiar: con el muelle 3 dB mas flojo el seco del envio
-    //  manda y la sonda de banda del banco de Efectos pasa de -23.8 a +3.7 dB
-    //  sin que el tanque haya cambiado de color -StressTest, que mueve el `Fdn`
-    //  a pelo, sigue midiendo 8 kHz a -24.0-. Se devuelve en la salida, donde
-    //  no hay lazo que realimentar.
-    static constexpr float kMuelleSal = 0.6f / 0.70f, kMuelleCruce = 0.3f;
-    //  2600 Hz Y NO 3800, y la ventana es estrecha. Al bajar la ganancia de
-    //  lazo la cola se acorta, o sea que pasa menos veces por este filtro, y el
-    //  tanque se vuelve claro: con 3800 el 8 kHz se fue a -11.1 dB y se salio
-    //  del tope de -12. Barrido con la regla del muelle de StressTest:
-    //
-    //      3800   8 kHz -11.1 dB   dispersion +27.0 ms   FALLA (claro)
-    //      2600   8 kHz -14.4 dB   dispersion +27.0 ms   OK
-    //      1800   8 kHz -17.4 dB   dispersion +13.3 ms   FALLA (se come la toma aguda)
-    //      1200   8 kHz -19.8 dB   dispersion +13.0 ms   FALLA
-    //
-    //  Por debajo de 2600 el filtro se come la toma de agudos y con ella la
-    //  dispersion, que es lo que hace que un muelle sea un muelle. Es la unica
-    //  posicion que cumple las dos cosas.
-    static constexpr float kMuelleHz  = 90.0f, kMuelleTopeDef = 2600.0f;
-    //  Sonda: `ZATI_MU_TOPE` mueve el paso bajo del tanque. La oscuridad de un
-    //  muelle sale de pasar MUCHAS veces por ese filtro, asi que al bajar la
-    //  ganancia de lazo la cola se acorta y el tanque se vuelve claro: los dos
-    //  numeros estan atados y hay que medirlos juntos.
-    static float muelleTope() noexcept
-    {
-        static const float v = [] {
-            if (const char* e = std::getenv ("ZATI_MU_TOPE"))
-            { const float x = (float) atof (e); if (x > 200.0f && x < 20000.0f) return x; }
-            return kMuelleTopeDef;
-        }();
-        return v;
-    }
-    //  Lo que entra al muelle antes de saturar: con el tanque a nivel de
-    //  trabajo, la rodilla del tanh cae donde los golpes la encuentran.
-    static constexpr float kMuelleDrive = 1.6f;
-    //  muelle#: EL REPARTO DE LAS TRES TOMAS, Y POR QUE NO SUMAN UNO.
-    //
-    //  `graves + medios + agudos` NO es un filtro de cruce que suma plano: las
-    //  tres bandas salen de tres SITIOS distintos del muelle -28 ms, 14 ms y el
-    //  final-, que es precisamente lo que hace la dispersion, asi que son tres
-    //  caminos con fase propia. Donde dos se solapan -los cruces, 700 y
-    //  2200 Hz, con cada banda a -3 dB- la suma llega a 1.41, o sea +3 dB, y
-    //  eso va DENTRO del lazo: con una vuelta de 0.85 la ganancia pasa de uno y
-    //  el tanque se engancha.
-    //
-    //  Aqui se corrige donde esta el problema. Lo primero que probe fue una
-    //  perdida en la realimentacion, y ESO NO VALE: con la perdida bastante
-    //  grande para que el caso de la persona se apagara (0.50) la cola se queda
-    //  tan corta que los filtros del tanque -que estan DENTRO del lazo- no
-    //  llegan a actuar, y el muelle volvia a su 8 kHz a +6.0 dB, o sea al
-    //  metalico de la primera queja. Normalizando la suma la vuelta se queda
-    //  como estaba y la cola tambien.
-    //  MEDIO, y sale del banco y no de la cuenta. Mi estimacion era 1/1.41 =
-    //  0.70 y se quedaba corta: con ella el caso de la persona bajo de -0.0 a
-    //  -11.5 dBFS pero SEGUIA sosteniendo. Barrido con su patch cargado,
-    //  moviendo esta misma constante:
-    //
-    //      0.700  -11.5 dBFS   sostiene
-    //      0.595            se apaga
-    //      0.490            se apaga
-    //      0.385            se apaga
-    //
-    //  El escalon esta en 0.65, o sea que la suma de las tres tomas llega a
-    //  1.54 y no a 1.41. Su tamano es 0.85 y el mando llega a 1, asi que el
-    //  valor seguro es 0.595 x 0.805/0.85 = 0.563; se queda 0.50 por margen.
-    static constexpr float kMuelleTomas = 0.50f;
-    //  muelle#: LA PERDIDA DEL LAZO, Y POR QUE HACE FALTA UNA.
-    //
-    //  El tanque se enganchaba. Medido con la columna ACOPLE del banco -un
-    //  golpe y treinta segundos-: con el tipo MUELLE la cola CRECIA +2.5 dB en
-    //  vez de caer, y en las otras tres esquinas acababa a -15 dB a los treinta
-    //  segundos, o sea sostenida. Del telefono: «es un sonido pitido de acople
-    //  [...] tiene que ser algo del spring REVERB, suena a efecto porque
-    //  oscila».
-    //
-    //  La realimentacion sola no lo explica -de 0.55 a 0.85- y el lazo no tiene
-    //  ni un filtro resonante: los ocho allpass son de magnitud UNO por
-    //  definicion y los cuatro cortes van a Q 0.707. La ganancia de mas sale de
-    //  SUMAR LAS TRES TOMAS: `graves + medios + agudos` salen de tres sitios
-    //  DISTINTOS del muelle -28 ms, 14 ms y el final-, que es lo que hace la
-    //  dispersion, asi que no son un filtro de cruce que suma plano: son tres
-    //  caminos con fase propia. Donde dos de ellos se solapan -los cruces, en
-    //  700 y 2200 Hz, con cada banda a -3 dB- la suma puede llegar a 1.41, o
-    //  sea +3 dB de ganancia de lazo, y con eso 0.85 pasa de uno.
-    //
-    //  Esto es una perdida FIJA en la vuelta y no un recorte de la cola: la
-    //  dispersion, la banda y el transductor se quedan como estan. El valor
-    //  sale de la medida y no del plan; ver el comentario de `kMuelleLazo` en
-    //  ESTADO y la columna ACOPLE del banco.
-    static float muelleLazo() noexcept
-    {
-        //  Sonda: `ZATI_MU_LAZO` lo mueve para poder BUSCAR el valor con el
-        //  banco en vez de elegirlo a ojo. Sin variable, el que quedo medido.
-        static const float v = [] {
-            if (const char* e = std::getenv ("ZATI_MU_LAZO"))
-            {
-                const float x = (float) atof (e);
-                if (x > 0.0f && x <= 1.0f) return x;
-            }
-            return kMuelleLazoDef;
-        }();
-        return v;
-    }
-    //  OCHO DECIMAS, Y SALE DEL BARRIDO. Medido con la columna ACOPLE sobre el
-    //  tipo MUELLE, crecimiento en treinta segundos: con 1.00 (lo que habia)
-    //  **+2.5 dB**, con 0.90 +0.8, con 0.80 **+0.1** y con 0.70 +0.1. Se queda
-    //  el primero que deja de crecer y no el mas bajo: con 0.80 la cola de la
-    //  esquina mas larga sigue acabando a -16 dB a los treinta segundos -con
-    //  0.70 a -18-, o sea que la perdida quita el enganche y no el muelle.
-    //  CINCO DECIMAS, y el 0.80 anterior estaba MAL ELEGIDO. El barrido de
-    //  entonces juzgaba si la cola CRECIA, y un tanque que se engancha no
-    //  crece: SOSTIENE, porque el transductor lo sujeta y el limitador del
-    //  master lo remata. Con 0.80 el tipo MUELLE acababa a -16 dB cuarenta
-    //  segundos despues de UNA nota y yo lo di por bueno porque no subia.
-    //
-    //  El proyecto de la persona lo canto: con sus valores -tamano 0.85,
-    //  amortiguacion 0.87, mezcla 1.00 en un retorno- un solo golpe acaba a
-    //  **-0.0 dBFS**, pegado al techo, y sigue ahi al minuto. Medido con su
-    //  patch cargado tal cual (`Tests/proyectos/caso-acople.inc`):
-    //
-    //      lazo 0.80  -0.0 dBFS   sostiene
-    //      lazo 0.65  -6.7 dBFS   sostiene
-    //      lazo 0.62 -11.1 dBFS   sostiene
-    //      lazo 0.58            se apaga
-    //      lazo 0.50            se apaga
-    //
-    //  Y en el peor caso del mando -tamano 1- con 0.58 la cola todavia acaba a
-    //  -37 dB con un rastro de subida; con 0.50 se apagan las cuatro esquinas.
-    //  Se queda 0.50: el escalon esta en 0.60 y el tope del mando pide margen.
-    static constexpr float kMuelleLazoDef = 1.00f;
-
     //  LOS DOS NUMEROS QUE MANDAN EN LA COLA, por la misma razon. 0.72 a 0.94:
     //  por debajo no es una sala y por encima de 0.95 una FDN
     //  empieza a sonar a bucle infinito antes que a sitio. Y el polo va al
@@ -327,26 +139,7 @@ public:
         }
         preTam = (int) std::ceil ((kPrevioMaxMs + kEcoMaxMs + 10.0) * 0.001 * fs) + 4;
         pre.setSize (1, preTam, false, true, true);
-        for (int s = 0; s < 2; ++s)
-        {
-            muLen[s] = juce::jmax (16, (int) std::lround (kMuelle44[s] * fs / 44100.0));
-            //  muelle#: la banda del tanque no depende de ningun mando: es el
-            //  aparato. El DAMP sigue mandando sobre `dampC`, que es la cola.
-            muLp2[s].pon (fs, muelleTope(), 0.707);
-            muHp[s].pon (fs, kMuelleHz, 0.707);
-            muLp2[s].limpia(); muHp[s].limpia();
-            //  muelle#: el buffer lleva el lazo MAS lo que se adelantan las
-            //  tomas graves: leer «antes» es leer una muestra que entro mas
-            //  tarde, asi que hace falta sitio por delante del indice.
-            muBaja[s].pon   (fs, kMuelleCorte[0], 0.707);
-            muBajaM[s].pon  (fs, kMuelleCorte[0], 0.707);
-            muMedia[s].pon  (fs, kMuelleCorte[1], 0.707);
-            muMediaA[s].pon (fs, kMuelleCorte[1], 0.707);
-            muBaja[s].limpia(); muBajaM[s].limpia(); muMedia[s].limpia(); muMediaA[s].limpia();
-            muAntes[0] = juce::jmax (1, (int) std::lround (kMuelleAntesMs[0] * 0.001 * fs));
-            muAntes[1] = juce::jmax (1, (int) std::lround (kMuelleAntesMs[1] * 0.001 * fs));
-            mu[s].setSize (1, muLen[s] + muAntes[0] + 4, false, true, true);
-        }
+        tanque.prepare (fs);
         aplicaForma (tipoPedido);
         for (int i = 0; i < kDiff; ++i)
         {
@@ -361,20 +154,11 @@ public:
     {
         for (auto& b : line) b.clear();
         for (auto& b : dif)  b.clear();
-        for (auto& b : mu)   b.clear();
+        tanque.limpia();
         salida = 1.0f;
         if (conPre) { pre.clear(); preIdx = preQueda = 0; }   //  efectos#corte: al cambiar de tipo la entrada sigue, y las reflexiones no arrancan de golpe
-        muPico = 0.0f;
         preAct = preObj;
         hpX = hpY = 0.0f;
-        for (int s = 0; s < 2; ++s)
-        {
-            muIdx[s] = 0; muLp[s] = 0.0f;
-            for (auto& etapa : muV[s]) for (auto& v : etapa) v = 0.0f;
-            muLp2[s].limpia(); muHp[s].limpia();
-            muBaja[s].limpia(); muBajaM[s].limpia(); muMedia[s].limpia(); muMediaA[s].limpia();
-        }
-        muJ = 0;
         for (auto& d : damp) d = 0.0f;
         for (auto& i : lineIdx) i = 0;
         for (auto& i : difIdx)  i = 0;
@@ -408,13 +192,13 @@ public:
     //  `fb * |H(w)|`. A continua vale uno -por eso una cola muy amortiguada
     //  sigue durando en los graves- asi que se evalua a 700 Hz, que es donde
     //  vive lo que se oye de una cola. Sin esto, DAMP no movia el dibujo.
-    static float tauSegundos (float size, float damping, double fs, int tipo = kSala) noexcept
+    static float tauSegundos (float size, float damping, double fs, int tipo = kSala, float estiron = 0.0f) noexcept
     {
         const float fb    = realimentacionDe (size, tipo);
         const float dampC = amortiguadoDe (damping, tipo);
 
         //  efectos#tipos: el exponente va contra la vuelta sin escalar, asi que la cola solo depende de fb; el muelle es su lazo.
-        const double lMedia = (tipoDe ((float) tipo) == kMuelle ? 0.5 * (kMuelle44[0] + kMuelle44[1]) : kRef44) * fs / 44100.0;
+        const double lMedia = tipoDe ((float) tipo) == kMuelle ? Muelle::vueltaSeg (estiron, 700.0) * fs : kRef44 * fs / 44100.0;
 
         //  |H| de un polo `y += a (x - y)`, o sea a/(1-(1-a)z^-1).
         //  efectos#rev: a 700 Hz; con dieciseis lineas la cola que se mide por RMS cae como la de 700 Hz, no la de 1 kHz.
@@ -434,10 +218,6 @@ public:
         //  desde que `tauSegundos` los necesita para decir cuanto dura la cola.
         fb    = realimentacionDe (size, tipo);
         dampC = amortiguadoDe (damping, tipo);
-        //  muelle#: la vuelta del TANQUE lleva su perdida, y la red de lineas
-        //  no: son dos lazos distintos y el que se enganchaba es el del muelle.
-        //  Ver `muelleLazo`.
-        fbMu  = fb * muelleLazo();
         for (int i = 0; i < nLin; ++i) fbLinea[i] = std::pow (fb, exponente[i]);
     }
 
@@ -447,6 +227,8 @@ public:
         tipoPedido = tipoDe (t);
         preObj = (float) (juce::jlimit (0.0, kPrevioMaxMs, (double) previoMs) * 0.001 * fs);
     }
+    //  muelle#: cuanto se estira el muelle, -1..1 con cero de fabrica. Solo lo oye ese tipo.
+    void setEstiron (float e) noexcept { tanque.ponEstiron (e); }
     int getTipo() const noexcept { return tipo; }
 
     //  calidad#: 8 o 16 lineas. Se aplica cuando la cola calla, igual que el
@@ -506,8 +288,6 @@ public:
         const bool muelle = tipo == kMuelle;
         const bool usaPre = nEco > 0 || preAct > 0.0f || preObj > 0.0f;
         float* pp = pre.getWritePointer (0);
-        float* mp[2] = { mu[0].getWritePointer (0), mu[1].getWritePointer (0) };
-        muPico = 0.0f;
 
         float* lp[kLines];
         float* dp[kDiff];
@@ -564,77 +344,7 @@ public:
             if (++preIdx >= preTam) preIdx = 0;
             if (hpA > 0.0f) { const float y = hpA * (hpY + x - hpX); hpX = x; hpY = y; x = y; }
 
-            if (muelle)
-            {
-                float o[2];
-                const int j = muJ;
-                for (int sm = 0; sm < 2; ++sm)
-                {
-                    //  muelle#: TRES TOMAS. La mas larga -el indice de escritura,
-                    //  o sea una vuelta entera- lleva los agudos; las otras dos
-                    //  se adelantan y llevan medios y graves. El reparto es con
-                    //  dos cortes de dos polos, que suman plano.
-                    const int largo = muLen[sm] + muAntes[0] + 4;
-                    auto toma = [&] (int antes) noexcept
-                    { return mp[sm][(muIdx[sm] + antes) % largo]; };
-                    //  Y UN FILTRO POR TOMA, no uno compartido: `medios` restaba
-                    //  el grave de OTRA toma, asi que el grave se cancelaba
-                    //  consigo mismo -la banda de 300 Hz desaparecia del todo-.
-                    const float tB = toma (muAntes[0]), tM = toma (muAntes[1]), tA = toma (0);
-                    float lp = 0.0f, bp = 0.0f;
-                    muBaja[sm].paso   (tB, 0, lp, bp);  const float graves = lp;
-                    muBajaM[sm].paso  (tM, 0, lp, bp);  const float bajoM  = lp;
-                    muMedia[sm].paso  (tM, 0, lp, bp);  const float medios = lp - bajoM;
-                    muMediaA[sm].paso (tA, 0, lp, bp);  const float agudos = tA - lp;
-                    //  muelle#: LA SUMA DE LAS TRES TOMAS, NORMALIZADA, que es
-                    //  donde estaba la ganancia de lazo y no en la
-                    //  realimentacion. Ver `kMuelleTomas`.
-                    float v = kMuelleTomas * muelleLazo() * (graves + medios + agudos);
-                    const float a = kMuelleA[sm];
-                    //  muelle#: la cadena de allpass ESTIRADOS. Cada etapa es
-                    //  `(a + z^-K)/(1 + a z^-K)`: una multiplica y una suma como
-                    //  la de primer orden, y K veces su retardo. Con a positivo
-                    //  el retardo se lo llevan los agudos: ese es el boing.
-                    for (int k = 0; k < kMuelleAp; ++k)
-                    {
-                        float& ranura = muV[sm][k][j];
-                        const float vieja = ranura;              // v[n-K]
-                        const float nueva = v - a * vieja;       // v[n]
-                        ranura = nueva;
-                        v = a * nueva + vieja;
-                    }
-                    //  La banda del tanque, dentro del lazo: sin ella la cola
-                    //  sale con 8 kHz por encima de 1 kHz, o sea a placa fina.
-                    muLp2[sm].paso (v, 0, lp, bp);
-                    v = lp;
-                    //  Y EL PASO ALTO ES `x - k*bp - lp`, la salida alta del
-                    //  SVF, no `x - lp`: restar solo el paso bajo deja dentro la
-                    //  banda y la primera corrida salio con 60 Hz **+13.8 dB**
-                    //  sobre 1 kHz, o sea un realce de graves donde tenia que
-                    //  haber un corte.
-                    muHp[sm].paso (v, 0, lp, bp);
-                    v = v - muHp[sm].k * bp - lp;
-                    muLp[sm] += dampC * (v - muLp[sm]);
-                    //  Y EL TRANSDUCTOR, que es de donde sale la calidez: lo que
-                    //  entra al muelle pasa por una rodilla suave, no por un
-                    //  limitador. Armonicos de orden bajo, que es lo que el oido
-                    //  llama «analogico».
-                    const float e = Analogico::tanhR (kMuelleDrive * (x + fbMu * muLp[sm])) * (1.0f / kMuelleDrive);
-                    const float eb = std::abs (e) <= std::numeric_limits<float>::max() ? e : 0.0f;
-                    mp[sm][muIdx[sm]] = eb;
-                    muPico = juce::jmax (muPico, std::abs (eb));
-                    //  muelle#: la vuelta es el buffer ENTERO, porque las tomas
-                    //  leen por delante del indice: dando la vuelta en `muLen`
-                    //  esas muestras no existen todavia y la toma grave leia
-                    //  ceros -dispersion medida: -0.1 ms, o sea ninguna-.
-                    if (++muIdx[sm] >= largo) muIdx[sm] = 0;
-                    o[sm] = muLp[sm];
-                }
-                if (++muJ >= kMuelleK) muJ = 0;
-                const float oL = kMuelleSal * (o[0] + kMuelleCruce * o[1]);
-                const float oR = kMuelleSal * (o[1] + kMuelleCruce * o[0]);
-                if (ch > 1) { w[0][n] = oL; w[1][n] = oR; } else w[0][n] = 0.5f * (oL + oR);
-            }
+            if (muelle) w[0][n] = x;   // muelle#: el tanque va por tramos, despues del bucle
             else
             {
             //  1. Difusion: cuatro allpass en serie. y = -g*x + z ; z' = x + g*y
@@ -737,7 +447,7 @@ public:
                 if (ch > 1) { w[0][n] += erL; w[1][n] += erR; }
                 else          w[0][n] += 0.5f * (erL + erR);
             }
-            if (ch > 1)
+            if (ch > 1 && ! muelle)
             {
                 gL0 += dL; gR0 += dR;
                 w[0][n] *= gL0; w[1][n] *= gR0;
@@ -747,6 +457,25 @@ public:
                 if (++lineIdx[i] >= tam[i]) lineIdx[i] = 0;
             for (int d = 0; d < kDiff; ++d)
                 if (++difIdx[d] >= difLen[d]) difIdx[d] = 0;
+        }
+
+        if (muelle)
+        {
+            constexpr int kTrozo = 128;
+            float der[kTrozo];
+            for (int h = 0; h < num; h += kTrozo)
+            {
+                const int m = juce::jmin (kTrozo, num - h);
+                tanque.procesa (w[0] + h, w[0] + h, der, m, fb, dampC);
+                for (int n = 0; n < m; ++n)
+                    if (ch > 1)
+                    {
+                        gL0 += dL; gR0 += dR;
+                        w[0][h + n] *= gL0;
+                        w[1][h + n] = der[n] * gR0;
+                    }
+                    else w[0][h + n] = 0.5f * (w[0][h + n] + der[n]);
+            }
         }
 
         if (cambia)
@@ -790,7 +519,7 @@ public:
     bool ringing() const noexcept
     {
         //  efectos#tipos: lo que espera en el previo y lo que da vueltas en el muelle tambien es energia.
-        if (preQueda > 0 || ! (muPico <= 1.0e-6f)) return true;
+        if (preQueda > 0 || (tipo == kMuelle && ! (tanque.energia() <= 1.0e-6f))) return true;
         for (float v : damp)
         {
             //  Y UN NaN CUENTA COMO ENERGIA. `std::abs(NaN) > 1e-6` es
@@ -887,25 +616,9 @@ private:
     float hpA = 0.0f, hpX = 0.0f, hpY = 0.0f;
     int nEco = 0;
     float ecoD[kEcos] {}, ecoL[kEcos] {}, ecoR[kEcos] {};
-    juce::AudioBuffer<float> mu[2];
-    int muLen[2] {}, muIdx[2] {};
-    float muLp[2] {}, muPico = 0.0f;
-    //  muelle#: el estado de los allpass estirados. `muJ` es el indice comun:
-    //  todas las etapas usan el mismo estiron, asi que una vuelta por muestra.
-    float muV[2][kMuelleAp][kMuelleK] {};
-    int   muJ = 0;
-    //  muelle#: la banda del tanque, un filtro por muelle y por lado.
-    Analogico::Svf muHp[2], muLp2[2];
-    //  muelle#: los dos cortes que reparten las tres tomas, y lo que cada toma
-    //  se adelanta en muestras.
-    //  Cuatro y no dos: cada banda sale de SU toma, asi que el corte de 700 Hz
-    //  hace falta en la toma grave y en la media, y el de 2200 en la media y en
-    //  la aguda.
-    Analogico::Svf muBaja[2], muBajaM[2], muMedia[2], muMediaA[2];
-    int muAntes[2] {};
+    Muelle tanque;
 
     float fb    = 0.85f;
-    float fbMu  = 0.85f * kMuelleLazoDef;   // muelle#: la vuelta del tanque, con su perdida
     float ultSize = -1.0f, ultDamp = -1.0f;
     float dampC = 0.4f;
 };

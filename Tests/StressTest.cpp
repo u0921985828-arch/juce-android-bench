@@ -10509,13 +10509,14 @@ int main()
         constexpr double kSr = 48000.0; constexpr int kBlk = 512;
         const auto muestra = makeSample (kSr, 0.5, 220.0f, true);
 
-        auto render = [&] (int fx, int par, float v, std::vector<float>& out)
+        auto render = [&] (int fx, int par, float v, std::vector<float>& out, bool muelle = false)
         {
             const auto m = std::make_unique<AudioEngine>(); AudioEngine& e = *m;
             e.prepareToPlay (kSr, kBlk); e.setPolyphony (8, 2);
             enCanalCero (e); e.setPadGain (0, 1.0f);
             e.setFxParam (0, fx, 2, 1.0f);
             if (fx == AudioEngine::kFxFlt) e.setFxParam (0, fx, 0, -0.5f);   //  efectos#tipos: FLT en el centro no filtra; la pendiente necesita un corte
+            if (muelle) e.setFxParam (0, fx, 4, (float) Fdn::kMuelle);   //  muelle#: el estiron solo existe en ese tipo
             if (par >= 0) e.setFxParam (0, fx, par, v);
             e.setCanalSend (0, fx, 1.0f);
             e.publishSample (0, muestra);
@@ -10546,6 +10547,7 @@ int main()
 
             if (par == AudioEngine::kParGraves) return 400.0f;
             if (par == AudioEngine::kParAgudos) return 1500.0f;
+            if (fx == AudioEngine::kFxRev && par == AudioEngine::kParEstiron) return 0.8f;   //  muelle#: se mide en su tipo, ver render
             if (fx == AudioEngine::kFxRev) return par == 4 ? 2.0f : 30.0f;   //  efectos#tipos: tipo y previo nacen en cero; por tres seguirian en cero
             if ((fx == AudioEngine::kFxDrv || fx == AudioEngine::kFxTrm || fx == AudioEngine::kFxFlt) && par == 4) return 1.0f;   //  efectos#tipos: el tipo nace en cero
             if (fx == AudioEngine::kFxDly && par == 5) return 2.0f;
@@ -10567,7 +10569,9 @@ int main()
             for (int par = 3; par < AudioEngine::kNumParFx; ++par)
             {
                 if (! AudioEngine::tieneMando (fx, par)) continue;
-                render (fx, par, movido (fx, par), mov);
+                const bool estiron = fx == AudioEngine::kFxRev && par == AudioEngine::kParEstiron;   // el ultimo mando
+                if (estiron) render (fx, -1, 0.0f, base, true);
+                render (fx, par, movido (fx, par), mov, estiron);
                 double d = 0.0;
                 for (size_t i = 0; i < base.size(); ++i) d += ((double) mov[i] - base[i]) * ((double) mov[i] - base[i]);
                 d = std::sqrt (d / (double) base.size());
@@ -11098,117 +11102,162 @@ int main()
     }
 
     //  ===================================================================
-    //  muelle# · EL TANQUE, MEDIDO EN EL `Fdn` A PELO
+    //  muelle# · QUE SUENE A MUELLE, MEDIDO EN EL `Fdn` A PELO
     //  ===================================================================
     //
-    //  El banco de efectos mide el muelle POR EL MOTOR -con su bus, su mezcla
-    //  y su envio- y eso es lo que hay que medir al final. Pero cuando las dos
-    //  cifras del muelle salieron IGUALES que las de la sala, esa prueba no
-    //  podia distinguir «el muelle no suena a muelle» de «el tipo no llega al
-    //  tanque». Aqui se mide el `Fdn` directamente: sin motor, sin buses y sin
-    //  mezcla, asi que lo que diga es del DSP.
+    //  Sin motor, sin buses y sin seco: lo que salga es del tanque.
+    //
+    //  LA REGLA ANTERIOR SE CUMPLIA Y SONABA MAL. Miraba DOS bandas -3 kHz tenia
+    //  que llegar despues que 300 Hz- y tres tomas con filtros las separan igual
+    //  de bien que un muelle, pero salen tres ecos metalicos y no un chirrido.
+    //  Un muelle de verdad retrasa cada frecuencia un poco mas que la de debajo,
+    //  asi que se mira una ESCALERA y se piden cuatro cosas:
+    //    · SUBE: ningun peldano llega antes que el anterior.
+    //    · RECORRIDO: del primero al ultimo, 12 ms o mas en el PRIMER rebote.
+    //    · SUAVE: de 300 Hz a 2 kHz nada salta mas de la mitad del recorrido.
+    //    · SE ABRE: el segundo rebote esta mas estirado que el primero.
+    //  Y que el ESTIRON lo mueva, y que no se pueda enganchar.
     {
         constexpr double fs = 48000.0;
-        auto mide = [] (int tipo, double& disp, double& g60, double& a8k, int& dentro)
+        constexpr int kEsc = 7;
+        static constexpr double kEscHz[kEsc] = { 300.0, 700.0, 1200.0, 1700.0, 2100.0, 2400.0, 2700.0 };
+
+        auto impulso = [] (int tipo, float size, float damp, float estiron, double seg)
         {
-            Fdn r; r.prepare (fs, 2);
+            Fdn r; r.setEstiron (estiron); r.prepare (fs, 2);
             r.setTipo ((float) tipo, 0.0f);
-            r.setParameters (0.55f, 0.45f);
             juce::AudioBuffer<float> b (2, 128);
             std::vector<float> y;
-            for (int blk = 0; blk < 940; ++blk)
+            const int bloques = (int) (seg * fs / 128.0);
+            for (int blk = 0; blk < bloques; ++blk)
             {
                 b.clear();
-                if (blk == 1) { b.setSample (0, 0, 1.0f); b.setSample (1, 0, 1.0f); }
+                r.setParameters (size, damp);
+                if (blk == 1) { b.setSample (0, 0, 0.5f); b.setSample (1, 0, 0.5f); }
                 r.process (b, 0, 128);
                 for (int i = 0; i < 128; ++i) y.push_back (b.getSample (0, i));
             }
-            dentro = r.getTipo();
-            //  Paso de banda de segundo orden y dos preguntas: CUANDO llega la
-            //  banda (el 5 % de su energia en los primeros 200 ms) y CUANTA
-            //  energia tiene en toda la cola.
-            auto filtra = [&y] (double hz, double q, std::vector<double>& e)
-            {
-                const double w = 2.0 * juce::MathConstants<double>::pi * hz / fs;
-                const double al = std::sin (w) / (2.0 * q);
-                const double b0 = al, b2 = -al, a0 = 1.0 + al, a1 = -2.0 * std::cos (w), a2 = 1.0 - al;
-                double x1 = 0.0, x2 = 0.0, y1 = 0.0, y2 = 0.0;
-                e.assign (y.size(), 0.0);
-                for (size_t i = 0; i < y.size(); ++i)
-                {
-                    const double x = y[i];
-                    const double v = (b0 * x + b2 * x2 - a1 * y1 - a2 * y2) / a0;
-                    x2 = x1; x1 = x; y2 = y1; y1 = v;
-                    e[i] = v * v;
-                }
-            };
-            //  CUANDO CANTA la banda: el maximo de su envolvente en los
-            //  primeros 150 ms. El 5 % de la energia acumulada no valia -en una
-            //  sala los agudos se APAGAN antes, asi que su 5 % cae antes y la
-            //  sala media -12 ms de «dispersion» que no tiene-. El maximo de la
-            //  envolvente es la llegada: en una sala las dos bandas pican en el
-            //  golpe; en un muelle los agudos pican decenas de ms despues.
-            auto llegada = [&] (double hz)
-            {
-                std::vector<double> e; filtra (hz, 4.0, e);
-                const size_t n = juce::jmin (e.size(), (size_t) (0.150 * fs));
-                const double c = 1.0 - std::exp (-1.0 / (0.005 * fs));   // 5 ms
-                //  Y LA LLEGADA ES EL PRIMER CRUCE, no el maximo: en una cola
-                //  sostenida el maximo cae donde quiera -con el maximo, el
-                //  grave del muelle media -62.9 ms porque su envolvente seguia
-                //  subiendo al final de la ventana-. Se busca el instante en
-                //  que la banda alcanza una cuarta parte de su pico.
-                std::vector<double> env (n, 0.0);
-                double v2 = 0.0, pico = 0.0;
-                for (size_t i = 0; i < n; ++i)
-                {
-                    v2 += c * (e[i] - v2);
-                    env[i] = v2;
-                    pico = juce::jmax (pico, v2);
-                }
-                for (size_t i = 0; i < n; ++i)
-                    if (env[i] >= 0.25 * pico) return 1000.0 * (double) i / fs;
-                return 0.0;
-            };
-            auto energia = [&] (double hz)
-            {
-                std::vector<double> e; filtra (hz, 2.0, e);
-                double s2 = 0.0; for (double v : e) s2 += v; return s2;
-            };
-            if (std::getenv ("ZATI_MUELLE_VER") != nullptr)
-                for (double hz : { 300.0, 3000.0 })
-                {
-                    std::vector<double> e; filtra (hz, 4.0, e);
-                    std::printf ("   tipo %d  %5.0f Hz  por 10 ms:", tipo, hz);
-                    for (int b10 = 0; b10 < 16; ++b10)
-                    {
-                        double s2 = 0.0;
-                        const size_t d = (size_t) (b10 * 0.010 * fs), h2 = (size_t) ((b10 + 1) * 0.010 * fs);
-                        for (size_t i = d; i < juce::jmin (h2, e.size()); ++i) s2 += e[i];
-                        std::printf (" %.0f", 10.0 * std::log10 (juce::jmax (1.0e-30, s2)));
-                    }
-                    std::printf ("\n");
-                }
-            disp = llegada (3000.0) - llegada (300.0);
-            const double ref = energia (1000.0);
-            g60 = 10.0 * std::log10 (juce::jmax (1.0e-30, energia (60.0))   / juce::jmax (1.0e-30, ref));
-            a8k = 10.0 * std::log10 (juce::jmax (1.0e-30, energia (8000.0)) / juce::jmax (1.0e-30, ref));
+            return y;
         };
-        double dM = 0.0, gM = 0.0, aM = 0.0, dS = 0.0, gS = 0.0, aS = 0.0;
-        int tM = -1, tS = -1;
-        mide (3, dM, gM, aM, tM);
-        mide (0, dS, gS, aS, tS);
-        //  EL TESTIGO SE JUZGA POR LA DIFERENCIA Y NO POR SU VALOR, y esto es
-        //  una propiedad de la medida y no una excusa: en una red densa los
-        //  graves TARDAN EN FORMARSE -la difusion los va construyendo- asi que
-        //  su cuarto de pico llega despues que el de los agudos y la sala mide
-        //  -18.6 ms con esta misma regla. Lo que no puede pasar es que el
-        //  muelle y la sala se parezcan: treinta milisegundos de diferencia es
-        //  lo que separa un boing de una cola.
-        const bool ok = tM == 3 && tS == 0 && dM >= 20.0 && gM <= -12.0 && aM <= -12.0
-                          && (dM - dS) >= 30.0;
-        std::printf ("%-34s dispersion %+.1f ms (sala %+.1f, %+.1f de diferencia) · 60 Hz %+.1f dB · 8 kHz %+.1f dB   %s\n",
-                     "muelle el tanque suena a tanque", dM, dS, dM - dS, gM, aM, ok ? "OK" : zatiFalla());
+        auto banda = [] (const std::vector<float>& y, double hz, double q)
+        {
+            const double w = 2.0 * juce::MathConstants<double>::pi * hz / fs, al = std::sin (w) / (2.0 * q);
+            const double a0 = 1.0 + al, a1 = -2.0 * std::cos (w), a2 = 1.0 - al;
+            double x1 = 0.0, x2 = 0.0, y1 = 0.0, y2 = 0.0;
+            std::vector<double> e (y.size(), 0.0);
+            for (size_t i = 0; i < y.size(); ++i)
+            {
+                const double v = (al * (y[i] - x2) - a1 * y1 - a2 * y2) / a0;
+                x2 = x1; x1 = y[i]; y2 = y1; y1 = v;
+                e[i] = v * v;
+            }
+            return e;
+        };
+        auto db = [] (double a, double c) { return 10.0 * std::log10 (juce::jmax (1.0e-30, a) / juce::jmax (1.0e-30, c)); };
+        auto suma = [] (const std::vector<double>& e, double ms0, double ms1)
+        {
+            double t = 0.0;
+            for (size_t i = (size_t) (ms0 * 0.001 * fs); i < juce::jmin (e.size(), (size_t) (ms1 * 0.001 * fs)); ++i) t += e[i];
+            return t;
+        };
+        //  Cuando pica una banda dentro de una ventana, en ms.
+        auto pico = [] (const std::vector<double>& e, double ms0, double ms1)
+        {
+            const double c = 1.0 - std::exp (-1.0 / (0.001 * fs));
+            double v = 0.0, m = 0.0; size_t k = 0;
+            for (size_t i = (size_t) (ms0 * 0.001 * fs); i < juce::jmin (e.size(), (size_t) (ms1 * 0.001 * fs)); ++i)
+            {
+                v += c * (e[i] - v);
+                if (v > m) { m = v; k = i; }
+            }
+            return 1000.0 * (double) k / fs;
+        };
+
+        //  La banda del tanque y el nivel, que es lo que no puede cambiar al ir de un tipo a otro.
+        const auto yM = impulso (Fdn::kMuelle, 0.55f, 0.45f, 0.0f, 2.5), yS = impulso (Fdn::kSala, 0.55f, 0.45f, 0.0f, 2.5);
+        const double ref = suma (banda (yM, 1000.0, 2.0), 0.0, 2500.0);
+        const double g60 = db (suma (banda (yM, 60.0, 2.0), 0.0, 2500.0), ref), a8k = db (suma (banda (yM, 8000.0, 2.0), 0.0, 2500.0), ref);
+        double eM = 0.0, eS = 0.0;
+        for (float v : yM) eM += (double) v * v;
+        for (float v : yS) eS += (double) v * v;
+        const double nivel = db (eM, eS);
+        std::printf ("%-34s 60 Hz %+.1f dB · 8 kHz %+.1f dB · nivel %+.1f dB sobre la sala   %s\n", "muelle la banda del tanque",
+                     g60, a8k, nivel, g60 <= -12.0 && a8k <= -12.0 && std::abs (nivel) <= 4.0 ? "OK" : zatiFalla());
+
+        //  La escalera del primer rebote -lo que cabe antes de que llegue el segundo- y la del segundo.
+        auto escalera = [&] (float estiron, double* t, double& abre)
+        {
+            const auto y = impulso (Fdn::kMuelle, 0.55f, 0.65f, estiron, 0.6);
+            //  Todas las bandas con 250 Hz de ancho: con la Q fija el filtro del banco
+            //  retrasa los graves cinco milisegundos y se come el chirrido.
+            const double ida = 2.7 + Muelle::kIdaMs[0] * Muelle::largoDe (estiron), sig = 2.0 * Muelle::kIdaMs[0] * Muelle::largoDe (estiron);
+            for (int i = 0; i < kEsc; ++i) t[i] = pico (banda (y, kEscHz[i], kEscHz[i] / 250.0), 0.5 * ida, ida + sig);
+            const double uno = t[4] - t[0];
+            const double dos = pico (banda (y, kEscHz[4], kEscHz[4] / 250.0), t[4] + 0.6 * sig, t[4] + 1.7 * sig) - pico (banda (y, kEscHz[0], kEscHz[0] / 250.0), t[0] + 0.6 * sig, t[0] + 1.35 * sig);
+            abre = dos / juce::jmax (0.1, uno);
+        };
+        double t0[kEsc], tn[kEsc], tp[kEsc], abre = 0.0, nada = 0.0;
+        escalera (0.0f, t0, abre); escalera (-1.0f, tn, nada); escalera (1.0f, tp, nada);
+        auto juzga = [&] (const double* t, double& rec, double& salto)
+        {
+            bool sube = true; salto = 0.0; rec = t[kEsc - 1] - t[0];
+            for (int i = 1; i < kEsc; ++i)
+            {
+                sube = sube && t[i] >= t[i - 1] - 0.3;
+                if (i < 5) salto = juce::jmax (salto, (t[i] - t[i - 1]) / juce::jmax (0.1, rec));
+            }
+            return sube;
+        };
+        double r0 = 0.0, rn = 0.0, rp = 0.0, s0 = 0.0, sx = 0.0;
+        const bool sube = juzga (t0, r0, s0); juzga (tn, rn, sx); const bool subeP = juzga (tp, rp, sx);
+        std::printf ("%-34s", "muelle el golpe es un chirrido");
+        for (int i = 0; i < kEsc; ++i) std::printf (" %.0f:%.1f", kEscHz[i], t0[i]);
+        std::printf (" ms · recorrido %.1f · salto %.0f %% · el segundo x%.1f   %s\n", r0, 100.0 * s0, abre,
+                     sube && r0 >= 12.0 && s0 <= 0.5 && abre >= 1.5 ? "OK" : zatiFalla());
+        std::printf ("%-34s recorrido %.1f / %.1f / %.1f ms · llega a los %.1f / %.1f / %.1f ms   %s\n", "muelle el ESTIRON lo estira",
+                     rn, r0, rp, tn[0], t0[0], tp[0],
+                     subeP && r0 >= 2.0 * rn && rp >= 1.5 * r0 && tn[0] < t0[0] && t0[0] < tp[0] ? "OK" : zatiFalla());
+
+        //  NO SE ENGANCHA: el rincon peor del mando, un golpe, y a los treinta segundos no queda nada.
+        double peor = -300.0;
+        for (float est : { -1.0f, 0.0f, 1.0f })
+            for (float damp : { 0.0f, 1.0f })
+            {
+                const auto y = impulso (Fdn::kMuelle, 1.0f, damp, est, 30.0);
+                float p = 0.0f, fin = 0.0f;
+                for (size_t i = 0; i < y.size(); ++i) { p = juce::jmax (p, std::abs (y[i])); if (i + 48000 > y.size()) fin = juce::jmax (fin, std::abs (y[i])); }
+                peor = juce::jmax (peor, 2.0 * db (fin, p));
+            }
+        std::printf ("%-34s a los 30 s queda %.0f dB del golpe, en el peor rincon   %s\n", "muelle no se engancha",
+                     peor, peor < -100.0 ? "OK" : zatiFalla());
+
+        //  Y MOVER EL ESTIRON CON SENAL no chasquea ni se va: un seno, el mando de punta a punta y de golpe.
+        {
+            Fdn r; r.prepare (fs, 2); r.setTipo ((float) Fdn::kMuelle, 0.0f);
+            juce::AudioBuffer<float> b (2, 128);
+            float quieto = 0.0f, movido = 0.0f, maxi = 0.0f; double x1 = 0.0, x2 = 0.0;
+            for (int blk = 0; blk < 1500; ++blk)
+            {
+                for (int i = 0; i < 128; ++i)
+                {
+                    const float v = 0.3f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 300.0 * (blk * 128 + i) / fs);
+                    b.setSample (0, i, v); b.setSample (1, i, v);
+                }
+                if (blk >= 750 && blk % 100 == 0) r.setEstiron ((blk / 100) % 2 ? 1.0f : -1.0f);
+                r.setParameters (0.55f, 0.45f);
+                r.process (b, 0, 128);
+                for (int i = 0; i < 128; ++i)
+                {
+                    const double y = b.getSample (0, i), d = std::abs (y - 2.0 * x1 + x2);
+                    x2 = x1; x1 = y;
+                    if (blk > 400 && blk < 750) quieto = juce::jmax (quieto, (float) d);
+                    if (blk >= 750) { movido = juce::jmax (movido, (float) d); maxi = juce::jmax (maxi, std::abs ((float) y)); }
+                }
+            }
+            const double sobra = 2.0 * db (movido, quieto);
+            std::printf ("%-34s aristas %+.1f dB sobre el mando quieto, pico %.2f   %s\n", "muelle mover el ESTIRON", sobra, maxi,
+                         std::isfinite (maxi) && maxi < 1.0f && sobra < 12.0 ? "OK" : zatiFalla());
+        }
     }
 
     std::printf ("\n%-34s %d FALLA\n", "motor", zatiFallos);
