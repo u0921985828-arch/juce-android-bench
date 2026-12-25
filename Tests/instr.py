@@ -307,7 +307,10 @@ LFO_SOBRA = 0.005
 #  instrumento puede seguir bloqueando el hilo de mensajes: 600 ms de silencio
 #  despues de tocar una tapa se leen como un boton roto.
 COSTE_MED = 130.0
-COSTE_PEOR = 400.0
+#  Y 500 desde que el diezmador va de ocho en ocho: el golpe de fabrica, que
+#  es la vara, bajo de 15.2 a 9.0 ms y los presets de 2.0 a 1.5 s la familia.
+#  Los dos cuestan menos, pero la vara encogio 1.25 veces mas.
+COSTE_PEOR = 500.0
 
 
 def carga2 (path):
