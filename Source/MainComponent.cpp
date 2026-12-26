@@ -1020,6 +1020,7 @@ void MainComponent::cableaRanura()
             auto* b = new Boton (T (categoriasFx()[cat]));
             styleButton (*b, kStepOff);
             litAccent (*b);
+            b->getProperties().set ("valor", 1);      // una familia es una palabra: no le falta dibujo
             b->onClick = [this, cat] { ranuraFamilia = cat; refrescaMenuRanura(); resized(); ranuraSheet.repintaTarjeta(); };
             ranuraSheet.addChildComponent (b);
             ranuraFamBtns.add (b);
@@ -12288,6 +12289,7 @@ void MainComponent::stepFabricaJob()
         return;
     }
 
+    if (mezclaDemoPendiente) mezclaDemo();
     if (fabricaBarra) { fabricaBarra = false; endBusy(); }
 }
 
@@ -16134,8 +16136,7 @@ void MainComponent::loadProject (const juce::String& name)
     {
         newProject();
         loadFactoryKits();
-        patronDemo();
-        songPorDefecto();
+        cancionDemo();
         apuntaProyecto (kProyectoDemo);
         refreshProjectList();
         status.setText (T ("Abierto DEMO: es de solo lectura, GUARDAR lo copia con otro nombre"),
@@ -16618,6 +16619,158 @@ void MainComponent::patronDemo()
     refreshStepGrid();
 }
 
+//  demo#cancion: EL PROYECTO DEMO, una cancion entera. Ocho patrones con su oficio -bateria por un
+//  lado, bajo, acordes y melodias por otro- y un arreglo de cuarenta compases en cuatro carriles:
+//  bateria, bajo, acordes y melodia. La menor, 112, y la vuelta Am F C G en cuatro compases.
+//  Todo son pads de la fabrica; el cero de cada uno es la nota a la que esta afinado en Kits.h.
+void MainComponent::cancionDemo()
+{
+    bpmSlider.setValue (112.0, juce::sendNotificationSync);
+    const int pc = engine.pasosPorCompas();
+    auto largo = [this] (int banco, int pasos) { engine.setPatternLength (banco, pasos); };
+    auto pon = [this] (int banco, int pad, int paso, int semis, int vel, int cuartos)
+    {
+        pattern[(size_t) banco][(size_t) paso][(size_t) pad] = true;
+        engine.setStep (banco, paso, pad, true);
+        if (semis != 0)  engine.setStepNote (banco, paso, pad, semis);
+        engine.setStepVel (banco, paso, pad, vel);
+        if (cuartos > 0) engine.setStepLen (banco, paso, pad, juce::jmin (63, cuartos));
+    };
+    //  Un renglon de caja de ritmos: cada caracter es un paso; X fuerte, x medio, o flojo.
+    auto ritmo = [&pon] (int banco, int pad, const char* r)
+    {
+        for (int i = 0; r[i] != 0; ++i)
+            if (r[i] != '.') pon (banco, pad, i, 0, juce::roundToInt ((r[i] == 'X' ? 124 : r[i] == 'x' ? 94 : 58) * (banco == 0 ? 0.55f : 1.0f)), 0);   // la estrofa, por debajo del estribillo
+    };
+    enum { kick = 0, snare, hat, open, rim, tomLo, tomMi, tomHi, clap, ride, crash, shake, conga,
+           riser = 34, bajo = 48, puls = 56, tecla = 57, cuerda = 60, solista = 62, arpegio = 63 };
+
+    //  P1 BATERIA DE ESTROFA, dos compases.
+    largo (0, 2 * pc);
+    ritmo (0, kick,  "X.....x.X.......X.....x.X..x....");
+    ritmo (0, snare, "....X.......X.......X.......X..o");
+    ritmo (0, hat,   "x.o.x.o.x.o.x.oox.o.x.o.x.o.x...");
+    ritmo (0, open,  "..............................o.");
+    ritmo (0, rim,   ".......o..o............o..o.....");
+
+    //  P2 BATERIA DE ESTRIBILLO: bombo a negras, palmas, plato y percusion.
+    largo (1, 2 * pc);
+    ritmo (1, kick,  "X...X...X...X..xX...X...X...X.x.");
+    ritmo (1, snare, "....X.......X.......X.......X.o.");
+    ritmo (1, clap,  "....X.......X.......X.......X...");
+    ritmo (1, open,  "..x...x...x...x...x...x...x...x.");
+    ritmo (1, shake, "oxooxooxoxooxooxoxooxooxoxooxoox");
+    ritmo (1, conga, "...o..x....o..x....o..x..o.o..x.");
+
+    //  P3 REDOBLE, un compas que entrega la seccion siguiente.
+    largo (2, pc);
+    ritmo (2, kick,  "X...x...X.......");
+    ritmo (2, snare, "....X...o.o.xxXX");
+    ritmo (2, tomHi, "......xx........");
+    ritmo (2, tomMi, ".........x.x....");
+    ritmo (2, tomLo, "............x.x.");
+    ritmo (2, hat,   "x.x.x...........");
+
+    //  P4 BAJO: la raiz de cada acorde, su octava y su quinta. BASS es un La 1.
+    largo (3, 4 * pc);
+    static constexpr int raices[4] = { 0, -4, 3, -2 };           // La Fa Do Sol
+    for (int c = 0; c < 4; ++c)
+    {
+        const int r = raices[c], o = c * pc;
+        pon (3, bajo, o,      r,      78, 11);  pon (3, bajo, o + 3,  r,      58, 9);
+        pon (3, bajo, o + 6,  r + 12, 64,  7);   pon (3, bajo, o + 8,  r,      74, 11);
+        pon (3, bajo, o + 11, r + 7,  58,  9);   pon (3, bajo, o + 14, r + 12, 60,  7);
+    }
+
+    //  P5 ACORDES: cuerda sostenida (Do 4) y tecla a contratiempo (Mi 4).
+    largo (4, 4 * pc);
+    static constexpr int acordes[4][4] = { { 57, 60, 64, 69 }, { 57, 60, 65, 69 }, { 55, 60, 64, 67 }, { 55, 59, 62, 67 } };
+    auto acorde = [&] (int pad, int raiz, int c, int paso, int vel, int cuartos)
+    {
+        const int s = c * pc + paso;
+        pon (4, pad, s, acordes[c][0] - raiz, vel, cuartos);
+        for (int k = 1; k < 4; ++k) engine.setStepExtra (4, s, pad, k - 1, acordes[c][k] - raiz, true);
+    };
+    for (int c = 0; c < 4; ++c)
+    {
+        acorde (cuerda, 60, c, 0, 58, 62);
+        for (int paso : { 2, 6, 11, 14 }) acorde (tecla, 64, c, paso, paso == 6 ? 62 : 48, 6);
+    }
+
+    //  P6 MELODIA DE ESTROFA, en PLUCK (La 4); P7 LA DEL ESTRIBILLO, en LEAD (Do 5).
+    struct Nota { int paso, midi, pasos, vel; };
+    static constexpr Nota estrofa[] = {
+        { 0, 76, 3, 100 }, { 3, 74, 3, 84 }, { 6, 72, 2, 84 }, { 8, 69, 3, 96 }, { 11, 72, 3, 84 }, { 14, 74, 2, 80 },
+        { 16, 72, 3, 100 }, { 19, 69, 3, 84 }, { 22, 72, 4, 88 }, { 26, 77, 2, 96 }, { 28, 76, 4, 88 },
+        { 32, 79, 3, 104 }, { 35, 76, 3, 84 }, { 38, 74, 2, 84 }, { 40, 76, 4, 96 }, { 44, 72, 4, 84 },
+        { 48, 74, 4, 100 }, { 52, 71, 4, 84 }, { 56, 74, 2, 88 }, { 58, 76, 2, 84 }, { 60, 74, 2, 84 }, { 62, 71, 2, 80 } };
+    static constexpr Nota estribillo[] = {
+        { 0, 81, 6, 104 }, { 6, 79, 2, 84 }, { 8, 76, 6, 96 }, { 14, 79, 2, 84 },
+        { 16, 81, 4, 100 }, { 20, 84, 4, 104 }, { 24, 81, 4, 92 }, { 28, 77, 4, 88 },
+        { 32, 79, 6, 104 }, { 38, 76, 2, 84 }, { 40, 72, 4, 92 }, { 44, 74, 2, 84 }, { 46, 76, 2, 88 },
+        { 48, 74, 6, 100 }, { 54, 76, 2, 84 }, { 56, 79, 4, 100 }, { 60, 83, 4, 104 } };
+    largo (5, 4 * pc);
+    for (const auto& n : estrofa)    pon (5, puls, n.paso, n.midi - 69, n.vel, n.pasos * 4 - 1);
+    largo (6, 4 * pc);
+    for (const auto& n : estribillo) pon (6, solista, n.paso, n.midi - 72, juce::jmin (127, n.vel + 14), n.pasos * 4 - 1);
+
+    //  P8 ARPEGIO en corcheas sobre los mismos acordes. ARP es un Sol 4.
+    largo (7, 4 * pc);
+    static constexpr int orden[8] = { 0, 1, 2, 3, 2, 1, 2, 3 };
+    for (int c = 0; c < 4; ++c)
+        for (int k = 0; k < 8; ++k)
+            pon (7, arpegio, c * pc + 2 * k, acordes[c][orden[k]] + 12 - 67, k == 0 ? 84 : (k & 1) != 0 ? 54 : 66, 7);
+
+    //  EL ARREGLO: entrada, estrofa, puente, estribillo, respiro, estribillo y salida.
+    vaciaCancion();
+    auto bloque = [&] (int carril, int patron, int compas, int compases)
+    {
+        BloqueUI b;
+        b.lane = carril; b.bank = patron; b.compas = compas; b.paso = 0; b.largo = compases * pc;
+        bloques.push_back (b);
+    };
+    auto cada = [&] (int carril, int patron, int desde, int hasta, int mide)
+    { for (int c = desde; c < hasta; c += mide) bloque (carril, patron, c, juce::jmin (mide, hasta - c)); };
+    enum { P1, P2, P3, P4, P5, P6, P7, P8 };
+    enum { bateria, graves, armonia, melodia };
+    cada (bateria, P1, 4, 15, 2);    bloque (bateria, P3, 15, 1);
+    cada (bateria, P2, 16, 23, 2);   bloque (bateria, P3, 23, 1);
+    bloque (bateria, P3, 27, 1);
+    cada (bateria, P2, 28, 35, 2);   bloque (bateria, P3, 35, 1);
+    cada (bateria, P1, 36, 38, 2);
+    cada (graves,  P4, 4, 24, 4);    cada (graves,  P4, 28, 38, 4);
+    cada (armonia, P5, 0, 40, 4);
+    bloque (melodia, -riser - 1, 3, 0);  bloques.back().paso = pc / 2;  bloques.back().largo = 1;
+    cada (melodia, P8, 4, 8, 4);     cada (melodia, P6, 8, 12, 4);   cada (melodia, P8, 12, 16, 4);
+    cada (melodia, P7, 16, 24, 4);   cada (melodia, P6, 24, 28, 4);  cada (melodia, P7, 28, 36, 4);
+    cada (melodia, P8, 36, 40, 4);
+    engine.setSongLength (40);
+    songLenSlider.setValue (40.0, juce::dontSendNotification);
+    publicaBloques();
+    selectedPattern = 0;
+    engine.setEditPattern (0);
+    reajustaMandoLargo();
+    ponModoCancion (true);
+    refreshStepGrid();
+    refreshSong();
+    mezclaDemoPendiente = true;       // el kit llega despues y cada pad vuelve entonces a su defecto
+}
+
+//  La mezcla del DEMO, con el kit ya puesto: la bateria seca y lo melodico a su canal, con eco y sala.
+void MainComponent::mezclaDemo()
+{
+    mezclaDemoPendiente = false;
+    const int antes = canalActual;
+    for (int p : { 56, 57, 60, 62, 63 }) engine.setPadCanal (p, 1);
+    ponCanalActual (1);
+    ponEnRanura (0, AudioEngine::kFxDly);
+    ponEnRanura (1, AudioEngine::kFxRev);
+    for (int f : { AudioEngine::kFxDly, AudioEngine::kFxRev }) engine.setFxParam (1, f, 2, 0.22f);
+    engine.setFxParam (1, AudioEngine::kFxDly, 0, 402.0f);       // corchea con puntillo a 112
+    ponCanalActual (antes);
+    refrescaRanuras();
+}
+
 void MainComponent::songPorDefecto()
 {
     vaciaCancion();
@@ -16711,6 +16864,7 @@ void MainComponent::newProject()
     //  Sin el, NUEVO era lo unico destructivo de la app que no se deshacia
     //  (ux-flujos#5); con la pila entera, DESHACER traia estados de un
     //  proyecto que ya no es este (persistencia#1).
+    mezclaDemoPendiente = false;
     vaciaDeshacer();
     pushUndo (T ("NUEVO"));
     tomas.clear();

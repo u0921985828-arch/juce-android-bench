@@ -4219,6 +4219,35 @@ void MainComponent::auditOpen (const juce::String& pedido)
         int antesDeAcabar = -1;
         if (enLista) { loadProject ("DEMO"); antesDeAcabar = golpes(); acaba(); }
         const int abiertos = golpes(), sonidos = conMuestra();
+        //  demo#cancion: cuantos patrones escritos, cuales mezclan bateria con notas, cuanto mide el
+        //  arreglo y como suena entero, escrito por el exportador de verdad.
+        juce::String reparto, secciones;
+        for (int b = 0; b < kNumPatterns; ++b)
+        {
+            int bat = 0, mel = 0;
+            for (int st = 0; st < engine.getPatternLength (b); ++st)
+                for (int p = 0; p < kNumPads; ++p) if (pattern[(size_t) b][(size_t) st][(size_t) p]) ++(p < 16 ? bat : mel);
+            reparto << (b ? " " : "") << bat << "/" << mel;
+        }
+        int compases = 0; juce::uint32 carriles = 0;
+        for (const auto& b : bloques) { compases = juce::jmax (compases, b.compas + (b.paso + b.largo + engine.pasosPorCompas() - 1) / engine.pasosPorCompas()); carriles |= 1u << b.lane; }
+        const auto dirDemo = ProjectStore::exports().getChildFile ("banco-demo");
+        Exporter job (engine, uiSample, padName, dirDemo, "DEMO", false, 48000.0, false, {}, true, false);
+        job.run();
+        const juce::String parte = job.resultText;
+        const double sonoro = job.lufsMezcla;
+        {
+            juce::WavAudioFormat wav;
+            const auto fs = dirDemo.findChildFiles (juce::File::findFiles, false, "*.wav");
+            std::unique_ptr<juce::AudioFormatReader> lee (fs.isEmpty() ? nullptr : wav.createReaderFor (fs[0].createInputStream().release(), true));
+            const int tramo = (int) (48000.0 * 4.0 * 240.0 / engine.getBpm());      // cuatro compases
+            juce::AudioBuffer<float> buf (2, tramo);
+            for (int s = 0; lee != nullptr && s < 10; ++s)
+            {
+                lee->read (&buf, 0, tramo, (juce::int64) s * tramo, true, true);
+                secciones << (s ? " " : "") << juce::String (juce::Decibels::gainToDecibels (buf.getRMSLevel (0, 0, tramo)), 1);
+            }
+        }
         const juce::String abierto = currentProject;
         projNameBox.setText ("DEMO", juce::dontSendNotification);
         if (projSaveButton.onClick) projSaveButton.onClick();
@@ -4231,10 +4260,64 @@ void MainComponent::auditOpen (const juce::String& pedido)
         refreshProjectList();
         const bool sigue = projModel.names.contains ("DEMO");
         std::cout << "{\"demosolo\":1,\"enlista\":" << (enLista ? 1 : 0) << ",\"vacio\":" << vacio
+                  << ",\"reparto\":\"" << reparto << "\",\"compases\":" << compases << ",\"carriles\":" << (int) carriles
+                  << ",\"lufs\":" << juce::String (sonoro, 1) << ",\"secciones\":\"" << secciones << "\",\"parte\":\"" << parte << "\""
                   << ",\"golpes\":" << abiertos << ",\"crudo\":" << antesDeAcabar << ",\"sonidos\":" << sonidos
                   << ",\"abierto\":\"" << abierto.toStdString() << "\",\"guardado\":\"" << guardadoComo.toStdString()
                   << "\",\"carpeta\":" << (carpetaDemo ? 1 : 0) << ",\"sigue\":" << (sigue ? 1 : 0)
                   << ",\"aviso\":\"" << status.getText().replace ("\"", "'").toStdString() << "\"}" << std::endl;
+    }
+    //  LAS DECISIONES DE LA AUDITORIA QUE VIVEN EN LA CARA, por el mismo camino que el dedo. Ver Tests/demo.py.
+    else if (which == "decisiones")
+    {
+        esperaFabrica();
+        auto conMuestra = [this] { int n = 0; for (int i = 0; i < kNumPads; ++i) n += padHasSample[(size_t) i] ? 1 : 0; return n; };
+        //  Un proyecto de cuando DAMP iba al reves: 0.30 guardado suena hoy en 0.70. Y uno de hoy no se toca.
+        engine.setFxParam (2, AudioEngine::kFxRev, 1, 0.30f);
+        auto hoy = captureState(), viejo = hoy.createCopy();
+        viejo.getChildWithName ("FX").removeProperty ("damp", nullptr);
+        applyState (viejo); const float dampViejo = engine.getFxParam (2, AudioEngine::kFxRev, 1);
+        applyState (hoy);   const float dampHoy   = engine.getFxParam (2, AudioEngine::kFxRev, 1);
+        //  3/4 por su tapa, guardado y vuelto a abrir.
+        compasBtn.onClick();
+        const int pasos34 = engine.getPatternLength (0);
+        auto tres = captureState();
+        compasBtn.onClick();
+        const int pasos44 = engine.getPatternLength (0);
+        applyState (tres);
+        const int vuelve = engine.getPulsosCompas(), vuelvePasos = engine.getPatternLength (0);
+        applyState (hoy);
+        //  Elegir la fuente al exportar no toca PLAY.
+        openExportSheet();
+        const bool modoAntes = engine.isSongMode();
+        exportFuenteBtn.setToggleState (! modoAntes, juce::sendNotificationSync);
+        if (exportFuenteBtn.onClick) exportFuenteBtn.onClick();
+        const bool playIgual = engine.isSongMode() == modoAntes, fuenteCambia = exportCancion != modoAntes;
+        //  NORMALIZAR sube lo flojo hasta -14 LUFS o hasta el techo de pico.
+        auto rinde = [this] (bool nivel)
+        {
+            for (int p = 0; p < kNumPads; ++p) engine.setPadGain (p, 0.1f);
+            Exporter job (engine, uiSample, padName, ProjectStore::exports().getChildFile (nivel ? "banco-si" : "banco-no"), "X", false, 48000.0, false, {}, false, nivel);
+            job.run();
+            juce::WavAudioFormat wav;
+            const auto fs = job.resultFolder.findChildFiles (juce::File::findFiles, false, "*.wav");
+            std::unique_ptr<juce::AudioFormatReader> lee (fs.isEmpty() ? nullptr : wav.createReaderFor (fs[0].createInputStream().release(), true));
+            float pico = 0.0f;
+            if (lee != nullptr) { juce::AudioBuffer<float> b (2, (int) lee->lengthInSamples); lee->read (&b, 0, b.getNumSamples(), 0, true, true); pico = b.getMagnitude (0, b.getNumSamples()); }
+            return std::make_pair (job.lufsMezcla, juce::Decibels::gainToDecibels (pico));
+        };
+        const auto sin = rinde (false), con = rinde (true);
+        //  NUEVO, pulsado: 64 sonidos y el patron en blanco.
+        closeAllSheets();
+        for (int k = 0; k < 2; ++k) projNewButton.onClick();
+        esperaFabrica();
+        int golpes = 0;
+        for (int st = 0; st < kNumSteps; ++st) for (int p = 0; p < kNumPads; ++p) golpes += pattern[0][(size_t) st][(size_t) p] ? 1 : 0;
+        std::cout << "{\"decisiones\":1,\"dampViejo\":" << dampViejo << ",\"dampHoy\":" << dampHoy
+                  << ",\"pasos34\":" << pasos34 << ",\"pasos44\":" << pasos44 << ",\"vuelve\":" << vuelve << ",\"vuelvePasos\":" << vuelvePasos
+                  << ",\"playIgual\":" << (int) playIgual << ",\"fuenteCambia\":" << (int) fuenteCambia
+                  << ",\"lufsSin\":" << sin.first << ",\"lufsCon\":" << con.first << ",\"picoCon\":" << con.second
+                  << ",\"nuevoSonidos\":" << conMuestra() << ",\"nuevoGolpes\":" << golpes << "}" << std::endl;
     }
     else if (which == "zip")   // android#2
     {
@@ -13379,13 +13462,14 @@ void MainComponent::auditFeria()
     //  m. LA CELDA NO ENCOGE CON LOS COMPASES, Y CON OCHO PISTAS SE DOBLA (J1:
     //  «con 4 compases cada celda mide unos 15 px»). El lado sale del alto y
     //  el patron largo se recorre con la barra; 1-8 es la tapa del dedo.
+    const int pistasAntes = pistasVista;
+    aplicaPistas (0);                    // la de dieciseis; de fabrica abre la de ocho
     engine.setPatternLength (selectedPattern, 16);  resized();  refreshStepGrid();
     const float celda1c = stepGrid.anchoCelda();
     const int filas1c = (copyPatBtn.isVisible() ? 1 : 0) + (seqTiraFilas * 10);
     engine.setPatternLength (selectedPattern, 64);  resized();  refreshStepGrid();
     const float celda4c = stepGrid.anchoCelda();
     const int filas4c = (copyPatBtn.isVisible() ? 1 : 0) + (seqTiraFilas * 10);
-    const int pistasAntes = pistasVista;
     aplicaPistas (1);
     const float celda8p = stepGrid.altoCelda();
     aplicaPistas (pistasAntes);

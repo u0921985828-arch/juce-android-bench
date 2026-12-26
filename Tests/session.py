@@ -611,7 +611,8 @@ def main():
         #  0.55/0.45/0- para que «volvio» no lo pueda cumplir un lector que no
         #  leyera la fila.
         m = ficheros.get ("09-mesa-vieja")
-        REV = [0.82, 0.31, 0.47]
+        #  damp#recto: el fichero viejo guardaba 0.31 con el mando al reves; abierto hoy es 0.69 y suena igual.
+        REV = [0.82, 0.69, 0.47]
         DLY = [375.0, 0.62, 0.38]
         cerca = lambda a, b, t=0.01: (isinstance (a, list) and len (a) == len (b)
                                       and all (abs (x - y) < t for x, y in zip (a, b)))

@@ -1545,6 +1545,9 @@ private:
     void newProject();
     //  LA CANCION DE UN PROYECTO RECIEN NACIDO. Ver la definicion.
     void patronDemo();   // producto#1
+    void cancionDemo();  // demo#cancion
+    void mezclaDemo();
+    bool mezclaDemoPendiente = false;
     static constexpr const char* kProyectoDemo = "DEMO";   // producto#1: de solo lectura
     static bool esDemo (const juce::String& name);
     void songPorDefecto();

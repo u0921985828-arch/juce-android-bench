@@ -19,9 +19,9 @@ Revision de arriba abajo de la app con un criterio: valorar lo que tiene y no de
 | media | 143 |
 | baja | 106 |
 | detalle | 43 |
-| arreglados en esta rama | 229 |
+| arreglados en esta rama | 246 |
 | se quedan, con su razon | 116 |
-| decision del dueno | 17 |
+| decision del dueno | 0 |
 | pendientes | 0 |
 
 Los no verificados se dan por candidatos: la tasa de acierto de los 57 verificados fue del 100 %, pero cada uno se reproduce antes de tocarlo.
@@ -102,8 +102,8 @@ Los no verificados se dan por candidatos: la tasa de acierto de los 57 verificad
 | 23 | media |  | Las filas de la rejilla de pasos solo llevan número, sin el nombre del pad | SEC > PASOS (e21.png); selector de pad (b27.png) | se queda (es gusto, no un error) |
 | 24 | media |  | El piano roll nombra las notas de forma relativa (C0 es la raíz) y arranca de la raíz hacia abajo | SEC > PIANO (e20.png); PianoRoll.h:406-416 | arreglado (e9cf066) |
 | 25 | media |  | Exportar PISTAS anuncia 64 pistas y escribe 6, con nombres que no casan con el destino anunciado | AJUSTES > EXPORTAR (c-series); casa/Music/ZATI/Exports/Mi-tema/ | arreglado (e9cf066) |
-| 26 | media |  | Cambiar la fuente de exportación cambia también el modo de transporte | EXPORTAR > fuente; MainComponent.cpp:9141-9152 (ponModoCancion) | decision |
-| 28 | media |  | El tour enseña controles que el usuario no tiene y mezcla nombres | Tour, pasos 4, 7, 13, 14, 22 y 24 (hoja1-4.png) | decision |
+| 26 | media |  | Cambiar la fuente de exportación cambia también el modo de transporte | EXPORTAR > fuente; MainComponent.cpp:9141-9152 (ponModoCancion) | arreglado (Eddie: corregirlas todas) |
+| 28 | media |  | El tour enseña controles que el usuario no tiene y mezcla nombres | Tour, pasos 4, 7, 13, 14, 22 y 24 (hoja1-4.png) | arreglado (Eddie: corregirlas todas) |
 | 29 | media |  | CONTROL enseña mandos de un efecto que no existe | Pantalla principal, panel CONTROL (e07.png, e41.png, d08.png) | arreglado (e9cf066) |
 | 30 | media |  | La fila de efectos dice 'CANAL 01 · 0 PADS' sin explicar que así no se oye nada | EFECTOS en la pantalla principal (e07.png) y RACK (e25.png) | se queda (es gusto, no un error) |
 | 16 | baja |  | Tras caducar la confirmación, el pie dice 'no se ha hecho nada' mientras la tapa vuelve a estar armada en rojo | MainComponent.cpp:12036-12054 (armConfirm) y 22273-22278 | arreglado (e9cf066) |
@@ -199,7 +199,7 @@ Los no verificados se dan por candidatos: la tasa de acierto de los 57 verificad
 | 19 | media |  | Chips de número de la mesa: blanco sobre amarillo 1.73:1 | MEZCLA/CANALES (mix, mixc, llena-mix). MainComponent_Paint.cpp:1880-1889 | arreglado (e9cf066) |
 | 21 | media |  | Significado del color sin resolver: rojo para seleccionar y deshacer, ámbar para pestaña y acción (la feria lo señaló y sigue igual) | CANCIÓN (P1 en rojo), DESHACER (rojo), proj (GUARDAR y PROYECTOS en ámbar; BORRAR/ABRIR activos) | se queda (es gusto, no un error) |
 | 22 | media |  | CANCIÓN: herramientas solo con icono (en el piano llevan texto) y fila desalineada 9 pt | CANCIÓN (song), frente al piano | arreglado (e9cf066) |
-| 23 | media |  | Efectos con siglas de 3 letras en la ranura (la feria lo señaló y sigue igual) | RANURA (ranura, ranural) | decision |
+| 23 | media |  | Efectos con siglas de 3 letras en la ranura (la feria lo señaló y sigue igual) | RANURA (ranura, ranural) | arreglado (Eddie: corregirlas todas) |
 | 24 | media |  | CORTE con cuatro significados y REV con dos | SEC (CORTE del paso), pads (CORTE=ABIERTO del filtro), barra de selección (CORTE), pad3 (AUTOCUT); RECORTE (REV) frente a efectos (REV) | se queda (es gusto, no un error) |
 | 25 | media |  | Formatos de número y unidad incoherentes | Cara, SEC, pad, rack, canal, recorte, mesa a 360, exportar | arreglado (e9cf066) |
 | 26 | media |  | Títulos con separadores ausentes o con espaciado desigual | midf ('MIDIPATRÓN 1PAD A01'), pick ('PAD 1  KICK'), SEC/piano. MainComponentInterno.h:577-594; MainComponent_Paint.cpp:3170-3175, 2461, 2707 | arreglado (e9cf066) |
@@ -325,26 +325,26 @@ Los no verificados se dan por candidatos: la tasa de acierto de los 57 verificad
 | 1 | alta | si | No hay patrón de demostración: al pulsar PLAY la primera vez no suena nada | Primer arranque, pantalla principal y botón PLAY. state.xml de un proyecto nuevo. | arreglado (e9cf066) |
 | 2 | alta | si | KICK y los graves del kit casi no se oyen por el altavoz del móvil | Kit de fábrica: Source/Kits.h (KICK, BD, SUB BS, BOOM, THUMP, BASS, IMPACT, LC, LT, TOM LO) | arreglado (e9cf066) |
 | 3 | alta |  | La cola de la exportación contiene el golpe del compás siguiente | EXPORTAR > PATRÓN, archivo ZATI.wav | arreglado (e9cf066) |
-| 4 | media |  | El kit y el master salen muy bajos y no hay opción de normalizar | Kit de fábrica (gananciaSonoridad en Source/Kits.h) y EXPORTAR | decision |
+| 4 | media |  | El kit y el master salen muy bajos y no hay opción de normalizar | Kit de fábrica (gananciaSonoridad en Source/Kits.h) y EXPORTAR | arreglado (Eddie: corregirlas todas) |
 | 5 | media |  | 17 sonidos se cortan en seco a los 3.0 s cuando aún se oyen | /home/user/juce-android-bench/Source/Kits.h:1053 | arreglado (e9cf066) |
 | 6 | media |  | En el tour, el botón SIGUIENTE cambia de sitio y en el paso 4 cierra el tour | Tour de bienvenida, pasos 1-4 (Source/Lang.cpp:1335-1420 para los textos) | arreglado (e9cf066) |
-| 7 | media |  | El menú de efectos usa códigos de 3 letras sin explicar | Menú de efectos del slot (t06s.png) | decision |
+| 7 | media |  | El menú de efectos usa códigos de 3 letras sin explicar | Menú de efectos del slot (t06s.png) | arreglado (Eddie: corregirlas todas) |
 | 8 | media |  | El panel CONTROL conserva los valores del proyecto anterior después de NUEVO | PROYECTOS > NUEVO, pestaña CONTROL | arreglado (e9cf066) |
 | 9 | media |  | Después de GUARDAR con un nombre nuevo, el campo y la selección vuelven al proyecto anterior | PROYECTOS > GUARDAR | arreglado (e9cf066) |
 | 10 | media |  | La confirmación caduca a los 3 s fijos y no se puede ajustar | /home/user/juce-android-bench/Source/MainComponent.cpp:22266-22278 (confirmMs) | arreglado (e9cf066) |
-| 11 | media |  | Las celdas de paso miden 17 dp con un paso de 19 dp, muy por debajo de 48 dp | Hoja SEC, rejilla de pasos (sec4.png) | decision |
+| 11 | media |  | Las celdas de paso miden 17 dp con un paso de 19 dp, muy por debajo de 48 dp | Hoja SEC, rejilla de pasos (sec4.png) | arreglado (Eddie: corregirlas todas) |
 | 12 | media |  | La ficha de tienda no tiene textos: ni título, ni descripción corta, ni descripción larga | /home/user/juce-android-bench/store/ | se queda (razon en DECISIONES) |
 | 13 | media |  | El feature graphic solo existe en español, escribe «ARTiFACTS» y cuenta los efectos distinto que la documentación | /home/user/juce-android-bench/Source/StoreArt.h, README, ZATI.md | se queda (razon en DECISIONES) |
 | 14 | media |  | El icono no es adaptativo y no coincide con la marca de la app | Zati.jucer (smallIcon/bigIcon = ci/icon.png), entrega/Zati-release.apk (apk-iconos.png) | arreglado (e9cf066) |
 | 15 | media |  | El diálogo de exportar anuncia 64 pistas y escribe 3 | EXPORTAR > PISTAS | arreglado (e9cf066) |
-| 16 | media |  | NUEVO vacía los 64 pads en lugar de empezar con el kit de fábrica | PROYECTOS > NUEVO (t14s.png) | decision |
+| 16 | media |  | NUEVO vacía los 64 pads en lugar de empezar con el kit de fábrica | PROYECTOS > NUEVO (t14s.png) | arreglado (Eddie: corregirlas todas) |
 | 17 | media |  | No hay Ableton Link ni reloj MIDI | Source/ (grep sin resultados para Link ni MIDI clock) | se queda (razon en DECISIONES) |
 | 18 | baja |  | El cabezal durante PLAY no se pudo comprobar y la pantalla principal no muestra la posición | Source/StepGrid.h:489-509 y pantalla principal | se queda (es gusto, no un error) |
 | 19 | baja |  | Con la lista vacía, BORRAR y ABRIR siguen activos | PROYECTOS con 0 proyectos (t25.png, t26.png) | arreglado (e9cf066) |
 | 20 | baja |  | Los botones de PROYECTOS bajan cada vez que crece la lista | PROYECTOS | arreglado (e9cf066) |
 | 21 | baja |  | Las rutas de destino siguen siendo poco claras en el diálogo de exportar | EXPORTAR y PROYECTOS (MainComponentInterno.h:637-650 rutaCorta) | se queda (es gusto, no un error) |
 | 22 | baja |  | Los nombres de los archivos exportados no son coherentes | Carpeta Exports | arreglado (e9cf066) |
-| 23 | baja |  | Elegir CANCIÓN en EXPORTAR cambia el botón CICLO de la pantalla principal a ARREGLO | EXPORTAR > CANCIÓN (pad1s.png) | decision |
+| 23 | baja |  | Elegir CANCIÓN en EXPORTAR cambia el botón CICLO de la pantalla principal a ARREGLO | EXPORTAR > CANCIÓN (pad1s.png) | arreglado (Eddie: corregirlas todas) |
 | 24 | baja |  | El aviso «Preparando sonidos 11.0 s» tapa el título de la hoja SEC | Hoja SEC al arrancar (sec1s.png) | arreglado (e9cf066) |
 | 25 | baja |  | El mensaje de arranque tras un cierre forzado usa jerga interna | Arranque tras cerrar la app con SIGTERM (t19s.png, sonando2.png) | arreglado (e9cf066) |
 | 26 | baja |  | La tarjeta del tour tapa pads y sus números se pisan con otros controles | Tour, pasos 1-4 (t01.png, tour02s.png-tour04s.png) | se queda (es gusto, no un error) |
@@ -417,21 +417,21 @@ Los no verificados se dan por candidatos: la tasa de acierto de los 57 verificad
 | 7 | alta | si | El fichero MIDI exportado o importado supone siempre semicorcheas aunque la rejilla guardada sea otra | MidiArchivo.h (kPasoNegra=4, t0 = paso*kTicksPaso; en lee() paso = lround(negras*4)); MainComponent.cpp:20513-20640 (notasDelPatron / import | arreglado (e9cf066) |
 | 11 | alta |  | La salida MIDI no lleva la nota del piano roll, tiene una puerta fija de 60 ms, canal 10 sin interfaz y no hay reloj | AudioEngine.cpp:467 (triggerPad: midiOut.push({slot, vel, true}) sin semitono); MidiIo.h:352-374 (kGateMs=60); MidiIo.h:298 setChannel sin l | arreglado (e9cf066) |
 | 16 | alta |  | El paso 16 de un patrón de un compás queda cortado a 7 pt y sin barra para llegar a él | StepGrid.h:125-130 (numCols cuenta solo columnas enteras); MainComponent_Layout.cpp:6176-6190 (sinBarra/seqHayBarra calculan que caben 16) | arreglado (e9cf066) |
-| 4 | media | si | El swing al 100 % equivale a un 62.5 % de MPC, y el documento promete un 75 % | AudioEngine.cpp:1504-1510; MainComponent.cpp:2833-2843 (lectura «N %»); ZATI.md:546 | decision |
+| 4 | media | si | El swing al 100 % equivale a un 62.5 % de MPC, y el documento promete un 75 % | AudioEngine.cpp:1504-1510; MainComponent.cpp:2833-2843 (lectura «N %»); ZATI.md:546 | arreglado (Eddie: corregirlas todas) |
 | 5 | media | si | El empujón negativo no hace nada: HUMANIZAR solo retrasa | AudioEngine.cpp:1533-1540 y ~1601 (`at = jmax(0, lateBy+empuje+…)`); MainComponent.cpp:15347 (humanizePattern) | arreglado (e9cf066) |
-| 6 | media | si | Cambiar de patrón en marcha salta en el acto y entra a mitad de patrón | AudioEngine::setEditPattern / fireStep (se conserva currentStep; (currentStep+1)%len) | decision |
+| 6 | media | si | Cambiar de patrón en marcha salta en el acto y entra a mitad de patrón | AudioEngine::setEditPattern / fireStep (se conserva currentStep; (currentStep+1)%len) | arreglado (Eddie: corregirlas todas) |
 | 8 | media | si | Importar MIDI recorta las notas largas a 63 cuartos de paso, cuando el motor ya admite 768 | MidiArchivo.h, lee(): n.largo = jlimit(0, 63, …); AudioEngine.h:1418 kLenMax = 4*kNumSteps | arreglado (e9cf066) |
 | 9 | media | si | El título de la ficha MIDI sale pegado: «MIDIPATRÓN 1PAD A02» | MainComponent_Paint.cpp:3172-3176 (campoAcampo con campos sin separador); MainComponentInterno.h:577 | arreglado (e9cf066) |
 | 12 | media |  | Lo que entra por MIDI no se graba en el patrón | MainComponent.cpp:1899-1902 (onNoteOn → postNoteOnFromMidi solamente) | arreglado (e9cf066) |
 | 13 | media |  | Grabar con REC compensa la latencia en semicorcheas fijas, no guarda la fuerza y puede dar un doble golpe | MainComponent.cpp:9618-9640 | arreglado (e9cf066) |
 | 15 | media |  | El banco de la casa arr.py FALLA en HEAD: el asa del bloque estira un compás de más | Playlist.h:960-1050 (h = jmax(pegado + u, d + u)); Tests/arr.py:466-470; MainComponent_Audit.cpp:575-580 | arreglado (e9cf066) |
-| 17 | media |  | Las celdas de la rejilla miden unos 18x19 pt, por debajo de los mínimos táctiles | PASOS en 393x851 (f02.png); MainComponent_Layout.cpp:6050-6063 y 6213-6223 | decision |
+| 17 | media |  | Las celdas de la rejilla miden unos 18x19 pt, por debajo de los mínimos táctiles | PASOS en 393x851 (f02.png); MainComponent_Layout.cpp:6050-6063 y 6213-6223 | arreglado (Eddie: corregirlas todas) |
 | 18 | media |  | LARGO: arrastrar 9 pt salta de 1 a 4 compases | MainComponent.cpp:2660-2730 (lengthSlider, LinearHorizontal en compases) | arreglado (e9cf066) |
 | 19 | media |  | Al pasar a 4 compases aparece la barra y empuja la tira y PLAY 44 pt hacia abajo | MainComponent_Layout.cpp:7713-7722 (seqBarra) y 7798 | se queda (razon en DECISIONES) |
 | 20 | media |  | Los cuatro BLOQUEOS de la página PATRÓN no tienen nombre | MainComponent_Layout.cpp:8043-8073 (frente a la variante de la tira en 7646, que sí lleva ATAQUE/CAIDA/INICIO/PAN) | arreglado (e9cf066) |
 | 21 | media |  | El piano roll esconde notas con la vista gruesa | MainComponent.cpp:16606-16720 (refreshPiano) | arreglado (e9cf066) |
 | 10 | baja |  | La ayuda de la ficha MIDI no aparece en el teléfono | MainComponent_Paint.cpp:3181-3183 (pintaAyuda devuelve false si no cabe); MainComponent_Layout.cpp:1538 | arreglado (e9cf066) |
-| 14 | baja |  | El metrónomo y la cuenta atrás siempre van en 4/4: un patrón de 12 pasos no mueve el acento | AudioEngine.cpp fireStep (pasosPulso = pasosCompas/4; acento si clicPaso % pasosCompas == 0); pasosPorCompas() siempre 4/4 | decision |
+| 14 | baja |  | El metrónomo y la cuenta atrás siempre van en 4/4: un patrón de 12 pasos no mueve el acento | AudioEngine.cpp fireStep (pasosPulso = pasosCompas/4; acento si clicPaso % pasosCompas == 0); pasosPorCompas() siempre 4/4 | arreglado (Eddie: corregirlas todas) |
 | 22 | baja |  | Los nombres de nota del piano son relativos: la raíz se llama C0 y está en la fila de arriba | PianoRoll.h:1005 (semiBase=-12) y nombreDe(); MainComponent.h:555 (pianoBase=-12) | arreglado (e9cf066) |
 | 23 | baja |  | El redoble del último paso con empujón y swing se sale del compás | AudioEngine.cpp:1540-1606 (redoble a partir de at = lateBy+empuje) | se queda (razon en DECISIONES) |
 | 26 | baja |  | La barra de herramientas de CANCIÓN tiene once tapas de solo icono | Página CANCIÓN (f10.png) | se queda (es gusto, no un error) |
@@ -680,7 +680,7 @@ Los no verificados se dan por candidatos: la tasa de acierto de los 57 verificad
 | 0 | alta | si | La puerta GTE tiene ataque y cierre invertidos: abre con el tiempo de cierre (120 ms) y cierra con el de ataque (0,5 ms) | Source/Dinamica.h:274 (procesa, suavizado de ganancia) | arreglado (fb718ae) |
 | 1 | alta | si | Un pad disparado con ganancia efectiva 0 (mute, solo de otro pad o gain 0) se queda mudo para siempre aunque se quite el mute o se suba el gain | Source/Voice.h:397 (stepUp = target/fadeIn) y Voice.h:480-498 (retarget); AudioEngine.h:820 (effectiveGain devuelve 0 con mute/solo) | arreglado (fb718ae) |
 | 3 | alta | si | La amplitud por defecto (ancho 1) aplicada a muestras mono crea un filtro peine con 9,5 dB de desequilibrio L/R que cambia de lado cada 50 Hz | Source/Estereo.h (abre: kLadoMono 0.5, kAbreMs 10); MainComponent.cpp:206 (padAnchoUI.fill(1.0f)) y :14830 (setPadAncho(i, 1.0f)) | arreglado (e9cf066) |
-| 5 | alta | si | El swing máximo da la mitad de lo que anuncia: 100% = 62,5% del par (MPC: 75%), y 0,667 da 58,3%, no tresillo | Source/AudioEngine.cpp:1507-1509; AudioEngine.h:1499-1500 (kSwingRecto 0.50, kSwingRango 0.25); MainComponent.cpp:2833-2855 | decision |
+| 5 | alta | si | El swing máximo da la mitad de lo que anuncia: 100% = 62,5% del par (MPC: 75%), y 0,667 da 58,3%, no tresillo | Source/AudioEngine.cpp:1507-1509; AudioEngine.h:1499-1500 (kSwingRecto 0.50, kSwingRango 0.25); MainComponent.cpp:2833-2855 | arreglado (Eddie: corregirlas todas) |
 | 6 | alta | si | El choke no corta: el pad ahogado suena con su propia suelta (un hat abierto de 600 ms sigue a -5 dB a los 50 ms) | Source/AudioEngine.cpp:476-478 (triggerPad, grupo de choke) | arreglado (fb718ae) |
 | 7 | alta | si | El robo de voz por pad o por la más vieja reutiliza la misma Voice al instante: corte duro con clic (escalón x6,8) | Source/AudioEngine.cpp:710-719 | arreglado (e9cf066) |
 | 8 | alta |  | El efecto DUC (ducker LFO) da un escalón en cada vuelta de fase: clic periódico (x14,2) | Source/AudioEngine.cpp:3560-3587 | arreglado (e9cf066) |
@@ -688,7 +688,7 @@ Los no verificados se dan por candidatos: la tasa de acierto de los 57 verificad
 | 12 | alta |  | El remuestreo y el rebote en vivo no llevan el bombeo ni el fader de master: lo grabado no es lo que suena | Source/AudioEngine.cpp:3971-4213 (orden: clipper de seguridad 3971-4025 → captura en vivo 4042 → grabar del master 4074 → duck de pad 4119-4 | arreglado (e9cf066) |
 | 15 | alta |  | PNG (ping-pong) no hace ping-pong con fuente centrada: ecos idénticos L/R, igual que DLY | Source/AudioEngine.cpp:3844-3891 (`aL = w0 + vR*fb; aR = w1 + vL*fb`) | arreglado (e9cf066) |
 | 16 | alta |  | La reverb REV da salida mono con fuente centrada (L-R = 0 exacto) | Source/Fdn.h (mismas longitudes de línea por canal); AudioEngine.cpp:3771 | arreglado (e9cf066) |
-| 17 | alta |  | El excitador EXC atenúa los agudos fuertes en lugar de realzarlos (-3,5 dB en la fundamental a 6 kHz) | Source/AudioEngine.cpp:3014-3052 (`y = b + a + fuerza*(sat - a)*4`) | decision |
+| 17 | alta |  | El excitador EXC atenúa los agudos fuertes en lugar de realzarlos (-3,5 dB en la fundamental a 6 kHz) | Source/AudioEngine.cpp:3014-3052 (`y = b + a + fuerza*(sat - a)*4`) | arreglado (Eddie: corregirlas todas) |
 | 18 | alta |  | Los LFO sincronizados (DUC, TRM, etc.) no se anclan al transporte: su fase depende de cuánto estuvo parado el motor | Source/AudioEngine.cpp:269-270 (único reset de relojSeg/relojPaso, en prepareToPlay) y 1953-1954 (avanzan incluso parado); AudioEngine.h:319 | arreglado (e9cf066) |
 | 2 | media | si | Subir el volumen de un pad tras un ataque largo tarda segundos (rampa heredada del ataque) | Source/Voice.h:397 y 480-498 | arreglado (e9cf066) |
 | 4 | media | si | El remuestreo (resample) de un pad estéreo centrado se guarda en mono y al reproducirlo sale descentrado (L -9,8 / R -13,1 dB) | Source/AudioEngine.cpp:5347-5382 (finishRecording guarda L==R como 1 canal) + Estereo.h abre | arreglado (e9cf066) |
@@ -697,19 +697,19 @@ Los no verificados se dan por candidatos: la tasa de acierto de los 57 verificad
 | 13 | media |  | La exportación no aplica el fader de master y su cabecera dice «exactamente lo que oyes» | Source/Exporter.h (comentario de cabecera; master del usuario no copiado; limitador de seguridad apagado en :452) | se queda (razon en DECISIONES) |
 | 14 | media |  | El techo de exportación es de pico de muestra: el true peak llega a -0,6 dBTP (la feria pidió margen por J2 y sigue sin -1 dBTP) | Source/Exporter.h:277-282 (kTecho = 0.8912509f, -1 dBFS sobre el pico de muestra del pase 1) | arreglado (e9cf066) |
 | 19 | media |  | El mando MIX de los efectos no tiene rampa: escalón (clic) en la frontera de bloque | Source/AudioEngine.cpp:2137 y 2188 (`const float mix = jlimit(0,1,P(f,2)) * canalSend...`), suma en 2227 | arreglado (e9cf066) |
-| 20 | media |  | CHO, FLA y PHA cambian el nivel con mix 1 (+4 dB en graves para CHO, +3,65 dB en 1 kHz para FLA) y TRM baja -3,65 dB | Source/AudioEngine.cpp:2227 (`w[i] = d[i] + mix*w[i]` para inserciones con fxSustituye=false), 2609 (CHO), 2663 (FLA), 2716 (PHA), 2771 (TRM | decision |
+| 20 | media |  | CHO, FLA y PHA cambian el nivel con mix 1 (+4 dB en graves para CHO, +3,65 dB en 1 kHz para FLA) y TRM baja -3,65 dB | Source/AudioEngine.cpp:2227 (`w[i] = d[i] + mix*w[i]` para inserciones con fxSustituye=false), 2609 (CHO), 2663 (FLA), 2716 (PHA), 2771 (TRM | arreglado (Eddie: corregirlas todas) |
 | 21 | media |  | El largo de nota (gate del paso) se cuantiza al bloque: con buffer de 512 o 1024 una nota de 1500 muestras dura 1049 (-475 muestras, -32%) | Source/Voice.h:510-514 (cuenta atrás del gate decrementada por llamada de render, no por muestra) | arreglado (e9cf066) |
 | 22 | media |  | En reversa, el fade-in queda al final del sonido y el arranque suena a nivel pleno (clic) | Source/Voice.h:575-597 (bordeGain anclado a winStart sin tener en cuenta la dirección) | arreglado (e9cf066) |
 | 23 | media |  | Un bucle sin fundidos explícitos se hunde -7,4 dB en cada vuelta por los 3 ms automáticos a cada lado | Source/Voice.h:354-361 | arreglado (e9cf066) |
 | 24 | media |  | El cambio de tono sube aliasing audible: +12 st sobre 15 kHz deja la imagen plegada a 18 kHz a -13,7 dBFS (varispeed) y -10,4 dBFS (modo TONO) | Source/Voice.h:67-92 (updateAntiAlias: un solo polo) y 653-798 (camino granular sin filtro AA) | se queda (razon en DECISIONES) |
-| 25 | media |  | El compresor CMP no tiene ganancia de compensación: con los valores por defecto baja -8,35 dB | Source/Dinamica.h (sin makeup) | decision |
+| 25 | media |  | El compresor CMP no tiene ganancia de compensación: con los valores por defecto baja -8,35 dB | Source/Dinamica.h (sin makeup) | arreglado (Eddie: corregirlas todas) |
 | 26 | baja |  | El limitador de seguridad de la salida es un clipper (tanh por encima de -0,5 dBFS): distorsión de H3 -17,8 dB e imágenes no armónicas | Source/AudioEngine.cpp:3971-4025 | se queda (razon en DECISIONES) |
 | 27 | baja |  | AMB trunca sus reflexiones a 192 kHz: el último eco cae a 170,7 ms en vez de 212,3 ms | Source/AudioEngine.cpp:3799 (ambLine limitado a jmin(32767, fs*0.5)) | se queda (razon en DECISIONES) |
 | 28 | baja |  | OCT: el coeficiente del bloqueador de DC (0,0008 por muestra) depende de la frecuencia de muestreo, y la onda cuadrada sin banda limitada genera aliasing | Source/AudioEngine.h (helper octava, zona 1690-1930); AudioEngine.cpp:3328 | arreglado (e9cf066) |
 | 29 | baja |  | Los coeficientes del EQ5 cambian de golpe al mover un mando, y una banda que vuelve de «plana» arranca con estado viejo | Source/Eq5.h (cálculo de coeficientes sin interpolación; la banda en estado plano se salta y conserva z1/z2) | arreglado (e9cf066) |
 | 30 | baja |  | El 2x de DRV, FLD y BIT deja aliasing de -35,6, -27,2 y -21,7 dB | Source/Sobre2x.h (halfband de 23 coeficientes, factor 2); AudioEngine.cpp:2369-2430 (DRV), 3431 (FLD), 2433 (BIT) | se queda (razon en DECISIONES) |
 | 32 | baja |  | Una regla de StressTest depende del reloj y falla de forma intermitente («exportar con AUTO sin carrera») | Tests/StressTest.cpp (zona 4560-4597) | arreglado (e9cf066) |
-| 33 | baja |  | Pan de pads estéreo: al centro baja -3 dB (ley de igual potencia sobre balance) y a tope pierde un canal entero | AudioEngine.cpp (pan cos/sin aplicado a cada canal del pad) | decision |
+| 33 | baja |  | Pan de pads estéreo: al centro baja -3 dB (ley de igual potencia sobre balance) y a tope pierde un canal entero | AudioEngine.cpp (pan cos/sin aplicado a cada canal del pad) | arreglado (Eddie: corregirlas todas) |
 | 31 | detalle |  | Cada muestra pierde su primera muestra y las 2 últimas (winStart ≥ 1, winEnd ≤ srcLen-2) | Source/Voice.h:277-278 | se queda (razon en DECISIONES) |
 | 34 | detalle |  | La FDN de REV tiene baja densidad (4 líneas y 2 difusores): cola granulada con percusión | Source/Fdn.h | se queda (razon en DECISIONES) |
 | 35 | detalle |  | PHA calcula tan() y pow() por muestra (coste estático evitable) | Source/AudioEngine.cpp:2716 (PHA) | se queda (razon en DECISIONES) |

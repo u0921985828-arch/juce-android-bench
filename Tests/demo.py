@@ -27,7 +27,7 @@ def corre (casa, que):
         return None
     for l in out.splitlines():
         l = l.strip()
-        if l.startswith ('{"demo') and (que != "demosolo") == l.startswith ('{"demo"'):
+        if l.startswith ('{"%s"' % {"demosolo": "demosolo", "decisiones": "decisiones"}.get (que, "demo")):
             try: return json.loads (l)
             except Exception: pass
     return None
@@ -42,9 +42,10 @@ def main():
         sesion = [d for d, _, fs in os.walk (casa) if "state.xml" in fs]
         b = corre (casa, "demo")
         c = corre (casa, "demosolo")
+        d = corre (casa, "decisiones")
     finally:
         shutil.rmtree (casa, ignore_errors=True)
-    if a is None or b is None or c is None:
+    if a is None or b is None or c is None or d is None:
         print ("demo: la auditoria no contesto"); return 1
 
     nombres = {g[3] for g in a["golpes"]}
@@ -60,9 +61,28 @@ def main():
     if not c["enlista"]: malas.append ("3. DEMO no sale en PROYECTOS")
     elif c["golpes"] < len (a["golpes"]) or c["sonidos"] < 16 or c["abierto"] != "DEMO":
         malas.append ("3. abrir DEMO trae %d golpes y %d sonidos (abierto: %r)" % (c["golpes"], c["sonidos"], c["abierto"]))
+    #  4. EL DEMO ES UNA CANCION: ocho patrones, cada uno o bateria o notas, y un arreglo que suena entero.
+    rep = [tuple (int (x) for x in p.split ("/")) for p in c["reparto"].split()]
+    secc = [float (x) for x in c["secciones"].split()]
+    print ("cancion: bateria/notas por patron %s; %d compases, carriles %s; %.1f LUFS; dB cada cuatro compases %s (%s)"
+           % (c["reparto"], c["compases"], bin (c["carriles"]), c["lufs"], c["secciones"], c["parte"]))
+    if len (rep) != 8 or any (b + n == 0 for b, n in rep): malas.append ("4. hay patrones vacios: %s" % c["reparto"])
+    if any (b and n for b, n in rep): malas.append ("4. un patron mezcla bateria y notas: %s" % c["reparto"])
+    if sum (1 for b, n in rep if b) < 3 or sum (1 for b, n in rep if n) < 4: malas.append ("4. faltan patrones de bateria o de notas: %s" % c["reparto"])
+    if c["compases"] != 40 or c["carriles"] != 15: malas.append ("4. el arreglo mide %d compases en los carriles %s" % (c["compases"], bin (c["carriles"])))
+    if len (secc) != 10 or min (secc) < -45: malas.append ("4. hay un tramo mudo: %s" % c["secciones"])
+    elif min (secc[4], secc[5]) < secc[1] + 2: malas.append ("4. el estribillo no levanta sobre la estrofa: %s" % c["secciones"])
     if c["carpeta"]: malas.append ("3. GUARDAR escribio encima de DEMO")
     if c["enlista"] and c["guardado"] in ("", "DEMO"): malas.append ("3. GUARDAR sobre DEMO no lo copio con otro nombre (%r)" % c["guardado"])
     if not c["sigue"]: malas.append ("3. BORRAR quito DEMO de la lista")
+    #  5. LAS DECISIONES DE LA AUDITORIA que viven en la cara.
+    print ("decisiones: %s" % ", ".join ("%s %s" % kv for kv in d.items() if kv[0] != "decisiones"))
+    if abs (d["dampViejo"] - 0.70) > 0.01 or abs (d["dampHoy"] - 0.30) > 0.01: malas.append ("5. DAMP al abrir: viejo %.2f (0.70), de hoy %.2f (0.30)" % (d["dampViejo"], d["dampHoy"]))
+    if d["pasos34"] * 4 != d["pasos44"] * 3 or d["pasos34"] % 12 or d["vuelve"] != 3 or d["vuelvePasos"] != d["pasos34"]: malas.append ("5. el compas de 3/4 no se pone, se quita o se guarda")
+    if not d["playIgual"] or not d["fuenteCambia"]: malas.append ("5. la fuente de EXPORTAR toca PLAY o no cambia")
+    if d["lufsCon"] < d["lufsSin"] + 3 or d["picoCon"] > -0.5 or not (abs (d["lufsCon"] + 14) < 0.6 or d["picoCon"] > -2.0):
+        malas.append ("5. NORMALIZAR deja %.1f LUFS y pico %.1f (sin el, %.1f)" % (d["lufsCon"], d["picoCon"], d["lufsSin"]))
+    if d["nuevoSonidos"] != 64 or d["nuevoGolpes"] != 0: malas.append ("5. NUEVO deja %d sonidos y %d golpes" % (d["nuevoSonidos"], d["nuevoGolpes"]))
     print ("demosolo: en lista %d, %d golpes y %d sonidos al abrir, guardado como %r, sigue %d (%s)"
            % (c["enlista"], c["golpes"], c["sonidos"], c["guardado"], c["sigue"], c["aviso"]))
     print ("demo: %d golpes en %d pasos (%s), bajo %d notas; reabierto %d" %

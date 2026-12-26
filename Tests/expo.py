@@ -286,7 +286,8 @@ def judge(rows, size, lang, sheet):
         #  porque el ancho sale de una division entera.
         if "StepGrid" in r["path"] and "cw" in r:
             cw, ch = float (r["cw"]), float (r["ch"])
-            if cw > 0 and ch > 0 and abs (cw - ch) > 1.0:
+            #  Y ESTRECHA HASTA UN DECIMO vale: un compas que asi entra entero se ahorra la barra (rejilla#barra).
+            if cw > 0 and ch > 0 and (cw - ch > 1.0 or cw < min (ch - 1.0, 0.9 * ch)):
                 findings.append(("CUADRADA", tag,
                                  f'la celda de pasos es {cw:.1f}x{ch:.1f}', abs (cw - ch)))
 
