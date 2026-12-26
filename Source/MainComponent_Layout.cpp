@@ -382,6 +382,7 @@ void MainComponent::resized()
 
     maquetaSeq (full);
     maquetaTour();
+    rotulaRanuras();
 
     excluyeGestosDeAtras();       // accesibilidad#29
 }
@@ -1802,7 +1803,9 @@ void MainComponent::maquetaRanura()
         //  para cinco columnas, `menuRanuraColumnas` cae a otra cuenta y una
         //  familia deja de ser una fila. Un rotulo encima de una fila que no
         //  es su familia miente, asi que ahi no se pinta ninguno.
-        const bool conFamilias = (cols == kFxPorTipo) && (filas == kFxCategorias);
+        //  siglas#: Y YA NO SE PINTAN CINCO POR FILA, que ahi solo cabian siglas de tres letras: siempre
+        //  familias a un lado y los efectos de la elegida al otro, con su nombre entero.
+        const bool conFamilias = false;
         //  analogico#: si las familias no caben como filas, dos columnas -familias y efectos de la elegida- y no
         //  una rejilla de treinta y tres sin rotulos que ademas se sale de la tarjeta (280x653 pedia 648 de 541).
         ranuraNavegador = ! conFamilias;
@@ -1891,9 +1894,14 @@ void MainComponent::maquetaRanura()
             //  Las familias en `famCols` sub-columnas y los efectos de la elegida en `efCols`, todas de `navFilas` filas.
             const int famCols = (kFxCategorias + navFilas - 1) / navFilas;
             const int efCols  = (kFxPorTipo + navFilas - 1) / navFilas;
-            const int colW = (inner.getWidth() - Metrics::sm) / (famCols + efCols);
-            auto colF = inner.removeFromLeft (colW * famCols);
-            inner.removeFromLeft (Metrics::sm);
+            //  Cada lado pide lo que mide su rotulo mas largo -de TODAS las familias, para que la columna
+            //  no baile al cambiar- y lo que sobra o falta se reparte a prorrata.
+            auto masAncho = [] (const juce::OwnedArray<Boton>& bs)
+            { int m = Metrics::hit; for (auto* b : bs) if (b != nullptr) m = juce::jmax (m, ZatiLookAndFeel::anchoJusto (*b, Metrics::hit)); return m + 2 * Metrics::aireTapaDensa; };
+            const int pideF = masAncho (ranuraFamBtns) * famCols, pideE = masAncho (ranuraBtns) * efCols;
+            const int hay = inner.getWidth() - Metrics::sm;
+            auto colF = Lang::takeStart (inner, juce::jlimit (Metrics::hit, hay - Metrics::hit, hay * pideF / juce::jmax (1, pideF + pideE)));
+            Lang::takeStart (inner, Metrics::sm);
             //  menu#justo: cada tapa mide su rotulo y su aire, pegada al principio de su columna; nunca mas que la columna.
             auto celda = [&] (juce::Rectangle<int> caja, int i, int nCols, const juce::TextButton& b)
             {
@@ -3958,8 +3966,8 @@ void MainComponent::maquetaExport()
             //  declarado.
             //  Y LA FUENTE DELANTE: PATRON o CANCION, elegida aqui mismo
             //  (feria 2026-10, J5). Comparte la fila y no pide altura.
-            juce::TextButton* lb[3] = { &exportFuenteBtn, &exportLiveButton, &exportShareBtn };
-            const int cuantas = exportShareBtn.isVisible() ? 3 : 2;
+            juce::TextButton* lb[4] = { &exportFuenteBtn, &exportNivelBtn, &exportLiveButton, &exportShareBtn };
+            const int cuantas = exportShareBtn.isVisible() ? 4 : 3;
             if (! exportShareBtn.isVisible()) exportShareBtn.setBounds ({});
             layoutModuleBar (fila, lb, 0, cuantas);
             //  Y LA FILA DECIDE EL DIBUJO DE GOLPE: PATRON lo tiene y EN VIVO
@@ -3991,7 +3999,7 @@ void MainComponent::maquetaExport()
         //  es una forma de exportar, es no hacerlo.
         {
             auto fila = row;
-            for (auto* b : { (juce::Component*) &exportLiveButton, (juce::Component*) &exportFuenteBtn })
+            for (auto* b : { (juce::Component*) &exportLiveButton, (juce::Component*) &exportNivelBtn, (juce::Component*) &exportFuenteBtn })
                 if (b->isVisible() && ! b->getBounds().isEmpty())
                     fila = fila.getUnion (b->getBounds());
             if (! fila.isEmpty()) exportGrupos.add (fila);
@@ -4135,7 +4143,14 @@ void MainComponent::maquetaRack()
         auto colocaFilaRack = [this] (int s, juce::Rectangle<int> fila)
         {
             auto row = fila;
-            auto canalon = Lang::takeStart (row, 54);
+            //  siglas#: el nombre entero, y lo paga el fader hasta dejarle un tercio de la fila.
+            int pideNombre = 54;
+            for (auto* b : rackSlotBtns) if (b != nullptr) pideNombre = juce::jmax (pideNombre, ZatiLookAndFeel::anchoJusto (*b, Metrics::hit));
+            //  Y en una fila estrecha, la sigla: con el nombre, el fader de 280 px se quedaba en 25.
+            rackNombres = fila.getWidth() >= 300;
+            if (const int fx = enRanura (s); fx >= 0 && rackSlotBtns[s] != nullptr)
+                rackSlotBtns[s]->setButtonText (rackNombres ? T (nombreLargoFx (fx)) : juce::String (fxDefs[fx].name));
+            auto canalon = Lang::takeStart (row, rackNombres ? juce::jmin (pideNombre, fila.getWidth() * 36 / 100) : 54);
             if (rackSlotBtns[s] != nullptr)
                 rackSlotBtns[s]->setBounds (canalon.reduced (Metrics::aireTapaDensa, Metrics::halfGap));
             //  Y LA TAPA DE APAGAR, entre el canalon y el fader.
@@ -6534,7 +6549,9 @@ void MainComponent::maquetaSeq (juce::Rectangle<int> full)
                                                            / celdasCompas));
             //  rejilla#barra: sin barra la rejilla estrecha la casilla hasta un 25 % (StepGrid::anchoCelda); si asi entra, una barra con el pulgar lleno no desplaza nada.
             {
-                const float nominal = juce::jmax (1.0f, (float) juce::jmax (1, sinBarra) * seqZoomW);
+                //  Con ocho pistas a la vista el carril es el doble de alto, y la celda, que es cuadrada, el doble de ancha.
+                const float doble   = pistasVista == 0 ? 1.0f : 2.0f;
+                const float nominal = juce::jmax (1.0f, (float) juce::jmax (1, sinBarra) * doble * seqZoomW);
                 const float cabe    = (float) (anchoRejilla - StepGrid::kGutter) / (float) juce::jmax (1, patLen);
                 seqHayBarra = cabe < nominal && cabe < juce::jmax (nominal * 0.75f, StepGrid::kSuelo);
             }
@@ -8542,6 +8559,8 @@ void MainComponent::maquetaSeq (juce::Rectangle<int> full)
                 //  misma reserva que CHOKE y que GOLPE, y por la misma razon -
                 //  sin ella JUCE apila el + sobre el - en cuanto la casilla se
                 //  come el ancho, y quedan dos rendijas de 17 px.
+                compasBtn.setBounds (Lang::takeEnd (cell, Metrics::hit + Metrics::sm));
+                Lang::takeEnd (cell, Metrics::xs);
                 gridSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false,
                                             juce::jmax (40, cell.getWidth() - Metrics::gap - 2 * Metrics::stepKey),
                                             Metrics::readout);

@@ -1319,7 +1319,7 @@ void MainComponent::paintExportSheetContent (juce::Graphics& g)
     // you press, not after: a bounce is the one action here you cannot undo
     // by tapping again.
     //  EL MISMO PLAN QUE ESCRIBE EL FICHERO. Ver Exporter::Plan.
-    const auto plan = Exporter::planDe (engine, 48000.0);
+    const auto plan = Exporter::planDe (engine, 48000.0, exportCancion);
     const int steps = plan.pasos;
     const int compases = juce::jmax (1, (steps + plan.pasosCompas - 1) / plan.pasosCompas);
     int loaded = 0;
@@ -3297,20 +3297,23 @@ void MainComponent::paintTourSheetContent (juce::Graphics& g)
     //  pasos, y veinticuatro puntos -9 px cada uno, 216 px- no caben al lado
     //  de un titulo en 280 de ancho. Hasta ocho van en puntos; mas, en cifra.
     {
-        const int n = tourHasta - tourDesde + 1;
+        //  guia#corta: en el recorrido los puntos son los ocho suyos.
+        const int n = tourCorto ? kTourCorto : tourHasta - tourDesde + 1;
+        int voy = tourPaso - tourDesde;
+        if (tourCorto) { voy = 0; while (voy < kTourCorto - 1 && kRecorrido[voy] < tourPaso) ++voy; }
         if (n <= 8)
         {
             auto marca = Lang::takeEnd (titleRow, n * 9);
             for (int i = 0; i < n; ++i)
             {
                 auto pt = Lang::takeStart (marca, 9).withSizeKeepingCentre (5, 5);
-                g.setColour (tourDesde + i == tourPaso ? ZatiColours::accent : ZatiColours::inkDim.withAlpha (0.35f));
+                g.setColour (i == voy ? ZatiColours::accent : ZatiColours::inkDim.withAlpha (0.35f));
                 g.fillEllipse (pt.toFloat());
             }
         }
         else
         {
-            const auto cifra = Lang::ltr (juce::String (tourPaso - tourDesde + 1) + "/" + juce::String (n));
+            const auto cifra = Lang::ltr (juce::String (voy + 1) + "/" + juce::String (n));
             g.setColour (ZatiColours::inkDim);
             g.setFont (ZatiColours::monoFont (Metrics::fMeta, true));
             auto marca = Lang::takeEnd (titleRow, (int) std::ceil (juce::GlyphArrangement::getStringWidth (

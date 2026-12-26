@@ -77,11 +77,11 @@ inline constexpr Preset kTabla[AudioEngine::kNumFx][kEscritos] =
       { "CRUJE",     12.00f,  8.00f, 0.60f, 0.0f } },
 
     //  REV  tamano 0..1, amortiguacion 0..1
-    { { "CUARTO",    0.25f, 0.60f, 0.20f, 0.0f },
-      { "SALA",      0.55f, 0.45f, 0.30f, 0.0f },
-      { "PLACA",     0.70f, 0.25f, 0.35f, 0.0f },
-      { "CATEDRAL",  0.95f, 0.30f, 0.40f, 0.0f },
-      { "MUELLE",    0.40f, 0.75f, 0.25f, 0.0f } },
+    { { "CUARTO",    0.25f, 0.40f, 0.20f, 0.0f },
+      { "SALA",      0.55f, 0.55f, 0.30f, 0.0f },
+      { "PLACA",     0.70f, 0.75f, 0.35f, 0.0f },
+      { "CATEDRAL",  0.95f, 0.70f, 0.40f, 0.0f },
+      { "MUELLE",    0.40f, 0.25f, 0.25f, 0.0f } },
 
     //  EQ  ancho 0.4..3, salida -12..+12 dB. Sus cinco bandas van aparte, en
     //      `kBandasEq`: son otros veinte numeros y no caben en una fila.

@@ -1757,7 +1757,8 @@ void AudioEngine::faseSecuenciador (Mezcla& mz) noexcept
         const int chainLen = chainLength.load (std::memory_order_relaxed);
         if (chainLen <= 0) chainPos = 0;
         int patternIdx = chainLen > 0 ? chainSlots[(size_t) chainPos].load (std::memory_order_relaxed)
-                                      : editPattern.load (std::memory_order_relaxed);
+                                      : (currentStep < 0 || patronSonando < 0) ? editPattern.load (std::memory_order_relaxed)
+                                                                             : patronSonando;
         playingPattern.store (patternIdx, std::memory_order_relaxed);
 
         //  Cuanto dura un paso, en negras. Era 0.25 fijo - semicorcheas - y por
@@ -2017,7 +2018,7 @@ void AudioEngine::faseSecuenciador (Mezcla& mz) noexcept
             if (clickOn.load (std::memory_order_relaxed))
             {
                 const int pasosCompas = pasosPorCompas();
-                const int pasosPulso  = juce::jmax (1, pasosCompas / 4);
+                const int pasosPulso  = juce::jmax (1, pasosCompas / getPulsosCompas());
                 if (clicPaso % pasosPulso == 0)
                 {
                     clickHz    = (clicPaso % pasosCompas == 0) ? 1600.0f : 1050.0f;
@@ -2172,6 +2173,7 @@ void AudioEngine::faseSecuenciador (Mezcla& mz) noexcept
                 if (bancoVisto >= 0) playingPattern.store (bancoVisto, std::memory_order_relaxed);
 
                 currentStep = songStep % pasosCompas;
+                patronSonando = -1;
                 sigueArps();
 
                 if (hayDespues && bloques != nullptr)
@@ -2204,6 +2206,18 @@ void AudioEngine::faseSecuenciador (Mezcla& mz) noexcept
             const int len = juce::jlimit (kMinPatLen, kMaxPatLen, patternLength[(size_t) patternIdx].load (std::memory_order_relaxed));
             currentStep = (currentStep + 1) % len;
 
+            //  patron#compas: el patron elegido en marcha entra en la barra siguiente y por
+            //  su paso cero, no a mitad del que suena.
+            if (chainLen <= 0)
+            {
+                const int elegido = editPattern.load (std::memory_order_relaxed);
+                if (elegido != patternIdx && currentStep % pasosPorCompas() == 0)
+                {
+                    patternIdx  = elegido;
+                    currentStep = 0;
+                    playingPattern.store (patternIdx, std::memory_order_relaxed);
+                }
+            }
             // This bank's pattern (its own length, not always 16) just
             // completed a full loop — advance the chain.
             if (currentStep == 0 && prevStep >= 0 && chainLen > 0)
@@ -2217,12 +2231,16 @@ void AudioEngine::faseSecuenciador (Mezcla& mz) noexcept
             sigueArps();
             if (hayDespues)
             {
-                const int sig = (currentStep + 1) % len;
-                firePatternStep (sig == 0 && chainLen > 0
+                int sig = (currentStep + 1) % juce::jlimit (kMinPatLen, kMaxPatLen, patternLength[(size_t) patternIdx].load (std::memory_order_relaxed));
+                const int elegido = editPattern.load (std::memory_order_relaxed);
+                const bool cambia = chainLen <= 0 && elegido != patternIdx && sig % pasosPorCompas() == 0;
+                if (cambia) sig = 0;
+                firePatternStep (cambia ? elegido : sig == 0 && chainLen > 0
                                      ? chainSlots[(size_t) ((chainPos + 1) % chainLen)].load (std::memory_order_relaxed)
                                      : patternIdx,
                                  sig, true);
             }
+            patronSonando = patternIdx;
             playStep.store (currentStep, std::memory_order_relaxed);
         };
 
@@ -2788,7 +2806,10 @@ void AudioEngine::faseBuses (Mezcla& mz) noexcept
                         float* w = bus.getWritePointer (ch, startSample);
                         const float* d = sec.getReadPointer (ch, startSample);
                         for (int i = 0; i < numSamples; ++i)
-                            w[i] = d[i] + (m0 + dm * (float) (i + 1)) * w[i];
+                        {
+                            const float g = m0 + dm * (float) (i + 1);
+                            w[i] = (d[i] + g * w[i]) * nivelSuma (f, g);
+                        }
                     }
                 }
 
@@ -3552,7 +3573,9 @@ void AudioEngine::faseBuses (Mezcla& mz) noexcept
                                 const float vieja = Lfo::formaEn (fm.fase, I.trmFormaVieja);
                                 forma = vieja + I.trmFunde * (forma - vieja);
                             }
-                            const float g = 1.0f - I.smTrmProf * 0.5f * (1.0f - forma);
+                            //  nivel#mod: y la media de potencia devuelta, que un tremolo hondo bajaba 3,65 dB.
+                            const float g = (1.0f - I.smTrmProf * 0.5f * (1.0f - forma)) * (Lfo::compensa (I.smTrmProf, I.trmFormaVieja) * (1.0f - I.trmFunde)
+                                                                                             + Lfo::compensa (I.smTrmProf, I.trmForma) * I.trmFunde);
                             fm.fase += fm.paso;
                             for (int ch = 0; ch < chans; ++ch)
                             {
@@ -6991,6 +7014,7 @@ void AudioEngine::copyStateFrom (const AudioEngine& s) noexcept
     copyArr (padSelfCut, s.padSelfCut);
     copyArr (padArp, s.padArp);   // LS5
     swing.store (s.swing.load (std::memory_order_relaxed), std::memory_order_relaxed);
+    pulsosCompas.store (s.pulsosCompas.load (std::memory_order_relaxed), std::memory_order_relaxed);
 
     for (size_t b = 0; b < patternBank.size(); ++b)
     {
@@ -7143,9 +7167,9 @@ void AudioEngine::copyStateFrom (const AudioEngine& s) noexcept
     }
 }
 
-int AudioEngine::lengthInSteps() const noexcept
+int AudioEngine::lengthInSteps(bool cancion) const noexcept
 {
-    if (songMode.load (std::memory_order_relaxed))
+    if (cancion)
     {
         // The song is as long as its LAST occupied bar, not as long as the
         // slider says: exporting eight bars of silence after the track ends
@@ -7191,7 +7215,7 @@ int AudioEngine::lengthInSteps() const noexcept
     return juce::jlimit (kMinPatLen, kMaxPatLen, patternLength[(size_t) bank].load (std::memory_order_relaxed));
 }
 
-bool AudioEngine::hasContentToRender() const noexcept
+bool AudioEngine::hasContentToRender(bool cancion) const noexcept
 {
     auto bankHasNotes = [this] (int bank) noexcept
     {
@@ -7202,7 +7226,7 @@ bool AudioEngine::hasContentToRender() const noexcept
         return false;
     };
 
-    if (songMode.load (std::memory_order_relaxed))
+    if (cancion)
     {
         if (clipsPublicados() > 0) return true;   // LS2
         for (int i = 0; i < bloquesCara.n; ++i)

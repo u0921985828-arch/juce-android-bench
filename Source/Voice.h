@@ -320,6 +320,25 @@ struct Voice
         Estereo::abre (l, r, ancho, retardada);
     }
 
+    //  EL PAN DE UN FICHERO ESTEREO ES UN GIRO Y NO UN BALANCE (pan#estereo): en el centro sale
+    //  como esta grabado, y hacia un lado el canal que se va se SUMA al otro en vez de perderse.
+    //  Mono sigue con su seno y coseno. Un instrumento es estereo y conserva su nivel de siempre.
+    float nivelPan = 1.0f;
+    inline void reparte (float* dL, float* dR, int i, float ge, float l, float r, bool fuenteEstereo) const noexcept
+    {
+        if (! fuenteEstereo || dR == nullptr)
+        {
+            dL[i] += ge * panL * l;
+            if (dR != nullptr) dR[i] += ge * panR * r;
+            return;
+        }
+        const float c = juce::jmin (1.0f, 2.0f * panL * panR);          // cos del giro
+        const float s = panR * panR - panL * panL;                      // y su seno, con signo
+        const float g = ge * nivelPan;
+        dL[i] += g * (s >= 0.0f ? l * c : l - r * s);
+        dR[i] += g * (s >= 0.0f ? r + l * s : r * c);
+    }
+
     //  padGain is the pad's level (volume knob, mute, solo); vel is how hard
     //  this particular note was struck. They were one number, which is why
     //  every hit came out the same: there was nowhere to put the difference.
@@ -632,6 +651,7 @@ struct Voice
         //  used a fixed per-sample coefficient, which made the glide twice as
         //  slow at 96 kHz as at 48 — a control whose speed depended on the
         //  sound card.
+        nivelPan = sb->nZonas > 0 ? juce::MathConstants<float>::sqrt2 * 0.5f : 1.0f;
         const float panIncL = (panTL - panL) / (float) num;
         const float panIncR = (panTR - panR) / (float) num;
         const float anchoInc = (anchoT - ancho) / (float) num;
@@ -852,9 +872,7 @@ struct Voice
                 ancho += anchoInc;
                 lado (l, r, srcR != nullptr);
                 const float ge = (hayFundido ? gain * bordeGain (pos) : gain) * envS;
-                dstL[i] += ge * panL * l;
-                if (stereoOut)
-                    dstR[i] += ge * panR * r;
+                reparte (dstL, dstR, i, ge, l, r, srcR != nullptr);
 
                 pos   += paso;
                 gOffA += drift;
@@ -1019,9 +1037,7 @@ struct Voice
                 ancho += anchoInc;
                 lado (l, r, srcR != nullptr);
                 const float ge = (hayFundido ? gain * bordeGain (pos) : gain) * envS;
-                dstL[i] += ge * panL * l;
-                if (stereoOut)
-                    dstR[i] += ge * panR * r;
+                reparte (dstL, dstR, i, ge, l, r, srcR != nullptr);
 
                 pos += delta;
             }

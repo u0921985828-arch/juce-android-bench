@@ -508,6 +508,14 @@ def main():
     if torcidos:
         malas.append ("avanzar no lleva al paso siguiente: %s" % ", ".join (torcidos))
 
+    #  --- EL RECORRIDO CORTO (guia#corta): ocho pasos, pulsando la tapa de verdad, y el ultimo cierra ---
+    corto = [d for d in _json (_corre ({"ZATI_OPEN": "tourcorto"}, size)) if "corto" in d]
+    dice = corto[-1] if corto else {}
+    print ("recorrido corto: %s, cierra %s" % (dice.get ("corto"), dice.get ("cierra")))
+    if len ((dice.get ("corto") or "").split()) != 8 or dice.get ("cierra") != 1:
+        malas.append ("el recorrido corto pasa por «%s» y cierra %s; son ocho pasos y cierra"
+                      % (dice.get ("corto"), dice.get ("cierra")))
+
     #  --- LA BIENVENIDA SON CUATRO PASOS Y UNA PUERTA ---------------------
     #
     #  Quince tarjetas la primera vez son el manual otra vez, y este proyecto

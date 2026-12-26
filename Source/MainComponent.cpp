@@ -1591,6 +1591,8 @@ void MainComponent::cableaAjustes()
             }
             else if (! armConfirm (projNewButton, T ("BORRA TODO?"))) return;
             newProject();
+            loadFactoryKits();      // nuevo#kit: 64 pads que suenan y el patron en blanco
+            status.setText (T ("Proyecto nuevo"), juce::dontSendNotification);
         };
         setSheet.cuerpo.addAndMakeVisible (projNewButton);
 
@@ -2492,9 +2494,15 @@ void MainComponent::cableaExport()
 
         styleButton (exportFuenteBtn, kKey);
         exportFuenteBtn.setClickingTogglesState (true);
-        exportFuenteBtn.onClick = [this] { ponModoCancion (exportFuenteBtn.getToggleState()); };
+        exportFuenteBtn.onClick = [this] { ponExportCancion (exportFuenteBtn.getToggleState()); };
         fuenteTapa (exportFuenteBtn, engine.isSongMode());
         exportSheet.cuerpo.addAndMakeVisible (exportFuenteBtn);
+
+        styleButton (exportNivelBtn, kKey);
+        litAccent (exportNivelBtn);
+        exportNivelBtn.setClickingTogglesState (true);
+        exportNivelBtn.onClick = [this] { exportNivel = exportNivelBtn.getToggleState(); exportSheet.repintaTarjeta(); };
+        exportSheet.cuerpo.addAndMakeVisible (exportNivelBtn);
 
         styleButton (exportStemsButton, kKey);
         exportStemsButton.onClick = [this] { startExport (true); };
@@ -3549,6 +3557,9 @@ void MainComponent::cableaDeslizadores()
         stepGrid.repaint();
     };
     seqSheet.addAndMakeVisible (gridSlider);
+    styleButton (compasBtn, kKey);
+    compasBtn.onClick = [this] { ponCompas (engine.getPulsosCompas() == 4 ? 3 : 4, true); };
+    seqSheet.addAndMakeVisible (compasBtn);
 
     //  The two tabs of the sequencer card, same furniture as the settings card
     //  so the gesture is already learnt: the card stays put and its contents
@@ -4460,14 +4471,14 @@ void MainComponent::cableaMezcla()
         tourSheet.addAndMakeVisible (*b);
     }
     litAccent (tourNextBtn);
-    tourBackBtn.onClick = [this] { showTour (tourPaso - 1); };
+    tourBackBtn.onClick = [this] { showTour (tourVecino (-1)); };
     tourNextBtn.onClick = [this]
     {
         //  SIGUIENTE SIGUE, tambien en la puerta: alli dice VER MAS y lleva al
         //  quinto. Antes decia EMPEZAR y cerraba, o sea que la tapa que se
         //  venia pulsando tres veces en el mismo sitio cambiaba de sentido en
         //  la cuarta (feria, J3). Cerrar es la tercera tapa.
-        if (! tourSigCierra()) { showTour (tourPaso + 1); return; }
+        if (! tourSigCierra()) { showTour (tourVecino (1)); return; }
         //  Al final se marca visto y se cierra. Ya lo esta desde que se enseño
         //  -ver el arranque- asi que esto es idempotente; se deja porque el
         //  tour tambien se abre a mano desde AJUSTES y acabarlo por ahi tiene
@@ -4493,7 +4504,7 @@ void MainComponent::cableaMezcla()
     //  dos lecturas del mismo texto eran la mitad de por que el texto se
     //  habia partido en dos. Se queda el miembro porque el banco la pulsa.
     styleButton (tourButton, kKey);
-    tourButton.onClick = [this] { closeAllSheets(); tourDesde = 0; tourHasta = kTourPasos - 1;
+    tourButton.onClick = [this] { closeAllSheets(); tourCorto = true; tourDesde = 0; tourHasta = kTourPasos - 1;
                                   showTour (0); openSheet (tourSheet, setButton); };
 
     //  RECORRER TODO y un ENSENAMELO por capitulo. Las de capitulo viven en
@@ -4501,7 +4512,7 @@ void MainComponent::cableaMezcla()
     //  dieciocho tapas aparte seria el indice escrito dos veces.
     styleButton (guiaTodoBtn, kKey);
     litAccent (guiaTodoBtn);
-    guiaTodoBtn.onClick = [this] { tourButton.onClick(); };
+    guiaTodoBtn.onClick = [this] { tourButton.onClick(); tourCorto = false; showTour (0); };
     manualSheet.addAndMakeVisible (guiaTodoBtn);
     for (int c = 0; c < kManualChapterCount; ++c)
     {
@@ -6096,7 +6107,7 @@ const MainComponent::FxDef MainComponent::fxDefs[MainComponent::kNumFx] =
 
     { "REV",  { "SIZE", "DAMP", "MIX" },
       { {    0.0,     1.0, 0.01,    0.0,    0.55, 2 },
-        {    0.0,     1.0, 0.01,    0.0,    0.45, 2 },
+        {    0.0,     1.0, 0.01,    0.0,    0.55, 2 },
         {    0.0,     1.0, 0.01,    0.0,     0.0, 2 } }, 0.30 },
 
     //  EL EQ, Y LOS DOS MANDOS QUE LA CURVA NO PUEDE DECIR.
@@ -6915,6 +6926,7 @@ bool MainComponent::guardaFxPresetTuyo (int f, const juce::String& nombre)
         nums.add (juce::String (engine.getFxParam (canalActual, f, pi), 6));
 
     juce::String texto = nums.joinIntoString (" ");
+    if (f == AudioEngine::kFxRev) texto << juce::newLine << "damp2";     // damp#recto
     if (f == kFxEq)
     {
         juce::StringArray e;
@@ -6987,6 +6999,7 @@ bool MainComponent::leeFxPresetTuyo (int f, const juce::String& nombre,
                                               : (double) FxPresets::valor (f, 0, pi);
         p[pi] = acotaFxPreset (f, pi, crudo);
     }
+    if (f == AudioEngine::kFxRev && toks.size() > 1 && ! lineas.contains ("damp2")) p[1] = 1.0 - p[1];
 
     if (bandasEq != nullptr && (f == kFxEq || f == AudioEngine::kFxGeq) && lineas.size() > 1) *bandasEq = lineas[1];
     return true;
@@ -7790,7 +7803,7 @@ void MainComponent::refrescaRanuras()
         //  dos reglas.
         if (auto* rb = (s < rackSlotBtns.size() ? rackSlotBtns[s] : nullptr))
         {
-            rb->setButtonText (fx < 0 ? "+" : fxDefs[fx].name); rb->setTitle (fx < 0 ? T ("EFECTO") + " +" : juce::String());   // accesibilidad#23 b->setTitle (fx < 0 ? T ("EFECTO") + " +" : juce::String());   // accesibilidad#23
+            rb->setButtonText (fx < 0 ? juce::String ("+") : rackNombres ? T (nombreLargoFx (fx)) : juce::String (fxDefs[fx].name)); rb->setTitle (fx < 0 ? T ("EFECTO") + " +" : juce::String());   // accesibilidad#23 b->setTitle (fx < 0 ? T ("EFECTO") + " +" : juce::String());   // accesibilidad#23
             if (fx < 0)
             {
                 rb->getProperties().remove ("icono");
@@ -8019,6 +8032,7 @@ void MainComponent::refrescaMenuRanura()
             //  ellas se lee como una celda rota, y ademas el sitio de cada
             //  efecto dejaria de ser el mismo cada vez que se abre el menu -
             //  que es justo lo que hace que se pueda aprender donde esta.
+            b->setButtonText (T (nombreLargoFx (f)));      // siglas#: aqui caben enteros
             const int suya = slotDeFx (f);
             const bool libre = (suya < 0 || suya == ranuraEditada);
             b->setEnabled (libre);
@@ -9108,6 +9122,7 @@ void MainComponent::showSeqPage (int page)
     chainClearButton.setVisible (onPat);
     swingSlider.setVisible      (onPat);
     gridSlider.setVisible       (onPat);
+    compasBtn.setVisible        (onPat);
     euclidSlider.setVisible     (onPat);
     //  LOS CUATRO DEL PASO NO SE DECIDEN AQUI. Viven en la tira de debajo de
     //  la rejilla cuando cabe y en la pagina del patron cuando no, y quien
@@ -10076,6 +10091,16 @@ void MainComponent::ponTransporte (bool on)
     }
 }
 
+//  exportar#fuente: que se exporta es de la ficha y no de PLAY. Eran el mismo estado, y elegir
+//  CANCION aqui cambiaba lo que tocaba la cara.
+void MainComponent::ponExportCancion (bool on)
+{
+    exportCancion = on;
+    exportFuenteBtn.setToggleState (on, juce::dontSendNotification);
+    fuenteTapa (exportFuenteBtn, on);
+    exportSheet.repintaTarjeta();
+}
+
 void MainComponent::ponModoCancion (bool on)
 {
     engine.setSongMode (on);
@@ -10084,8 +10109,6 @@ void MainComponent::ponModoCancion (bool on)
         b->setToggleState (on, juce::dontSendNotification);
         modoTapa (*b, on);
     }
-    exportFuenteBtn.setToggleState (on, juce::dontSendNotification);
-    fuenteTapa (exportFuenteBtn, on);
     status.setText (on ? T ("PLAY toca la cancion") : T ("PLAY toca el patron / la cadena"),
                     juce::dontSendNotification);
 
@@ -10412,6 +10435,33 @@ void MainComponent::filaDeIconos (juce::TextButton** fila, int n)
             fila[i]->getProperties().set ("sinIcono", 1);
 }
 
+
+//  siglas#: EL NOMBRE ENTERO EN LAS SEIS RANURAS DE LA CARA Y DEL XY, si cabe en todas; si no, las
+//  seis con su sigla. La fila decide de golpe, como con los iconos. En el rack y en el menu, siempre.
+void MainComponent::rotulaRanuras()
+{
+    auto fila = [this] (auto& tapas)
+    {
+        bool caben = tapas.size() > 0;
+        for (int s = 0; s < tapas.size() && s < kNumRanuras && caben; ++s)
+            if (const int fx = enRanura (s); fx >= 0)
+            {
+                const auto capa = ZatiLookAndFeel::capaDe (tapas[s]->getLocalBounds().toFloat());
+                caben = juce::GlyphArrangement::getStringWidth (ZatiLookAndFeel::letraDeTapa (capa.getHeight()), T (nombreLargoFx (fx)))
+                          <= capa.getWidth() - 2.0f * (float) Metrics::margenTapa - 1.0f;
+            }
+        std::vector<juce::TextButton*> f;
+        for (int s = 0; s < tapas.size() && s < kNumRanuras; ++s)
+        {
+            if (const int fx = enRanura (s); fx >= 0)
+                tapas[s]->setButtonText (caben ? T (nombreLargoFx (fx)) : juce::String (fxDefs[fx].name));
+            f.push_back (tapas[s]);
+        }
+        if (! f.empty()) filaDeIconos (f.data(), (int) f.size());
+    };
+    fila (fxButtons);
+    if (! xyFxButtons.isEmpty() && ! xyFxButtons[0]->getBounds().isEmpty()) fila (xyFxButtons);
+}
 
 void MainComponent::ponEstado (const juce::String& largo, const juce::String& corto)
 {
@@ -10947,7 +10997,7 @@ void MainComponent::refreshStepGrid()
                             ? ((float) (ps % ppc) + engine.getStepPhase()) / (float) ppc
                             : 0.0f;
 
-    stepGrid.ponPulso (engine.pasosPorCompas() / juce::jmax (1, ppc) / 4);   // rejilla#pulso
+    stepGrid.ponPulso (engine.pasosPorCompas() / juce::jmax (1, ppc) / engine.getPulsosCompas());   // rejilla#pulso
     stepGrid.setSource (gridCells, gridZati, gridLoaded, gridNotes,
                         celdas,
                         seqPrimerCelda, psCelda, selectedPad - base,
@@ -12900,7 +12950,8 @@ void MainComponent::retranslateUi()
     //  guarda que ya lleva la del microfono.
     exportLiveButton  .setButtonText (T (vivoJob != nullptr ? "PARAR" : "EN VIVO"));
     exportShareBtn    .setButtonText (T ("COMPARTIR"));
-    fuenteTapa (exportFuenteBtn, engine.isSongMode());
+    fuenteTapa (exportFuenteBtn, exportCancion);
+    exportNivelBtn.setButtonText (T ("NORMALIZAR"));
     exportCancelButton.setButtonText (T ("CANCELAR"));
     //  Las carcasas y el «no» de la cuenta, que se pintaban crudos: PAPEL en
     //  chino y OFF en castellano (feria, J1 y J3).
@@ -13510,6 +13561,41 @@ int MainComponent::pasoDeColumna (int columna) const
 //
 //  El tope tambien sale de ahi: lo que la maquina guarda son 192 pasos, y a
 //  1/16T un compas son 24, asi que ocho compases justos y no ocho y pico.
+//  compas#34: EL COMPAS DEL PROYECTO, 4/4 o 3/4. Lo que media compases enteros los sigue midiendo:
+//  patrones, bloques, clips y automatizacion se quedan en su compas. Los golpes no se tocan: los de
+//  la cuarta negra se callan en 3/4 y vuelven en 4/4.
+void MainComponent::ponCompas (int pulsos, bool conFoto)
+{
+    const int viejo = engine.pasosPorCompas();
+    if (pulsos != engine.getPulsosCompas())
+    {
+        if (conFoto) pushUndo (T ("COMPAS"));
+        engine.setPulsosCompas (pulsos);
+        const int nuevo = engine.pasosPorCompas();
+        if (conFoto && viejo > 0 && nuevo > 0)
+        {
+            auto largo = [viejo, nuevo] (int n) { return n % viejo == 0 ? n / viejo * nuevo : n; };
+            auto sitio = [viejo, nuevo] (int p) { return p / viejo * nuevo + juce::jmin (p % viejo, nuevo - 1); };
+            for (int b = 0; b < kNumPatterns; ++b) engine.setPatternLength (b, largo (engine.getPatternLength (b)));
+            for (auto& b : bloques)     { b.paso = juce::jmin (b.paso, nuevo - 1); b.largo = largo (b.largo); b.offset = sitio (b.offset); }
+            for (auto& c : clips)       c.paso = juce::jmin (c.paso, nuevo - 1);
+            for (auto& e : autoEventos) e.paso = sitio (e.paso);
+            publicaBloques(); publicaClips(); publicaAutomacion();
+            status.setText (T ("Compas de %1", Lang::ltr (juce::String (pulsos) + "/4")), juce::dontSendNotification);
+        }
+    }
+    compasBtn.setButtonText (Lang::ltr (juce::String (engine.getPulsosCompas()) + "/4"));
+    compasBtn.setTitle (T ("COMPAS") + " " + compasBtn.getButtonText());
+    pianoGrid.ponCompas (engine.getPulsosCompas());
+    if (! conFoto) return;
+    reajustaMandoLargo();
+    refreshStepGrid();
+    if (seqPage == seqPagePiano) refreshPiano();
+    refreshSong();
+    resized();
+    seqSheet.repintaTarjeta();
+}
+
 void MainComponent::reajustaMandoLargo()
 {
     const int compas = engine.pasosPorCompas();
@@ -14360,6 +14446,7 @@ juce::ValueTree MainComponent::captureState() const
     }
     s.setProperty ("version", kVersionProyecto, nullptr);
     s.setProperty ("swing", engine.getSwing(), nullptr);
+    s.setProperty ("compas", engine.getPulsosCompas(), nullptr);   // compas#34
     //  Se guarda el INDICE y no las negras por paso: un float en un fichero de
     //  proyecto que luego hay que volver a casar con uno de los cinco valores
     //  es una comparacion de flotantes esperando a fallar por un bit.
@@ -14418,6 +14505,7 @@ juce::ValueTree MainComponent::captureState() const
             filas.add (r.joinIntoString (","));
         }
         fx.setProperty ("fxp", filas.joinIntoString (";"), nullptr);
+        fx.setProperty ("damp", 1, nullptr);     // damp#recto: DAMP alto ya es oscuro; sin esto el fichero es de cuando iba al reves
     }
     //  El XY es parte del proyecto: que efecto estabas tocando y si lo dejaste
     //  fijo o momentaneo. Sin esto, abrir un proyecto te devolvia el panel en
@@ -14832,6 +14920,7 @@ void MainComponent::applyState (const juce::ValueTree& s)
     {
         const int vista = juce::jlimit (0, kNumGrids - 1, (int) s.getProperty ("gridres", 2));
         engine.setPasoUnidades ((int) s.getProperty ("paso", rejillaU (vista)));
+        ponCompas ((int) s.getProperty ("compas", 4), false);      // antes que los patrones y la cancion, que se cuentan en el
         gridSlider.setValue ((double) vista, juce::sendNotificationSync);
     }
 
@@ -14841,6 +14930,7 @@ void MainComponent::applyState (const juce::ValueTree& s)
     //  cada mando- vale igual para las dos ramas y no hay una segunda lista de
     //  defectos que mantener.
     auto fx = s.getChildWithName ("FX");
+    const bool dampViejo = fx.isValid() && ! fx.hasProperty ("damp");
     {
         // Projects saved before the six-effect rework carry the old three
         // parameters; map what is there and leave the rest at its default.
@@ -14853,7 +14943,10 @@ void MainComponent::applyState (const juce::ValueTree& s)
             {
                 const auto k = juce::String (fxDefs[f].name) + juce::String (pi);
                 if (fx.hasProperty (k))
-                    fxParam (f, pi).setValue ((double) fx.getProperty (k), juce::dontSendNotification);
+                {
+                    const double v = (double) fx.getProperty (k);
+                    fxParam (f, pi).setValue (dampViejo && f == AudioEngine::kFxRev && pi == 1 ? 1.0 - v : v, juce::dontSendNotification);
+                }
                 else
                     fxParam (f, pi).setValue (fxDefs[f].spec[pi].def, juce::dontSendNotification);
             }
@@ -14933,7 +15026,8 @@ void MainComponent::applyState (const juce::ValueTree& s)
                         //  seria la misma tabla escrita dos veces.
                         //  analogico#: `fxParam` solo tiene los tres del plato; leerle el cuarto salia del array
                         //  -un proyecto de 30 tipos abierto con 33 se caia aqui-. Los de mas valen su defecto.
-                        engine.setFxParam (c, f, pi, k < r.size() ? r[k].getFloatValue()
+                        engine.setFxParam (c, f, pi, k < r.size() ? (dampViejo && f == AudioEngine::kFxRev && pi == 1 ? 1.0f - r[k].getFloatValue()
+                                                                                                                      : r[k].getFloatValue())
                                                      : pi < 3 ? (float) fxParam (f, pi).getValue()
                                                               : AudioEngine::defectoFx (f, pi));
                     }
@@ -15804,7 +15898,7 @@ void MainComponent::applyState (const juce::ValueTree& s)
             const int canal = n.size() >= 5 ? n[4].getIntValue() : 0;
             autoEventos.push_back ({ paso, (juce::uint8) efe, (juce::uint8) par,
                                      (juce::uint8) AudioEngine::canalDeParam (canal, efe),
-                                     n[3].getFloatValue() });
+                                     dampViejo && efe == AudioEngine::kFxRev && par == 1 ? 1.0f - n[3].getFloatValue() : n[3].getFloatValue() });
         }
     }
     //  Y SE PUBLICA, en su propia linea. Estaba saliendo de rebote por el
@@ -16638,6 +16732,7 @@ void MainComponent::newProject()
     {
         const juce::ScopedValueSetter<bool> sinFoto (aplicandoEstado, true);   // NUEVO ya apilo su foto
         engine.setPasoUnidades (rejillaU (kRejillaDefecto));
+        ponCompas (4, false);
         gridSlider.setValue ((double) kRejillaDefecto, juce::sendNotificationSync);
     }
     for (int b = 0; b < kNumPatterns; ++b)
@@ -20135,7 +20230,7 @@ void MainComponent::savePistasPref() const
 void MainComponent::loadPistasPref()
 {
     const auto f = pistasPrefFile();
-    aplicaPistas (f.existsAsFile() ? f.loadFileAsString().trim().getIntValue() : 0);
+    aplicaPistas (f.existsAsFile() ? f.loadFileAsString().trim().getIntValue() : 1);
 }
 
 //  Un solo sitio que mueve las tres cosas que dependen del modo: la ventana de
@@ -20266,6 +20361,7 @@ void MainComponent::ensenaCapitulo (int capitulo)
     if (! juce::isPositiveAndBelow (capitulo, kManualChapterCount)) return;
     const auto& ch = kManual[capitulo];
     closeAllSheets();
+    tourCorto = false;
     tourDesde = juce::jlimit (0, kTourPasos - 1, ch.desde);
     tourHasta = juce::jlimit (tourDesde, kTourPasos - 1, ch.hasta);
     //  LA FICHA PRIMERO Y EL PASO DESPUES, una vez. Era paso, ficha y paso
@@ -20521,7 +20617,7 @@ juce::String MainComponent::exportSourceLabel() const
     //  «SONG MODE» en ingles -es la de la tapa de modo, que ahora tiene clave
     //  propia- asi que esta linea decia «Origen: SONG MODE» en tres de los
     //  cuatro idiomas. Lo que exporta es la CANCION, no un modo.
-    if (engine.isSongMode())        return T ("SONG");
+    if (exportCancion)              return T ("SONG");
     if (engine.getChainLength() > 0) return T ("CADENA (%1 patrones)", juce::String (engine.getChainLength()));
     return T ("PATRON P%1", juce::String (engine.getEditPattern() + 1));
 }
@@ -20538,7 +20634,7 @@ bool MainComponent::padEnLaFuente (int pad) const
         return false;
     };
 
-    if (engine.isSongMode())
+    if (exportCancion)
     {
         for (const auto& b : bloques)
             if (b.bank < 0 ? -(b.bank) - 1 == pad : enPatron (b.bank)) return true;
@@ -20552,7 +20648,7 @@ void MainComponent::startExport (bool stems)
 {
     if (exportJob != nullptr) return;
 
-    if (engine.lengthInSteps() <= 0 || ! engine.hasContentToRender())
+    if (engine.lengthInSteps (exportCancion) <= 0 || ! engine.hasContentToRender (exportCancion))
     {
         exportOk = false;
         exportStatus = T ("no hay nada grabado en %1", exportSourceLabel().toLowerCase());
@@ -20572,12 +20668,13 @@ void MainComponent::startExport (bool stems)
     exportJob = std::make_unique<Exporter> (engine, uiSample, padName,
                                             ProjectStore::exports().getChildFile (base),
                                             base, stems, deviceSampleRate, exportOgg,
-                                            artistaPref());
+                                            artistaPref(), exportCancion, exportNivel);
 
     exportMasterButton.setVisible (false);
     exportStemsButton.setVisible (false);
     exportLiveButton.setVisible (false);
     exportFuenteBtn.setVisible (false);
+    exportNivelBtn.setVisible (false);
     exportShareBtn.setVisible (false);
     exportFmtBtn.setVisible (false);
     //  Y CAMBIAR, que a mitad de un rebote dejaria las pistas repartidas en dos
@@ -20604,7 +20701,7 @@ void MainComponent::alternaRebotVivo()
     if (vivoJob != nullptr) { terminaRebotVivo(); return; }
     if (exportJob != nullptr) return;         // un rebote a la vez
 
-    if (engine.lengthInSteps() <= 0 || ! engine.hasContentToRender())
+    if (engine.lengthInSteps (true) <= 0 || ! engine.hasContentToRender (true))   // en vivo toca siempre la cancion
     {
         exportOk = false;
         exportStatus = T ("no hay nada grabado en %1", exportSourceLabel().toLowerCase());
@@ -20778,8 +20875,7 @@ void MainComponent::openExportSheet()
     exportUri.clear();
     exportMime.clear();
     exportShareBtn.setVisible (false);
-    exportFuenteBtn.setToggleState (engine.isSongMode(), juce::dontSendNotification);
-    fuenteTapa (exportFuenteBtn, engine.isSongMode());
+    ponExportCancion (engine.isSongMode());       // al abrir, lo que suena; despues, lo que se elija aqui
     openSheet (exportSheet, setButton);
 }
 
@@ -20868,6 +20964,7 @@ void MainComponent::pollExport()
     exportStemsButton.setVisible (true);
     exportLiveButton.setVisible (true);
     exportFuenteBtn.setVisible (true);
+    exportNivelBtn.setVisible (true);
     exportShareBtn.setVisible (exportUri.isNotEmpty());
     exportFmtBtn.setVisible (true);
     exportDirBtn.setVisible (true);
@@ -24758,6 +24855,7 @@ void MainComponent::timerCallback()
 
         if (! UiAudit::enabled() && primeraVez)
         {
+            tourCorto = true;
             showTour (0);
             openSheet (tourSheet, setButton);
         }

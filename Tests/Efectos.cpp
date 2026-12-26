@@ -145,13 +145,15 @@ static int gCalidad = 0;
 //  pone el pad en BUCLE -lo necesitan las columnas que miden con tono
 //  continuo-, asi que con una muestra corta la fuente vuelve a disparar cada
 //  dos segundos y una cola que sostiene no se distingue de una que cae.
+static constexpr float kEntra = 0.7071f;   // pan#estereo: los topes se midieron con el estereo 3 dB mas abajo
+
 static std::unique_ptr<AudioEngine> montaUnGolpe (SampleBuffer::Ptr s)
 {
     auto e = std::make_unique<AudioEngine>();
     e->setCalidad (gCalidad);
     e->prepareToPlay (kSr, kBs);
     e->setPolyphony (8, 2);
-    e->setPadGain (0, 1.0f);
+    e->setPadGain (0, kEntra);
     e->setPadPitch (0, 0.0f);
     e->setPadLoop (0, false);
     e->setPadCanal (0, kCanal);
@@ -165,7 +167,7 @@ static std::unique_ptr<AudioEngine> monta (int f, SampleBuffer::Ptr s, float mix
     e->setCalidad (gCalidad);
     e->prepareToPlay (kSr, kBs);
     e->setPolyphony (8, 2);
-    e->setPadGain (0, 1.0f);
+    e->setPadGain (0, kEntra);
     e->setPadPitch (0, 0.0f);
     e->setPadLoop (0, true);
     e->setPadCanal (0, kCanal);
@@ -635,7 +637,7 @@ static std::vector<float> respuesta (float tam, float amort, float tipo = 0.0f)
     auto e = monta (AudioEngine::kFxRev, impulso(), 1.0f);
     e->setPadLoop (0, false);
     e->setFxParam (kCanal, AudioEngine::kFxRev, 0, tam);
-    e->setFxParam (kCanal, AudioEngine::kFxRev, 1, amort);
+    e->setFxParam (kCanal, AudioEngine::kFxRev, 1, 1.0f - amort);   // damp#recto: los casos se midieron con el mando al reves
     e->setFxParam (kCanal, AudioEngine::kFxRev, 4, tipo);   // muelle#: 0 SALA ... el tipo que se mide
     std::vector<float> y;
     corre (*e, 2048, y);
@@ -1143,7 +1145,7 @@ int main (int argc, char** argv)
             e->setSafetyLimiter (false);   // la suma de dos ruidos no puede tocar el limitador o deja de ser una suma
             constexpr int kPad[2] = { 0, 1 };
             e->publishSample (kPad[1], ruidoDe (11));
-            e->setPadGain (kPad[1], 1.0f); e->setPadLoop (kPad[1], true);
+            e->setPadGain (kPad[1], kEntra); e->setPadLoop (kPad[1], true);
             for (int k = 0; k < 2; ++k) { e->setPadChoke (kPad[k], 0); e->setPadSelfCut (kPad[k], false); e->setPadPitch (kPad[k], 0.0f); }
             e->setCanalSend (kRetA, AudioEngine::kFxRev, 1.0f); e->setFxParam (kRetA, AudioEngine::kFxRev, 2, 1.0f);
             e->setCanalSend (kRetB, AudioEngine::kFxDly, 1.0f); e->setFxParam (kRetB, AudioEngine::kFxDly, 2, 1.0f);
@@ -1973,7 +1975,7 @@ int main (int argc, char** argv)
             e->setCalidad (gCalidad);
             e->prepareToPlay (kSr, kBs);
             e->setPolyphony (8, 2);
-            e->setPadGain (0, 1.0f);
+            e->setPadGain (0, kEntra);
             e->setPadPitch (0, 0.0f);
             e->setPadLoop (0, false);
             e->setPadCanal (0, padCanal);
@@ -2021,7 +2023,7 @@ int main (int argc, char** argv)
                 e->setCalidad (gCalidad);
                 e->prepareToPlay (kSr, kBs);
                 e->setPolyphony (8, 2);
-                e->setPadGain (0, 1.0f);
+                e->setPadGain (0, kEntra);
                 e->setPadPitch (0, 0.0f);
                 e->setPadLoop (0, false);
                 e->setPadCanal (0, 1);

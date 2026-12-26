@@ -4030,6 +4030,14 @@ void MainComponent::auditOpen (const juce::String& pedido)
         openSheet (tourSheet, setButton);
         showTour (n);
     }
+    //  EL RECORRIDO CORTO, pulsado de verdad desde el principio hasta que se cierra: por que pasos pasa.
+    else if (which == "tourcorto")
+    {
+        tourButton.onClick();
+        juce::String pasos;
+        for (int i = 0; i < kTourPasos + 2 && tourSheet.isVisible(); ++i) { pasos << tourPaso << " "; tourNextBtn.onClick(); }
+        std::cout << "{\"corto\":\"" << pasos.trim() << "\",\"cierra\":" << (tourSheet.isVisible() ? 0 : 1) << "}" << std::endl;
+    }
     else if (which == "tourf") { closeAllSheets(); showTour (kTourPasos - 1); openSheet (tourSheet, setButton); }
     //  LA PUERTA, PULSADA DE VERDAD. Se abre el paso de la bienvenida que la
     //  ofrece y se pulsa su `onClick`, que es donde vive la decision: llamar a

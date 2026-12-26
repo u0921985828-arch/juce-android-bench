@@ -47,6 +47,17 @@ struct Lfo
         }
     }
 
+    //  nivel#mod: por cuanto se multiplica un tremolo para que su potencia media sea la de entrada.
+    //  La ganancia es 1 - p/2 (1 - forma); la media y la media del cuadrado de cada forma, medidas.
+    static float compensa (float prof, int forma) noexcept
+    {
+        static constexpr float media[kFormas] = { 0.0f, 0.0f, 0.0f, 0.0f };
+        static constexpr float cuadr[kFormas] = { 0.5f, 0.8704f, 1.0f / 3.0f, 0.35f };
+        const int   k = juce::jlimit (0, kFormas - 1, forma);
+        const float b = 0.5f * prof, a = 1.0f - b;
+        return 1.0f / std::sqrt (juce::jmax (0.05f, a * a + 2.0f * a * b * media[k] + b * b * cuadr[k]));
+    }
+
     //  CUADRATURA Y NO DOS OSCILADORES, que es lo que hace ancho un coro. Con
     //  un LFO por canal las dos fases se separan con el tiempo -acumulan su
     //  propio error y arrancan donde les toque- y el ancho deja de ser el que

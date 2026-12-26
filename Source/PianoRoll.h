@@ -40,6 +40,7 @@
 class PianoRoll : public juce::Component, public Rejilla
 {
 public:
+    void ponCompas (int pulsos) { if (porCompas != 4 * pulsos) { porCompas = 4 * pulsos; repaint(); } }
     //  accesibilidad#0: un cursor por paso y por fila.
     std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
     {
@@ -1054,13 +1055,13 @@ private:
             const int paso = primerPaso + c;
             if (paso % 4 != 0) continue;
             const float x = (float) r.getX() + (float) kGutter + anchoCol * (float) c;
-            const bool compas = (paso % 16) == 0;
+            const bool compas = (paso % porCompas) == 0;
             g.setColour (ZatiColours::inkDim.withAlpha (compas ? 0.9f : 0.5f));
             g.fillRect (x - 0.5f, banda.getBottom() - (compas ? 8.0f : 4.0f), 1.0f, compas ? 8.0f : 4.0f);
             if (! compas && ! cabePulso) continue;
             const juce::String txt = compas && ! cabePulso
-                                       ? juce::String (paso / 16 + 1)
-                                       : juce::String (paso / 16 + 1) + "." + juce::String ((paso % 16) / 4 + 1);
+                                       ? juce::String (paso / porCompas + 1)
+                                       : juce::String (paso / porCompas + 1) + "." + juce::String ((paso % porCompas) / 4 + 1);
             const bool enTramo = c >= tramo0 && c <= tramo1;
             g.setColour (tintaRegla (enTramo ? fondoRegla().overlaidWith (ZatiColours::playhead.withAlpha (0.35f)) : fondoRegla(), compas));
             g.drawText (txt, juce::Rectangle<float> (x + 2.0f, banda.getY(),
@@ -1102,6 +1103,7 @@ private:
     //  El paso del patron de la primera columna. Lo mismo que `StepGrid`
     //  llama asi, y por lo mismo.
     int primerPaso = 0;
+    int porCompas = 16;      // compas#34: doce en 3/4
     //  Solo el banco lo toca: con el puesto la rejilla sale sin sus lineas de
     //  compas, que es la referencia contra la que se restan.
 public:

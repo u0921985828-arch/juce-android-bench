@@ -650,7 +650,7 @@ int main()
         AudioEngine& e = *monton_e; e.prepareToPlay (48000.0, 512); e.setPolyphony (8, 2);
  enCanalCero (e);
         //  Solo el bus de reverb: mezcla al maximo y un pad que le manda todo.
-        e.setRevMix (1.0f); e.setRevSize (0.6f); e.setRevDamp (0.4f);
+        e.setRevMix (1.0f); e.setRevSize (0.6f); e.setRevDamp (0.6f);
         //  La ganancia del pad, que por defecto es cero: la primera version de
         //  esta sonda no la ponia y midio una reverb muda durante tres
         //  intentos. Primero se duda de la prueba.
@@ -2371,7 +2371,7 @@ int main()
             const auto monton_e = std::make_unique<AudioEngine>();
             AudioEngine& e = *monton_e; e.prepareToPlay (kSr, 512); e.setPolyphony (8, 2);
             enCanalCero (e);
-            e.setPadGain (0, 1.0f);
+            e.setPadGain (0, 0.7071f);                  // pan#estereo: la sonda entra al mismo nivel que cuando se midieron los topes
             if (fx >= 0)
             {
                 e.setFxParam (0, fx, 0, p0);
@@ -6934,8 +6934,9 @@ int main()
             const double baja = 20.0 * std::log10 (rmsDe (fuerteCon, 4096, 12288)
                                                    / juce::jmax (1.0e-12, rmsDe (fuerteSin, 4096, 12288)));
             int distintas = 0;
+            const float comp = juce::Decibels::decibelsToGain (Dinamica::compensaDb (-24.0f, 8.0f));
             for (size_t i = 0; i < flojoSin.size() && i < flojoCon.size(); ++i)
-                if (! juce::exactlyEqual (flojoSin[i], flojoCon[i])) ++distintas;
+                if (std::abs (flojoSin[i] * comp - flojoCon[i]) > 2.0e-6f) ++distintas;   // cmp#compensa: lo flojo solo sube lo compensado
 
             const bool ok = (baja < -6.0) && (distintas == 0);
             std::printf ("%-34s fuerte %+.2f dB   flojo %d muestras cambian   %s\n",
@@ -7398,6 +7399,7 @@ int main()
                     if (c.enDb)
                     {
                         medido   = juce::Decibels::gainToDecibels (juce::jmax (1.0e-6f, sale));
+                        if (c.fx == AudioEngine::kFxCmp) medido -= Dinamica::compensaDb (c.p0, c.p1);   // el visor dibuja la reduccion
                         dibujado = dbDeY (curva[(size_t) i]);
                         //  Por debajo del suelo del eje la curva esta pegada al
                         //  renglon y no dice nada.
@@ -7560,7 +7562,7 @@ int main()
             //  REV: la cola. En dB y por RMS, que la salida de una rejilla de
             //  realimentacion es ruido y su pico brinca de bin a bin.
             {
-                const float size = 0.70f, damp = 0.35f;
+                const float size = 0.70f, damp = 0.65f;
                 FxVisor::Curva curva {};
                 FxVisor::muestrea (AudioEngine::kFxRev, size, damp, curva);
 
@@ -8007,7 +8009,7 @@ int main()
                 std::vector<float> humedo;
                 humedo.reserve (abierto.size());
                 for (size_t k = 0; k < abierto.size(); ++k)
-                    humedo.push_back (abierto[k] - (k < cerrado.size() ? cerrado[k] : 0.0f));
+                    humedo.push_back (abierto[k] / AudioEngine::nivelSuma (AudioEngine::kFxPha, 1.0f) - (k < cerrado.size() ? cerrado[k] : 0.0f));   // nivel#mod
 
                 const double seco = rms (cerrado, 8192, 24576);
                 const double s1 = 20.0 * std::log10 (rms (abierto, 8192, 24576) / juce::jmax (1.0e-12, seco));
@@ -10818,6 +10820,133 @@ int main()
                      (sobran == 0 && faltan == 0) ? "OK" : zatiFalla());
     }
 
+    //  LAS DECISIONES DEL DUENO (2026-12), medidas una a una.
+    {
+        auto rosa = [] (int n)
+        {
+            SampleBuffer::Ptr sb = new SampleBuffer(); sb->buffer.setSize (2, n); sb->sourceSampleRate = 48000.0;
+            juce::Random rng (7); double b0 = 0, b1 = 0, b2 = 0;
+            for (int i = 0; i < n; ++i)
+            {
+                const double w = rng.nextDouble() * 2.0 - 1.0;
+                b0 = 0.99765 * b0 + w * 0.0990460; b1 = 0.96300 * b1 + w * 0.2965164; b2 = 0.57000 * b2 + w * 1.0526913;
+                const float v = (float) ((b0 + b1 + b2 + w * 0.1848) * 0.06);
+                sb->buffer.setSample (0, i, v); sb->buffer.setSample (1, i, v);
+            }
+            return sb;
+        };
+        const auto ruido = rosa (48000 * 6);
+        auto nivel = [&] (int fx, float mix, float seno)
+        {
+            const auto m = std::make_unique<AudioEngine>(); AudioEngine& e = *m;
+            e.prepareToPlay (48000.0, 256); e.setPolyphony (8, 2); enCanalCero (e);
+            SampleBuffer::Ptr sb = ruido;
+            if (seno > 0.0f)
+            {
+                sb = new SampleBuffer(); sb->buffer.setSize (2, 48000 * 6); sb->sourceSampleRate = 48000.0;
+                for (int c = 0; c < 2; ++c) for (int i = 0; i < 48000 * 6; ++i)
+                    sb->buffer.setSample (c, i, 0.2f * std::sin (juce::MathConstants<float>::twoPi * seno * (float) i / 48000.0f));
+            }
+            e.publishSample (0, sb); e.setPadGain (0, 1.0f); e.setSafetyLimiter (false);
+            if (fx >= 0) { e.setFxParam (0, fx, 2, mix); e.setCanalSend (0, fx, 1.0f); }
+            juce::AudioBuffer<float> b (2, 256);
+            e.postNoteOn (0, 1.0f);
+            double s = 0.0;
+            for (int k = 0; k < 1000; ++k)
+            {
+                b.clear(); e.renderNextBlock (b, 0, 256);
+                if (k > 60) for (int i = 0; i < 256; ++i) s += 0.5 * ((double) b.getSample (0, i) * b.getSample (0, i) + (double) b.getSample (1, i) * b.getSample (1, i));
+            }
+            return 10.0 * std::log10 (s / (940.0 * 256.0) + 1.0e-20);
+        };
+        const double seco = nivel (-1, 0.0f, 0.0f);
+        struct Caso { const char* n; int fx; double tope; };
+        for (const Caso c : { Caso { "CHO", AudioEngine::kFxCho, 1.5 }, Caso { "FLA", AudioEngine::kFxFla, 1.5 }, Caso { "PHA", AudioEngine::kFxPha, 1.5 },
+                              Caso { "TRM", AudioEngine::kFxTrm, 1.0 }, Caso { "CMP", AudioEngine::kFxCmp, 3.0 } })
+        {
+            const double a = nivel (c.fx, 0.5f, 0.0f) - seco, z = nivel (c.fx, 1.0f, 0.0f) - seco;
+            std::printf ("%-34s mezcla 50 %%: %+.2f dB, 100 %%: %+.2f dB (tope %.1f)   %s\n", (juce::String ("no cambia el volumen ") + c.n).toRawUTF8(),
+                         a, z, c.tope, (std::abs (a) <= c.tope && std::abs (z) <= c.tope) ? "OK" : zatiFalla());
+        }
+        const double exc = nivel (AudioEngine::kFxExc, 1.0f, 6000.0f) - nivel (-1, 0.0f, 6000.0f);
+        std::printf ("%-34s 6 kHz %+.2f dB   %s\n", "EXC no quita agudos", exc, exc > -0.5 ? "OK" : zatiFalla());
+    }
+    {
+        auto agudos = [] (float damp)
+        {
+            Fdn r; r.prepare (48000.0, 2); r.setParameters (0.6f, damp);
+            juce::AudioBuffer<float> b (2, 24000); b.clear(); b.setSample (0, 0, 1.0f); b.setSample (1, 0, 1.0f);
+            for (int o = 0; o < 24000; o += 240) r.process (b, o, 240);
+            double todo = 0.0, alto = 0.0;
+            for (int i = 4801; i < 24000; ++i) { const double x = b.getSample (0, i), d = x - b.getSample (0, i - 1); todo += x * x; alto += d * d; }
+            return alto / juce::jmax (1.0e-20, todo);
+        };
+        const double seco = agudos (0.0f), tapado = agudos (1.0f);
+        std::printf ("%-34s agudos de la cola %.4f con DAMP 0 y %.4f con 100   %s\n", "DAMP alto es mas oscuro", seco, tapado, tapado < 0.5 * seco ? "OK" : zatiFalla());
+    }
+    {
+        auto pan = [] (float p, int lado)       // un fichero con senal solo a un lado: cuanto sale por L y por R
+        {
+            const auto m = std::make_unique<AudioEngine>(); AudioEngine& e = *m;
+            e.prepareToPlay (48000.0, 256); e.setSafetyLimiter (false);
+            SampleBuffer::Ptr sb = new SampleBuffer(); sb->buffer.setSize (2, 48000); sb->buffer.clear(); sb->sourceSampleRate = 48000.0;
+            for (int i = 0; i < 48000; ++i) sb->buffer.setSample (lado, i, 0.2f);
+            e.publishSample (0, sb); e.setPadGain (0, 1.0f); e.setPadPan (0, p); e.setPadCanal (0, AudioEngine::kSinCanal);
+            juce::AudioBuffer<float> b (2, 256); e.postNoteOn (0, 1.0f);
+            for (int k = 0; k < 40; ++k) { b.clear(); e.renderNextBlock (b, 0, 256); }
+            return std::make_pair (b.getSample (0, 200) / 0.2f, b.getSample (1, 200) / 0.2f);
+        };
+        const auto c = pan (0.0f, 0), d = pan (1.0f, 0), i = pan (-1.0f, 1);
+        const bool ok = std::abs (c.first - 1.0f) < 0.03f && std::abs (c.second) < 0.01f && std::abs (d.first) < 0.01f && d.second > 0.9f && i.first > 0.9f && std::abs (i.second) < 0.01f;
+        std::printf ("%-34s centro %.2f/%.2f, L a la derecha %.2f/%.2f, R a la izquierda %.2f/%.2f   %s\n", "el pan estereo no pierde un canal",
+                     c.first, c.second, d.first, d.second, i.first, i.second, ok ? "OK" : zatiFalla());
+    }
+    {
+        const auto m = std::make_unique<AudioEngine>(); AudioEngine& e = *m;
+        e.prepareToPlay (48000.0, 64); e.setBpm (120.0);
+        SampleBuffer::Ptr sb = new SampleBuffer(); sb->buffer.setSize (1, 400); sb->sourceSampleRate = 48000.0;
+        for (int i = 0; i < 400; ++i) sb->buffer.setSample (0, i, 0.5f);
+        e.publishSample (0, sb); e.publishSample (1, sb); e.setPadGain (0, 1.0f); e.setPadGain (1, 1.0f); e.setPadPan (0, -1.0f); e.setPadPan (1, 1.0f); e.setPadAncho (0, 0.0f); e.setPadAncho (1, 0.0f);
+        e.setPatternLength (0, 16); e.setPatternLength (1, 16);
+        for (int s = 0; s < 16; ++s) { e.setStep (0, s, 0, true); if (s % 4 == 0) e.setStep (1, s, 1, true); }
+        e.setEditPattern (0);
+        juce::AudioBuffer<float> b (2, 64); b.clear(); e.renderNextBlock (b, 0, 64);
+        e.setPlaying (true);
+        const long paso = 6000; long primero = -1, ultimo = -1;
+        for (long blk = 0; blk * 64 < paso * 34; ++blk)
+        {
+            if (blk * 64 >= paso * 5 && e.getEditPattern() == 0) e.setEditPattern (1);
+            b.clear(); e.renderNextBlock (b, 0, 64);
+            for (int i = 0; i < 64; ++i)
+            {
+                if (std::abs (b.getSample (0, i)) > 0.05f) ultimo = blk * 64 + i;
+                if (primero < 0 && std::abs (b.getSample (1, i)) > 0.05f) primero = blk * 64 + i;
+            }
+        }
+        const long pUlt = ultimo / paso, pPri = (primero + paso / 2) / paso;
+        std::printf ("%-34s pedido en el paso 5: el viejo suena hasta el %ld y el nuevo entra en el %ld   %s\n", "el patron nuevo espera al compas", pUlt, pPri,
+                     (pUlt == 15 && pPri == 16) ? "OK" : zatiFalla());
+    }
+    for (int puls : { 4, 3 })
+    {
+        const auto m = std::make_unique<AudioEngine>(); AudioEngine& e = *m;
+        e.prepareToPlay (48000.0, 64); e.setBpm (120.0); e.setPulsosCompas (puls); e.setPatternLength (0, e.pasosPorCompas()); e.setClick (true);
+        juce::AudioBuffer<float> b (2, 64); b.clear(); e.renderNextBlock (b, 0, 64);
+        e.setPlaying (true);
+        std::vector<float> y;
+        while (y.size() < 24000 * 12) { b.clear(); e.renderNextBlock (b, 0, 64); for (int i = 0; i < 64; ++i) y.push_back (b.getSample (0, i)); }
+        juce::String acentos;
+        for (int g = 0; g < 12; ++g)
+        {
+            int cruces = 0;
+            for (int i = g * 24000 + 100; i < g * 24000 + 1060; ++i) cruces += (y[(size_t) i] >= 0.0f) != (y[(size_t) i + 1] >= 0.0f);
+            acentos << (cruces > 52 ? "X" : ".");       // 960 muestras: 64 cruces a 1600 Hz, 42 a 1050
+        }
+        const juce::String quiere = puls == 4 ? "X...X...X..." : "X..X..X..X..";
+        std::printf ("%-34s %d pasos por compas, clic %s   %s\n", (juce::String ("el metronomo en ") + juce::String (puls) + "/4").toRawUTF8(), e.pasosPorCompas(),
+                     acentos.toRawUTF8(), (acentos == quiere && e.pasosPorCompas() == puls * 4) ? "OK" : zatiFalla());
+    }
+
     //  EL SWING AL MAXIMO deja el golpe impar al 75 % del par (audio-dsp#5),
     //  mire la rejilla que mire (secuenciador#3).
     for (int u : { 12, 6, 4, 24, 8 })   // swing#rejilla: 1/8 y 1/16T tambien
@@ -11328,7 +11457,7 @@ int main()
         };
 
         //  La banda del tanque y el nivel, que es lo que no puede cambiar al ir de un tipo a otro.
-        const auto yM = impulso (Fdn::kMuelle, 0.55f, 0.45f, 0.0f, 2.5), yS = impulso (Fdn::kSala, 0.55f, 0.45f, 0.0f, 2.5);
+        const auto yM = impulso (Fdn::kMuelle, 0.55f, 0.55f, 0.0f, 2.5), yS = impulso (Fdn::kSala, 0.55f, 0.55f, 0.0f, 2.5);
         const double ref = suma (banda (yM, 1000.0, 2.0), 0.0, 2500.0);
         const double g60 = db (suma (banda (yM, 60.0, 2.0), 0.0, 2500.0), ref), a8k = db (suma (banda (yM, 8000.0, 2.0), 0.0, 2500.0), ref);
         double eM = 0.0, eS = 0.0;

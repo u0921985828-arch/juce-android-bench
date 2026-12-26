@@ -96,7 +96,7 @@ public:
     static float realimentacionDe (float size, int tipo = kSala) noexcept
     { const auto& f = kForma[tipoDe ((float) tipo)]; return f.fbLo + f.fbSpan * juce::jlimit (0.0f, 1.0f, size); }
     static float amortiguadoDe (float damping, int tipo = kSala) noexcept
-    { const auto& f = kForma[tipoDe ((float) tipo)]; return f.amLo + f.amSpan * juce::jlimit (0.0f, 1.0f, damping); }
+    { const auto& f = kForma[tipoDe ((float) tipo)]; return f.amLo + f.amSpan * (1.0f - juce::jlimit (0.0f, 1.0f, damping)); }   // damp#recto: el coeficiente alto es el BRILLANTE
 
     void prepare (double sampleRate, int channels)
     {

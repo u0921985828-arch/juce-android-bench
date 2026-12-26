@@ -258,11 +258,14 @@ public:
               bool wantStems,
               double sr,
               bool comprimido = false,
-              juce::String quien = {})
+              juce::String quien = {},
+              bool deCancion = false,
+              bool aNivel = false)
         : juce::Thread ("zati-export"),
           live (liveEngine), pads (std::move (samples)), padNames (std::move (names)),
           dir (std::move (destDir)), base (std::move (baseName)), artista (std::move (quien)),
-          stems (wantStems), sampleRate (sr > 0.0 ? sr : 44100.0), ogg (comprimido)
+          stems (wantStems), sampleRate (sr > 0.0 ? sr : 44100.0), ogg (comprimido),
+          cancion (deCancion), normaliza (aNivel)
     {
         //  Dos: la que mide el pico y la que escribe el master. Contarla es lo
         //  honesto - la barra la recorre igual que las demas.
@@ -305,10 +308,11 @@ public:
     static constexpr double kColaMin = 0.5;
     static constexpr double kFundido = 0.020;
 
-    static Plan planDe (const AudioEngine& e, double sr)
+    static Plan planDe (const AudioEngine& e, double sr) { return planDe (e, sr, e.isSongMode()); }
+    static Plan planDe (const AudioEngine& e, double sr, bool deCancion)
     {
         Plan p;
-        p.pasos       = e.lengthInSteps();
+        p.pasos       = e.lengthInSteps (deCancion);
         p.pasosCompas = juce::jmax (1, e.pasosPorCompas());
         const double sps = (60.0 / juce::jmax (20.0, e.getBpm())) * (double) e.getStepBeats();
         p.cuerpo  = sps * (double) p.pasos;
@@ -333,8 +337,8 @@ public:
     {
         passTotal.store (totalPasses, std::memory_order_relaxed);
 
-        const int steps = live.lengthInSteps();
-        if (steps <= 0 || ! live.hasContentToRender())
+        const int steps = live.lengthInSteps (cancion);
+        if (steps <= 0 || ! live.hasContentToRender (cancion))
         {
             resultOk = false;
             resultText = T ("Nada que exportar: no hay pasos con sonido");
@@ -350,7 +354,7 @@ public:
         //  cortaba la cancion por la mitad sin decir nada. Con 1/32 sobraba el
         //  doble de silencio al final.
         //  Y la cola, del plan que tambien pinta la ficha. Ver `Plan`.
-        const auto plan = planDe (live, sampleRate);
+        const auto plan = planDe (live, sampleRate, cancion);
         bodyLen = plan.cuerpoN;
         const juce::int64 totalLen = plan.cuerpoN + plan.colaN;
 
@@ -373,7 +377,11 @@ public:
         //  tiendas, y se baja a el lo que haga falta y se dice cuanto. Y lo que
         //  se mide es el pico real, no el de muestra. Ver `PicoReal`.
         constexpr float kTecho = 0.8912509f;      // -1 dBTP
-        const float gain = (peak > kTecho) ? (kTecho / peak) : 1.0f;
+        //  NORMALIZAR (exportar#nivel): hasta -14 LUFS, que es a lo que reproducen las tiendas, sin
+        //  que el pico real pase del techo. Las pistas llevan la misma ganancia, asi que suman igual.
+        constexpr float kLufs = -14.0f;
+        const float sube = normaliza && lufsMezcla > -70.0 ? juce::Decibels::decibelsToGain (kLufs - (float) lufsMezcla) : 1.0f;
+        const float gain = (peak * sube > kTecho) ? (kTecho / peak) : sube;
         passDone.store (1, std::memory_order_relaxed);
 
         // --- Pass 2: the master, written as it renders. --------------------
@@ -461,9 +469,9 @@ public:
         //  en las cuatro compilaciones.
         resultText   = (written == 1 ? T ("%1 archivo, %2 s", juce::String (written), juce::String (secs, 1))
                                      : T ("%1 archivos, %2 s", juce::String (written), juce::String (secs, 1)))
-                     + (gain < 1.0f
-                          ? " " + T ("(bajado %1 dB para no saturar)",
-                                     juce::String (-juce::Decibels::gainToDecibels (gain), 1))
+                     + (gain < 0.995f || gain > 1.005f
+                          ? " " + T (normaliza ? (gain < 1.0f ? "(nivelado: -%1 dB)" : "(nivelado: +%1 dB)") : "(bajado %1 dB para no saturar)",
+                                     juce::String (std::abs (juce::Decibels::gainToDecibels (gain)), 1))
                           : juce::String())
                      + (mudas > 0
                           ? " " + T ("(%1 pads mudos sin fichero)", juce::String (mudas))
@@ -552,6 +560,7 @@ private:
                 off.publishSample (i, pads[(size_t) i]);
 
         off.copyStateFrom (live);
+        off.setSongMode (cancion);         // exportar#fuente
         off.setMarcadoresEnVivo (false);   // LS4 el fichero llega al final: sin BUCLE ni PAUSA
         //  Sin el limitador de seguridad: es de la escucha. Impreso aqui, el
         //  bufferPeak de abajo medía un pico que el limitador acababa de
@@ -575,7 +584,7 @@ private:
         off.setPlaying (true);
         bool parado = false;
         PicoReal picoReal;
-        if (writer != nullptr && soloPad < 0) sonoridad.prepara (sampleRate);
+        if (soloPad < 0) sonoridad.prepara (sampleRate);
 
         //  EL UNICO buffer del rebote, y mide un bloque. Ver la cabecera: el
         //  que media la cancion entera es el que cerraba la app.
@@ -627,9 +636,11 @@ private:
                         *peakOut = juce::jmax (*peakOut, trozo.getMagnitude (ch, 0, n));
             }
 
+            if (writer == nullptr && normaliza && soloPad < 0) sonoridad.mete (trozo, n);
+
             if (writer != nullptr)
             {
-                if (gain < 1.0f)
+                if (! juce::exactlyEqual (gain, 1.0f))
                     for (int ch = 0; ch < 2; ++ch)
                         trozo.applyGain (ch, 0, n, gain);
                 if (soloPad < 0) sonoridad.mete (trozo, n);
@@ -655,7 +666,7 @@ private:
         }
 
         off.setPlaying (false);
-        if (writer != nullptr && soloPad < 0) lufsMezcla = sonoridad.lufs();
+        if (soloPad < 0 && (writer != nullptr || normaliza)) lufsMezcla = sonoridad.lufs();
         return true;
     }
 
@@ -753,6 +764,7 @@ private:
     //  master de tres minutos pasa de 30 MB a 3, que es lo que separa "lo
     //  tengo" de "te lo mando".
     bool         ogg = false;
+    bool         cancion = false, normaliza = false;
     int          totalPasses = 1;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Exporter)

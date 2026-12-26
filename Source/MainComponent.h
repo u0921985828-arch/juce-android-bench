@@ -71,6 +71,10 @@ public:
     //  la tapa TOUR de AJUSTES sigue abriendo el recorrido entero desde el
     //  principio.
     static constexpr int kTourBienvenida = 4;
+    //  Y EL RECORRIDO SON OCHO (guia#corta): tocar, efectos, escribir, la cancion y sacarla.
+    //  Los otros dieciseis siguen en la GUIA, cada uno en su capitulo y en RECORRER TODO.
+    static constexpr int kTourCorto = 8;
+    static constexpr int kRecorrido[kTourCorto] = { 0, 1, 2, 3, 4, 7, 16, 18 };
     MainComponent();
     ~MainComponent() override;
 
@@ -1772,6 +1776,9 @@ private:
     //  solo cambiaba con CICLO/ARREGLO y nadie lo encontraba (feria 2026-10,
     //  J5). Es el mismo estado que el modo de PLAY; ver `ponModoCancion`.
     Boton exportFuenteBtn { "PATRON" };
+    Boton exportNivelBtn { "NORMALIZAR" };      // exportar#nivel
+    bool  exportCancion = false, exportNivel = false;
+    void  ponExportCancion (bool on);
     //  COMPARTIR comparte fila con EN VIVO y solo aparece cuando hay un
     //  `content://` que mandar. Fila propia no cabia: la ficha ya pide
     //  Metrics::hit*4 + btn*2 y en 915x412 la tarjeta da 370 px para 432
@@ -3017,6 +3024,8 @@ private:
     int  reparteEnFilas (int rowWidth, juce::TextButton** mb, int count, int& k1, int& k2) const;   // SQUEEZE
     //  Una fila, un trato: los iconos de una fila salen todos o ninguno.
     void filaDeIconos (juce::TextButton** fila, int n);
+    bool rackNombres = true;
+    void rotulaRanuras();   // siglas#: el nombre entero si cabe en las seis
     void layoutModuleBar (juce::Rectangle<int> row, juce::TextButton** mb, int vInset, int count = 6);
 
     //  SONG: pick what to place from the palette, then tap a cell. Choosing
@@ -4257,7 +4266,15 @@ private:
     //  que se pulsa sin mirar, asi que su sentido no cambia por el camino: en
     //  la puerta dice VER MAS y SIGUE; cerrar es la tercera tapa, EMPEZAR.
     //  Lo deciden la pulsacion y el rotulo desde esta misma linea.
-    bool tourSigCierra() const { return tourPaso >= tourHasta; }
+    bool tourSigCierra() const { return tourPaso >= (tourCorto ? kRecorrido[kTourCorto - 1] : tourHasta); }
+    bool tourCorto = false;
+    int  tourVecino (int dir) const
+    {
+        if (! tourCorto) return tourPaso + dir;
+        if (dir > 0) { for (int p : kRecorrido) if (p > tourPaso) return p; }
+        else for (int i = kTourCorto; --i >= 0;) if (kRecorrido[i] < tourPaso) return kRecorrido[i];
+        return tourPaso;
+    }
     int  tourBodyHeight (int ancho) const;
     //  guia#aire: el parrafo del paso, maquetado una vez por paso, idioma, ancho y letra (atasco.py).
     const juce::TextLayout& tourCuerpo (int ancho) const;
@@ -5060,6 +5077,8 @@ private:
     //  y 1/32 hay uno de 2. Un dial con esos cinco puntos seria un dial que
     //  hay que acertar; dos teclas los recorren y ademas dicen cual es.
     ZatiSlider gridSlider;
+    Boton compasBtn { "4/4" };               // compas#34
+    void  ponCompas (int pulsos, bool conFoto);
     //  LA REJILLA QUE SE MIRA, QUE NO ES EL PASO QUE SE GUARDA.
     //
     //  Ver `AudioEngine::remapeaPaso`: el motor guarda el patron con un paso

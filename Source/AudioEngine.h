@@ -429,7 +429,7 @@ public:
         {    0.55f,  8000.0f, 0.0f },   // DRV  drive, tono, mix
         {   250.0f,    0.35f, 0.0f },   // DLY  tiempo, realimentacion, mix
         {     8.0f,     4.0f, 0.0f },   // BIT  bits, rate, mix
-        {    0.55f,    0.45f, 0.0f },   // REV  tamano, amortiguado, mix
+        {    0.55f,    0.55f, 0.0f },   // REV  tamano, amortiguado, mix
         {     1.0f,     0.0f, 0.0f },   // EQ   ancho, salida, mix
         {   -18.0f,     4.0f, 0.0f },   // CMP  umbral, ratio, mix
         {   -40.0f,   120.0f, 0.0f },   // GTE  umbral, cierre, mix
@@ -1777,10 +1777,23 @@ public:
     //  la rejilla es en cuantas casillas se parten: dieciseis a 1/16, ocho a
     //  1/8, veinticuatro a 1/16T. El 16 escrito a mano decia las dos cosas a
     //  la vez y solo acertaba en una rejilla.
+    //  nivel#mod: seco mas copia sube el nivel; CHO, FLA y PHA lo devuelven segun su mezcla, para
+    //  que encenderlos cambie el caracter y no el volumen. El ultimo termino es lo que la copia
+    //  tiene en comun con el seco, medido con ruido rosa.
+    static float nivelSuma (int f, float g) noexcept
+    {
+        const float comun = f == kFxCho ? -0.2f : f == kFxFla ? -0.1f : f == kFxPha ? 0.1f : -1.0f;
+        return comun < -0.5f ? 1.0f : 1.0f / std::sqrt (1.0f + g * g + comun * g);
+    }
+
+    //  EL COMPAS, en negras: cuatro o tres (compas#34). Es del proyecto y lo llevan el
+    //  metronomo, la cuenta atras, la rejilla y la cancion, que preguntan todos aqui abajo.
+    void setPulsosCompas (int n) noexcept { pulsosCompas.store (juce::jlimit (3, 4, n), std::memory_order_relaxed); }
+    int  getPulsosCompas() const noexcept { return pulsosCompas.load (std::memory_order_relaxed); }
     int pasosPorCompas() const noexcept
     {
         const double b = (double) getStepBeats();
-        return (b > 0.0) ? juce::jmax (1, (int) std::lround (4.0 / b)) : kLargoPorDefecto;
+        return (b > 0.0) ? juce::jmax (1, (int) std::lround ((double) getPulsosCompas() / b)) : kLargoPorDefecto;
     }
 
     //  LA REJILLA QUE SE MIRA Y EL PASO QUE SE GUARDA SON DOS COSAS.
@@ -2700,12 +2713,14 @@ public:
     //  How long a bounce of the CURRENT mode would be, in 16th-note steps:
     //  the song's bars, or the chain's patterns end to end, or just the
     //  pattern being edited. Zero means there is nothing to render.
-    int  lengthInSteps() const noexcept;
+    int  lengthInSteps() const noexcept { return lengthInSteps (isSongMode()); }
+    int  lengthInSteps (bool cancion) const noexcept;      // exportar#fuente: lo que se exporta no es lo que toca PLAY
 
     //  Is there actually a note anywhere in what would be rendered? A pattern
     //  bank always has a LENGTH, so length alone would happily export two
     //  bars of silence.
-    bool hasContentToRender() const noexcept;
+    bool hasContentToRender() const noexcept { return hasContentToRender (isSongMode()); }
+    bool hasContentToRender (bool cancion) const noexcept;
 
     // --- Latency probe (message thread) ----------------------------------
     //  The only honest way to know what the round trip really is: emit a
@@ -3352,6 +3367,8 @@ private:
     //  that fraction of a step. It is the difference between a machine playing
     //  a pattern and somebody playing it.
     std::atomic<float> swing { 0.5f };
+    std::atomic<int> pulsosCompas { 4 };
+    int patronSonando = -1;      // hilo de audio: el patron que rueda; el elegido entra en la barra (patron#compas)
 
     //  Hits waiting to speak inside the current step. Swing moves a hit off the
     //  boundary and a roll puts several between boundaries, so a step is no

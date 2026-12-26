@@ -104,6 +104,13 @@ struct Dinamica
         return -6.0f - 30.0f * juce::jlimit (0.0f, 1.0f, p1);
     }
 
+    //  CUANTO SE DEVUELVE, en dB (cmp#compensa): un tercio de lo que la curva quitaria a tope. Sin
+    //  ella, encender CMP con lo de fabrica bajaba 8 dB; con la mitad, un pad flojo subia 7. Tope de 9.
+    static float compensaDb (float umbral, float rr) noexcept
+    {
+        return juce::jlimit (0.0f, 9.0f, -umbral * (1.0f - 1.0f / juce::jmax (1.0f, rr)) * 0.28f);
+    }
+
     void prepare (double fs) noexcept
     {
         sr = fs > 0.0 ? fs : 48000.0;
@@ -115,6 +122,7 @@ struct Dinamica
         env = 0.0f;
         gSuave = 1.0f;
         umbralSm = -1000.0f;
+        compSm = -1.0f;
         for (auto& c : ramaAlta) for (auto& e : c) e = {};
         for (auto& c : ramaBaja) for (auto& e : c) e = {};
         reduccion = 0.0f;
@@ -209,6 +217,8 @@ struct Dinamica
         if (! (umbralSm > -900.0f)) umbralSm = umbralObj;
         const float aU = coef (10.0f);
         float umbralDb = umbralSm;
+        const float compObj = modo == compresor ? juce::Decibels::decibelsToGain (compensaDb (umbralObj, ratioDe (modo, p1))) : 1.0f;
+        if (compSm < 0.0f) compSm = compObj;
         float umbral   = juce::Decibels::decibelsToGain (umbralDb, -100.0f);
 
         float peorG = 1.0f;
@@ -304,8 +314,9 @@ struct Dinamica
             }
             else
             {
-                l[i] *= gSuave;
-                if (chans > 1) r[i] *= gSuave;
+                compSm = aU * compSm + (1.0f - aU) * compObj;
+                l[i] *= gSuave * compSm;
+                if (chans > 1) r[i] *= gSuave * compSm;
             }
         }
 
@@ -401,6 +412,7 @@ private:
     float env = 0.0f;
     float gSuave = 1.0f;
     float umbralSm = -1000.0f;
+    float compSm = -1.0f;          // cmp#compensa, ganancia lineal suavizada
     //  Cuatro estados por canal: dos etapas para la rama alta y dos para la
     //  baja. Ver `svf` y el parrafo del cruce.
     Svf ramaAlta[2][2] {}, ramaBaja[2][2] {};
