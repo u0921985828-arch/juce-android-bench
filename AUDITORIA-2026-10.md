@@ -19,7 +19,10 @@ Revision de arriba abajo de la app con un criterio: valorar lo que tiene y no de
 | media | 143 |
 | baja | 106 |
 | detalle | 43 |
-| arreglados en esta rama | 19 |
+| arreglados en esta rama | 228 |
+| se quedan, con su razon | 116 |
+| decision del dueno | 17 |
+| pendientes | 1 (producto#0) |
 
 Los no verificados se dan por candidatos: la tasa de acierto de los 57 verificados fue del 100 %, pero cada uno se reproduce antes de tocarlo.
 
@@ -51,7 +54,6 @@ Los no verificados se dan por candidatos: la tasa de acierto de los 57 verificad
 
 - **audio-dsp#5, el swing a la mitad de lo que anuncia.** Arreglarlo cambia el groove de todo proyecto guardado con swing. Queda para decidir con quien toca: o se reescala la escala (100 % = 75 %, como una MPC) y se migra el valor guardado, o se cambia el rotulo.
 - **audio-dsp#17, EXC atenua en vez de realzar.** El arreglo cambia el sonido de los presets que lo usan; necesita escucharse antes de fijar la formula.
-- **secuenciador#16, el paso 16 cortado a 7 pt.** Diagnosticado: el maquetado decide la barra con un lado de celda que no es el que la rejilla acaba teniendo. El arreglo toca la escalera de la tarjeta de SEC y pide su propia tanda con fotos.
 
 ## ux-flujos
 
@@ -78,43 +80,43 @@ Los no verificados se dan por candidatos: la tasa de acierto de los 57 verificad
 | # | gravedad | v | hallazgo | donde | estado |
 |---|---|---|---|---|---|
 | 0 | alta | si | DESHACER después de ABRIR mezcla dos proyectos: aplica al recién abierto un estado del proyecto anterior | AJUSTES > PROYECTOS > ABRIR y luego DESHACER; MainComponent.cpp:14484 (loadProject) y 12302 (performUndo) | arreglado (fb718ae) |
-| 1 | alta | si | AUTO CHOP pinta el aviso de qué pads va a pisar debajo de la onda: nunca se ve | Ficha AUTO CHOP (mantener un pad > EL PAD > AUTO CHOP); MainComponent_Paint.cpp:1125-1129 y 1188-1193 frente a MainComponent_Layout.cpp:4716 | pendiente |
+| 1 | alta | si | AUTO CHOP pinta el aviso de qué pads va a pisar debajo de la onda: nunca se ve | Ficha AUTO CHOP (mantener un pad > EL PAD > AUTO CHOP); MainComponent_Paint.cpp:1125-1129 y 1188-1193 frente a MainComponent_Layout.cpp:4716 | arreglado (e9cf066) |
 | 2 | alta |  | DESHACER recupera el audio de los pads pero no sus nombres: los rótulos mienten | MainComponent.cpp:12076-12080 (capturePads) y 12115-12123 (restorePads); MainComponent.h:2560 (Snapshot) | arreglado (fb718ae) |
-| 3 | alta |  | 'A SALVO' sale con cambios sin guardar en el proyecto | Cabecera; MainComponent.cpp:14580-14650 (lineaDeContinuidad); Lang.cpp:1791 | pendiente |
-| 4 | alta |  | ABRIR y NUEVO no avisan de cambios sin guardar: el trabajo se pierde con una confirmación genérica | AJUSTES > PROYECTOS; MainComponent.cpp:1029-1035, 1110-1120 y 1124-1129 | pendiente |
+| 3 | alta |  | 'A SALVO' sale con cambios sin guardar en el proyecto | Cabecera; MainComponent.cpp:14580-14650 (lineaDeContinuidad); Lang.cpp:1791 | arreglado (e9cf066) |
+| 4 | alta |  | ABRIR y NUEVO no avisan de cambios sin guardar: el trabajo se pierde con una confirmación genérica | AJUSTES > PROYECTOS; MainComponent.cpp:1029-1035, 1110-1120 y 1124-1129 | arreglado (e9cf066) |
 | 5 | alta |  | NUEVO no se puede deshacer, y DESHACER después deja un estado incoherente | MainComponent.cpp:14848-14955 (newProject sin pushUndo) | arreglado (fb718ae) |
-| 6 | alta |  | El botón SIGUIENTE del tour cambia de sitio entre pasos: toques perdidos y cierre accidental | Tour de bienvenida; MainComponent_Layout.cpp ~8120-8200 (muelle en la mitad contraria al objetivo) | pendiente |
-| 7 | media |  | Sin dispositivo de audio, PLAY y REC se encienden pero no avanza nada ni se graba nada, y no lo dicen | Transporte; MainComponent.cpp:9121-9139 (ponTransporte) | pendiente |
-| 8 | media |  | Grabar del micrófono y AUTO CHOP están escondidos en la tercera pestaña de una ficha que se abre con pulsación larga | Mantener pulsado un pad > EL PAD > FUENTE (e03.png); botón REC del transporte (e17.png) | pendiente, opinion |
-| 9 | media |  | CORTAR sale gris sin explicar por qué, y apagar RESPETAR no lo reactiva | Ficha AUTO CHOP; MainComponent.cpp:12477-12497 (refreshChopSheet) | pendiente |
-| 10 | media |  | La rejilla de pasos dibuja columnas que no existen y se traga los toques | SEC > PASOS con zoom 3:4; StepGrid.h:119-130 | pendiente |
-| 11 | media |  | MEZCLA puede abrir en la página CANALES: 32 faders por los que no pasa ningún pad | MEZCLA (e23.png) | pendiente |
-| 12 | media |  | XY dice 'PON UN EFECTO' con REV puesto, y luego 'SUENA' cuando no suena nada | XY; MainComponent_Paint.cpp:3464-3470 | pendiente |
-| 13 | media |  | CARGAR: biblioteca vacía con 'prueba en otra carpeta', un campo 'nombre:' inútil y el pad elegido dos veces | CARGAR > pad > ficha 'CARGAR EN PAD 5' (e10.png) y EXTRAS (e11.png) | pendiente |
-| 14 | media |  | En las fichas desplazables el × se va con el scroll | EXTRAS (e15.png) | pendiente |
-| 15 | media |  | Las tapas GUARDAR/ABRIR/NUEVO/BORRAR bajan 34 pt por cada proyecto de la lista | AJUSTES > PROYECTOS (e29.png frente a e30.png) | pendiente |
-| 18 | media |  | Al arrancar, el pie enseña 'ATASCO 2741 ms en eventos' en vez de 'Sesión recuperada' | Pie al arrancar; MainComponent.cpp:21441-21461 | pendiente |
-| 19 | media |  | VACIAR borra el patrón sin aviso ni mensaje, y el pie se queda con datos viejos | SEC > PASOS > VACIAR; MainComponent.cpp:2316-2325 | pendiente |
-| 20 | media |  | DESHACER con la ficha abierta deshace y además cierra la ficha: no se ve qué se deshizo | SEC abierta y DESHACER (b07.png) | pendiente |
-| 22 | media |  | El selector de zoom (1:1, 2:1, 3:4) y el de filas (1-16, 1-8, 9-16) usan rótulos crípticos | Cabecera de SEC (e21.png, h_g.png) | pendiente, opinion |
-| 23 | media |  | Las filas de la rejilla de pasos solo llevan número, sin el nombre del pad | SEC > PASOS (e21.png); selector de pad (b27.png) | pendiente, opinion |
-| 24 | media |  | El piano roll nombra las notas de forma relativa (C0 es la raíz) y arranca de la raíz hacia abajo | SEC > PIANO (e20.png); PianoRoll.h:406-416 | pendiente |
-| 25 | media |  | Exportar PISTAS anuncia 64 pistas y escribe 6, con nombres que no casan con el destino anunciado | AJUSTES > EXPORTAR (c-series); casa/Music/ZATI/Exports/Mi-tema/ | pendiente |
-| 26 | media |  | Cambiar la fuente de exportación cambia también el modo de transporte | EXPORTAR > fuente; MainComponent.cpp:9141-9152 (ponModoCancion) | pendiente |
-| 28 | media |  | El tour enseña controles que el usuario no tiene y mezcla nombres | Tour, pasos 4, 7, 13, 14, 22 y 24 (hoja1-4.png) | pendiente, opinion |
-| 29 | media |  | CONTROL enseña mandos de un efecto que no existe | Pantalla principal, panel CONTROL (e07.png, e41.png, d08.png) | pendiente |
-| 30 | media |  | La fila de efectos dice 'CANAL 01 · 0 PADS' sin explicar que así no se oye nada | EFECTOS en la pantalla principal (e07.png) y RACK (e25.png) | pendiente |
-| 16 | baja |  | Tras caducar la confirmación, el pie dice 'no se ha hecho nada' mientras la tapa vuelve a estar armada en rojo | MainComponent.cpp:12036-12054 (armConfirm) y 22273-22278 | pendiente |
-| 17 | baja |  | Al elegir un proyecto para abrirlo, su nombre pisa el campo NOMBRE del abierto | AJUSTES > PROYECTOS; MainComponent.cpp:1002-1006 (onSelected) | pendiente |
-| 21 | baja |  | Las etiquetas de DESHACER no describen la acción: un arrastre de 4 pasos es 'PASO' y un bloque de canción es 'LÁPIZ' | Pie tras DESHACER (b-series, c02.png) | pendiente |
-| 27 | baja |  | Durante la exportación hay dos barras de progreso, una tapa el título y el ×, y REBOTE desaparece | EXPORTAR mientras escribe (c-series) | pendiente |
-| 31 | baja |  | Los efectos se eligen por siglas de tres letras, y un mismo efecto tiene iconos distintos | Ranura de efecto (lista), RACK (e25.png) frente a pantalla principal (e07.png) | pendiente |
-| 32 | baja |  | CANCIÓN: 7 herramientas y 6 botones solo con icono, '8 COMPASES' repetido y sin confirmación al colocar | Ficha CANCIÓN (c00-c02.png) | pendiente |
-| 33 | baja |  | Pantalla principal: ninguna pestaña marcada como activa, y tocar un pad no cambia el pie | Pestañas PAD/SEC/CANCIÓN/MEZCLA/XY/AJUSTES (e41.png); pie (b01.png) | pendiente, opinion |
-| 34 | baja |  | Ficha del pad: cambia de altura en cada pestaña y mezcla inglés y abreviaturas | Mantener pulsado un pad: SONIDO / RECORTE / EL PAD (e01-e03.png) | pendiente |
-| 35 | baja |  | Los nombres de los instrumentos de EXTRAS son siglas internas y se cortan en el pad | Pad 05 tras EXTRAS > BAJOS (e16.png, e12_14_bajos.png) | pendiente |
-| 36 | detalle |  | AJUSTES: textos con guion ASCII, comillas rectas, ruta en inglés y jerga | AJUSTES > PROYECTOS (e29.png, e30.png, h_m.png) | pendiente |
-| 37 | detalle |  | El texto del pie se comprime en horizontal cuando no cabe | Pie con CARGAR armado (e09.png) | pendiente |
+| 6 | alta |  | El botón SIGUIENTE del tour cambia de sitio entre pasos: toques perdidos y cierre accidental | Tour de bienvenida; MainComponent_Layout.cpp ~8120-8200 (muelle en la mitad contraria al objetivo) | arreglado (e9cf066) |
+| 7 | media |  | Sin dispositivo de audio, PLAY y REC se encienden pero no avanza nada ni se graba nada, y no lo dicen | Transporte; MainComponent.cpp:9121-9139 (ponTransporte) | arreglado (e9cf066) |
+| 8 | media |  | Grabar del micrófono y AUTO CHOP están escondidos en la tercera pestaña de una ficha que se abre con pulsación larga | Mantener pulsado un pad > EL PAD > FUENTE (e03.png); botón REC del transporte (e17.png) | se queda (es gusto, no un error) |
+| 9 | media |  | CORTAR sale gris sin explicar por qué, y apagar RESPETAR no lo reactiva | Ficha AUTO CHOP; MainComponent.cpp:12477-12497 (refreshChopSheet) | arreglado (e9cf066) |
+| 10 | media |  | La rejilla de pasos dibuja columnas que no existen y se traga los toques | SEC > PASOS con zoom 3:4; StepGrid.h:119-130 | arreglado (e9cf066) |
+| 11 | media |  | MEZCLA puede abrir en la página CANALES: 32 faders por los que no pasa ningún pad | MEZCLA (e23.png) | arreglado (e9cf066) |
+| 12 | media |  | XY dice 'PON UN EFECTO' con REV puesto, y luego 'SUENA' cuando no suena nada | XY; MainComponent_Paint.cpp:3464-3470 | arreglado (e9cf066) |
+| 13 | media |  | CARGAR: biblioteca vacía con 'prueba en otra carpeta', un campo 'nombre:' inútil y el pad elegido dos veces | CARGAR > pad > ficha 'CARGAR EN PAD 5' (e10.png) y EXTRAS (e11.png) | arreglado (e9cf066) |
+| 14 | media |  | En las fichas desplazables el × se va con el scroll | EXTRAS (e15.png) | arreglado (e9cf066) |
+| 15 | media |  | Las tapas GUARDAR/ABRIR/NUEVO/BORRAR bajan 34 pt por cada proyecto de la lista | AJUSTES > PROYECTOS (e29.png frente a e30.png) | arreglado (e9cf066) |
+| 18 | media |  | Al arrancar, el pie enseña 'ATASCO 2741 ms en eventos' en vez de 'Sesión recuperada' | Pie al arrancar; MainComponent.cpp:21441-21461 | arreglado (e9cf066) |
+| 19 | media |  | VACIAR borra el patrón sin aviso ni mensaje, y el pie se queda con datos viejos | SEC > PASOS > VACIAR; MainComponent.cpp:2316-2325 | arreglado (e9cf066) |
+| 20 | media |  | DESHACER con la ficha abierta deshace y además cierra la ficha: no se ve qué se deshizo | SEC abierta y DESHACER (b07.png) | arreglado (e9cf066) |
+| 22 | media |  | El selector de zoom (1:1, 2:1, 3:4) y el de filas (1-16, 1-8, 9-16) usan rótulos crípticos | Cabecera de SEC (e21.png, h_g.png) | se queda (es gusto, no un error) |
+| 23 | media |  | Las filas de la rejilla de pasos solo llevan número, sin el nombre del pad | SEC > PASOS (e21.png); selector de pad (b27.png) | se queda (es gusto, no un error) |
+| 24 | media |  | El piano roll nombra las notas de forma relativa (C0 es la raíz) y arranca de la raíz hacia abajo | SEC > PIANO (e20.png); PianoRoll.h:406-416 | arreglado (e9cf066) |
+| 25 | media |  | Exportar PISTAS anuncia 64 pistas y escribe 6, con nombres que no casan con el destino anunciado | AJUSTES > EXPORTAR (c-series); casa/Music/ZATI/Exports/Mi-tema/ | arreglado (e9cf066) |
+| 26 | media |  | Cambiar la fuente de exportación cambia también el modo de transporte | EXPORTAR > fuente; MainComponent.cpp:9141-9152 (ponModoCancion) | decision |
+| 28 | media |  | El tour enseña controles que el usuario no tiene y mezcla nombres | Tour, pasos 4, 7, 13, 14, 22 y 24 (hoja1-4.png) | decision |
+| 29 | media |  | CONTROL enseña mandos de un efecto que no existe | Pantalla principal, panel CONTROL (e07.png, e41.png, d08.png) | arreglado (e9cf066) |
+| 30 | media |  | La fila de efectos dice 'CANAL 01 · 0 PADS' sin explicar que así no se oye nada | EFECTOS en la pantalla principal (e07.png) y RACK (e25.png) | se queda (es gusto, no un error) |
+| 16 | baja |  | Tras caducar la confirmación, el pie dice 'no se ha hecho nada' mientras la tapa vuelve a estar armada en rojo | MainComponent.cpp:12036-12054 (armConfirm) y 22273-22278 | arreglado (e9cf066) |
+| 17 | baja |  | Al elegir un proyecto para abrirlo, su nombre pisa el campo NOMBRE del abierto | AJUSTES > PROYECTOS; MainComponent.cpp:1002-1006 (onSelected) | se queda (razon en DECISIONES) |
+| 21 | baja |  | Las etiquetas de DESHACER no describen la acción: un arrastre de 4 pasos es 'PASO' y un bloque de canción es 'LÁPIZ' | Pie tras DESHACER (b-series, c02.png) | arreglado (e9cf066) |
+| 27 | baja |  | Durante la exportación hay dos barras de progreso, una tapa el título y el ×, y REBOTE desaparece | EXPORTAR mientras escribe (c-series) | arreglado (e9cf066) |
+| 31 | baja |  | Los efectos se eligen por siglas de tres letras, y un mismo efecto tiene iconos distintos | Ranura de efecto (lista), RACK (e25.png) frente a pantalla principal (e07.png) | se queda (es gusto, no un error) |
+| 32 | baja |  | CANCIÓN: 7 herramientas y 6 botones solo con icono, '8 COMPASES' repetido y sin confirmación al colocar | Ficha CANCIÓN (c00-c02.png) | se queda (es gusto, no un error) |
+| 33 | baja |  | Pantalla principal: ninguna pestaña marcada como activa, y tocar un pad no cambia el pie | Pestañas PAD/SEC/CANCIÓN/MEZCLA/XY/AJUSTES (e41.png); pie (b01.png) | se queda (es gusto, no un error) |
+| 34 | baja |  | Ficha del pad: cambia de altura en cada pestaña y mezcla inglés y abreviaturas | Mantener pulsado un pad: SONIDO / RECORTE / EL PAD (e01-e03.png) | se queda (es gusto, no un error) |
+| 35 | baja |  | Los nombres de los instrumentos de EXTRAS son siglas internas y se cortan en el pad | Pad 05 tras EXTRAS > BAJOS (e16.png, e12_14_bajos.png) | se queda (es gusto, no un error) |
+| 36 | detalle |  | AJUSTES: textos con guion ASCII, comillas rectas, ruta en inglés y jerga | AJUSTES > PROYECTOS (e29.png, e30.png, h_m.png) | se queda (es gusto, no un error) |
+| 37 | detalle |  | El texto del pie se comprime en horizontal cuando no cabe | Pie con CARGAR armado (e09.png) | se queda (es gusto, no un error) |
 
 <details><summary>Arreglo propuesto de cada uno</summary>
 
@@ -176,66 +178,66 @@ Los no verificados se dan por candidatos: la tasa de acierto de los 57 verificad
 | # | gravedad | v | hallazgo | donde | estado |
 |---|---|---|---|---|---|
 | 0 | alta | si | Cifra dB de la mesa ilegible en PAPEL y GRAFITO (1.96 a 2.36:1) | MEZCLA (mix), fila de pad y MASTER. ZatiLookAndFeel.h:1926-1934 | arreglado (7499333) |
-| 1 | alta | si | La pista de los deslizadores no se ve: 1.00 a 1.15:1 (WCAG 1.4.11 pide 3:1) | SEC LARGO/CORTE/TEMPO, CANCIÓN y en general todo deslizador lineal simple. ZatiLookAndFeel.h:1356 y el dibujo de la pista hacia la línea 195 | pendiente |
-| 2 | alta | si | Colores por defecto de JUCE (V4 oscuro) que no cambian con la carcasa: selector de ruta, botón subir y cajas NOMBRE | CARGAR (browse), CARPETA DE EXPORTAR (browsedir), NOMBRE en CANAL (cannom/cannomd) y en preset/preseteq. ZatiLookAndFeel.h:1365-1385; MainCo | pendiente |
-| 3 | alta |  | Títulos de caja por debajo de 4.5:1 en las tres carcasas (la feria lo señaló y sigue igual) | Rótulos de caja de todas las fichas (PATRÓN, LARGO, NOTA, GOLPE, CUENTA, MONITOR, PRUEBAS...). Metrics::alfaSeccion=0.70f en ZatiLookAndFeel | pendiente |
-| 4 | alta |  | La ruta de CARPETA en PROYECTOS sigue ilegible: 2.25 a 2.48:1 (la feria midió 2.09) | AJUSTES · PROYECTOS (proj), línea 'CARPETA ~/Music/ZATI/Projects' | pendiente |
-| 5 | alta |  | Objetivos táctiles muy por debajo de 44 pt / 48 dp (la feria lo señaló y sigue igual) | Cara: pestañas, transporte y bancos. SEC: rejilla. Mesa: M/S/ST | pendiente |
-| 6 | alta |  | La caja inferior se corta contra el filo de la ficha (MIDI: la feria lo señaló y sigue igual) | midi (LEER LO QUE ENTRA COMO), pads (GRUPO/MODO), proj, expo | pendiente |
-| 8 | alta |  | Guía: el botón SIGUIENTE cambia de sentido y SALTAR aparece en el último paso (la feria lo señaló y sigue igual) | Guía, pasos 4/24 (tour3), 11/24 (tour10) y 24/24 (tourf) | pendiente |
-| 7 | media |  | En PAPEL los nombres de los pads no llegan a 4.5:1 | Cara, carcasa PAPEL, nombres de los 16 pads | pendiente |
-| 9 | media |  | Guía: el marco de resaltado atraviesa controles y el número tapa rótulos | tourf (24/24), tour10 (11/24), tour6, tourpuerta, tour1 | pendiente |
-| 10 | media |  | SEC: la columna 16 queda recortada a 393 | SEC (sec, secp, secsel). StepGrid.h:115-130 y 357 | pendiente |
-| 11 | media |  | CANCIÓN: números de compás debajo de las etiquetas de clip (texto encima de texto) | CANCIÓN (songsel, llena-song, songa) | pendiente |
-| 12 | media |  | La altura de la ficha cambia al cambiar de pestaña | Pad (SONIDO/RECORTE/EL PAD), SEC (PASOS/PATRÓN), AJUSTES (AUDIO/ASPECTO) | pendiente |
-| 13 | media |  | La × de cerrar mide 3.5 pt dentro de un botón de 38x26 pt (la feria lo señaló y sigue igual) | Todas las fichas. ZatiLookAndFeel.h:644 Metrics::cruz = "\xc3\x97" | pendiente |
-| 14 | media |  | Al aparecer la barra de selección, la rejilla baja 48 pt; el piano la pone debajo | secsel, songsel, pianosel | pendiente |
-| 15 | media |  | Botones de la guía y pestañas: política de iconos distinta según el tamaño de pantalla | Cara, SEC TEMPO, piano, CANCIÓN, a 360 frente a 393 | pendiente |
-| 16 | media |  | 'RECIBIR NOTAS D': el rótulo se corta al ancho del botón a 360 | AJUSTES · MIDI a 360x640. MainComponent_Paint.cpp:1754 | pendiente |
-| 17 | media |  | CAIDA sin tilde en la fila de bloqueos de SEC (sale a 412) | SEC a 412x915, fila ATAQUE/CAIDA/INICIO/PAN. MainComponent_Layout.cpp:7646 | pendiente |
-| 18 | media |  | Títulos de sección desplazados a la izquierda por el espaciado que se suma después del último glifo | Cabeceras PADS, CONTROL, EFECTOS (cara, songm). ZatiLookAndFeel.h:442 | pendiente |
-| 19 | media |  | Chips de número de la mesa: blanco sobre amarillo 1.73:1 | MEZCLA/CANALES (mix, mixc, llena-mix). MainComponent_Paint.cpp:1880-1889 | pendiente |
-| 21 | media |  | Significado del color sin resolver: rojo para seleccionar y deshacer, ámbar para pestaña y acción (la feria lo señaló y sigue igual) | CANCIÓN (P1 en rojo), DESHACER (rojo), proj (GUARDAR y PROYECTOS en ámbar; BORRAR/ABRIR activos) | pendiente |
-| 22 | media |  | CANCIÓN: herramientas solo con icono (en el piano llevan texto) y fila desalineada 9 pt | CANCIÓN (song), frente al piano | pendiente |
-| 23 | media |  | Efectos con siglas de 3 letras en la ranura (la feria lo señaló y sigue igual) | RANURA (ranura, ranural) | pendiente |
-| 24 | media |  | CORTE con cuatro significados y REV con dos | SEC (CORTE del paso), pads (CORTE=ABIERTO del filtro), barra de selección (CORTE), pad3 (AUTOCUT); RECORTE (REV) frente a efectos (REV) | pendiente, opinion |
-| 25 | media |  | Formatos de número y unidad incoherentes | Cara, SEC, pad, rack, canal, recorte, mesa a 360, exportar | pendiente |
-| 26 | media |  | Títulos con separadores ausentes o con espaciado desigual | midf ('MIDIPATRÓN 1PAD A01'), pick ('PAD 1  KICK'), SEC/piano. MainComponentInterno.h:577-594; MainComponent_Paint.cpp:3170-3175, 2461, 2707 | pendiente |
-| 27 | media |  | Nombres de pad truncados a 5-8 caracteres con proyecto real | Cara y MEZCLA con proyecto lleno (llena, llena-mix) | pendiente, opinion |
-| 28 | media |  | GRAFITO: la sombra de la ficha sale clara (un halo beige) en vez de oscura | Todas las fichas en GRAFITO (sec, pads, proj...) | pendiente |
-| 29 | media |  | AUTO CHOP: CORTAR desactivado invisible en PAPEL y gris fuera de paleta en LACA | chop. MainComponent.cpp:1697 (styleButton(chopGoButton, red)) y 12496 | pendiente |
-| 34 | media |  | Recuadro negro vacío sin rótulo en CONTROL (la feria lo señaló y sigue igual) | Cara, CONTROL (x 37-260, y 448-620) | pendiente |
-| 35 | media |  | 'EFECTOS · CANAL 01 · 0 PADS' al arrancar: el ruteo sigue sin entenderse | Cara. MainComponent.cpp:14716-14724 (textoCosturaEfectos) | pendiente |
-| 43 | media |  | Árabe: las filas de pestañas y transporte siguen sin espejarse (la feria lo señaló) | Cara en árabe | pendiente |
-| 44 | media |  | Inglés en la interfaz en español | EXTRAS (instd), vst, RECORTE, rutas | pendiente |
-| 47 | media |  | Piano: unos 36 pt muertos encima de la rejilla y notas escritas fuera de la vista | piano, pianod, llena-piano | pendiente |
-| 20 | baja |  | Pads: número oscuro y nombre claro en el mismo pad | Cara LACA, pads 03, 04, 11, 12. PadButton.h:359 | pendiente, opinion |
-| 30 | baja |  | Teclado de vst: costura vertical en cada tecla negra | vst, vstm. Teclado.h:94 | pendiente |
-| 31 | baja |  | Mesa: el 0 dB cae en sitios distintos y la cifra va en sitios distintos | MEZCLA (pads/canales/master) | pendiente |
-| 32 | baja |  | Canales ordenados de abajo arriba en el selector y en el rack, y de arriba abajo en la mesa | Selector de canal, rack, frente a CANALES (mixc) | pendiente, opinion |
-| 33 | baja |  | Acento de los mandos rojo en la cara y ámbar en las fichas | CONTROL de la cara frente a pads/vst/mandos | pendiente, opinion |
-| 36 | baja |  | Iconos rellenos mezclados con iconos de contorno | ranura, cara (PLAY), inst (COLCHONES), midi (RECIBIR frente a MANDAR), cannom, rackf | pendiente |
-| 37 | baja |  | Relleno interior escaso: el texto toca el filo de su caja | vst (preset '14/16 BRIGHT GT'), PRESETS, GUARDAR | pendiente |
-| 38 | baja |  | Botones de preset de EQ con el texto pegado arriba | preseteq (EQ · MOVIDO) | pendiente, opinion |
-| 39 | baja |  | AJUSTES: la × va en la fila de pestañas y se mueve 8 pt en EXTRAS | set/asp/proj/midi frente a las demás fichas; inst | pendiente |
-| 40 | baja |  | Estilos distintos para el título de caja | MIDI ('MANDAR NOTAS A') frente a SEC ('PATRÓN', 'NOTA') | pendiente |
-| 41 | baja |  | Bordes de cajas hermanas desalineados | SEC (NOTA/GOLPE), midf (EXPORTAR/IMPORTAR) | pendiente |
-| 42 | baja |  | Etiquetas en minúscula mezcladas con estados en mayúscula | Línea de estado, exportar, proyectos, SEC | pendiente, opinion |
-| 45 | baja |  | Mensajes de vacío poco útiles (la feria lo señaló y sigue igual) | browse ('prueba en otra carpeta'), browsedir ('vacía, pero vale') | pendiente, opinion |
-| 46 | baja |  | El selector de carpeta de exportar enseña una caja 'nombre:' que no sirve | browsedir (CARPETA DE EXPORTAR) | pendiente |
-| 48 | baja |  | Paneles de la guía: espacio muerto y panel de filo a filo | tour, tour1, tour3, tour10, tourf | pendiente, opinion |
-| 52 | baja |  | mandos: rótulos numerados pegados y media fila vacía | mandos | pendiente |
-| 53 | baja |  | RESO en la cara y RESON en la ficha del pad | Cara frente a pads/platopad. Lang.cpp:309 y 843; MainComponent.cpp:5709 y 10004 | pendiente |
-| 55 | baja |  | A 360x640 el número del pad baja a unos 6 pt, más pequeño que el nombre | Cara a 360x640 | pendiente, opinion |
-| 56 | baja |  | El contenido de SEC cambia según el tamaño de pantalla | SEC a 360, 393 y 412 | pendiente, opinion |
-| 59 | baja |  | La cabecera 'BORRADOR · A SALVO' sigue juntando dos estados | Cabecera (salvo) | pendiente, opinion |
-| 49 | detalle |  | Etiqueta MOVIMIENTO apretada y columnas desiguales en ASPECTO | asp / lang | pendiente |
-| 50 | detalle |  | GESTOS: la columna de descripciones no está alineada | gest | pendiente |
-| 51 | detalle |  | Manual: viñetas centradas en elementos de dos líneas y botones con fuentes distintas | manual | pendiente |
-| 54 | detalle |  | EXTRAS: nombre del pack descentrado, un pad con icono y candado diminuto | inst, instd, instg | pendiente |
-| 57 | detalle |  | Cosas que asoman bajo los filos de las fichas | Todas las fichas (SIN AUDIO cortado por arriba), mandos, asp, rack | pendiente, opinion |
-| 58 | detalle |  | RECORTE, EQ y XY: detalles de acabado | pad2 (RECORTE), eq, xy | pendiente |
-| 60 | detalle |  | pad3: muestras de color sin título y EFECTOS que agrupa cosas que no son efectos | pad3 (EL PAD) | pendiente, opinion |
+| 1 | alta | si | La pista de los deslizadores no se ve: 1.00 a 1.15:1 (WCAG 1.4.11 pide 3:1) | SEC LARGO/CORTE/TEMPO, CANCIÓN y en general todo deslizador lineal simple. ZatiLookAndFeel.h:1356 y el dibujo de la pista hacia la línea 195 | arreglado (e9cf066) |
+| 2 | alta | si | Colores por defecto de JUCE (V4 oscuro) que no cambian con la carcasa: selector de ruta, botón subir y cajas NOMBRE | CARGAR (browse), CARPETA DE EXPORTAR (browsedir), NOMBRE en CANAL (cannom/cannomd) y en preset/preseteq. ZatiLookAndFeel.h:1365-1385; MainCo | arreglado (e9cf066) |
+| 3 | alta |  | Títulos de caja por debajo de 4.5:1 en las tres carcasas (la feria lo señaló y sigue igual) | Rótulos de caja de todas las fichas (PATRÓN, LARGO, NOTA, GOLPE, CUENTA, MONITOR, PRUEBAS...). Metrics::alfaSeccion=0.70f en ZatiLookAndFeel | arreglado (e9cf066) |
+| 4 | alta |  | La ruta de CARPETA en PROYECTOS sigue ilegible: 2.25 a 2.48:1 (la feria midió 2.09) | AJUSTES · PROYECTOS (proj), línea 'CARPETA ~/Music/ZATI/Projects' | arreglado (e9cf066) |
+| 5 | alta |  | Objetivos táctiles muy por debajo de 44 pt / 48 dp (la feria lo señaló y sigue igual) | Cara: pestañas, transporte y bancos. SEC: rejilla. Mesa: M/S/ST | arreglado (e9cf066) |
+| 6 | alta |  | La caja inferior se corta contra el filo de la ficha (MIDI: la feria lo señaló y sigue igual) | midi (LEER LO QUE ENTRA COMO), pads (GRUPO/MODO), proj, expo | arreglado (e9cf066) |
+| 8 | alta |  | Guía: el botón SIGUIENTE cambia de sentido y SALTAR aparece en el último paso (la feria lo señaló y sigue igual) | Guía, pasos 4/24 (tour3), 11/24 (tour10) y 24/24 (tourf) | arreglado (e9cf066) |
+| 7 | media |  | En PAPEL los nombres de los pads no llegan a 4.5:1 | Cara, carcasa PAPEL, nombres de los 16 pads | arreglado (e9cf066) |
+| 9 | media |  | Guía: el marco de resaltado atraviesa controles y el número tapa rótulos | tourf (24/24), tour10 (11/24), tour6, tourpuerta, tour1 | arreglado (e9cf066) |
+| 10 | media |  | SEC: la columna 16 queda recortada a 393 | SEC (sec, secp, secsel). StepGrid.h:115-130 y 357 | arreglado (e9cf066) |
+| 11 | media |  | CANCIÓN: números de compás debajo de las etiquetas de clip (texto encima de texto) | CANCIÓN (songsel, llena-song, songa) | arreglado (e9cf066) |
+| 12 | media |  | La altura de la ficha cambia al cambiar de pestaña | Pad (SONIDO/RECORTE/EL PAD), SEC (PASOS/PATRÓN), AJUSTES (AUDIO/ASPECTO) | se queda (es gusto, no un error) |
+| 13 | media |  | La × de cerrar mide 3.5 pt dentro de un botón de 38x26 pt (la feria lo señaló y sigue igual) | Todas las fichas. ZatiLookAndFeel.h:644 Metrics::cruz = "\xc3\x97" | arreglado (e9cf066) |
+| 14 | media |  | Al aparecer la barra de selección, la rejilla baja 48 pt; el piano la pone debajo | secsel, songsel, pianosel | arreglado (e9cf066) |
+| 15 | media |  | Botones de la guía y pestañas: política de iconos distinta según el tamaño de pantalla | Cara, SEC TEMPO, piano, CANCIÓN, a 360 frente a 393 | se queda (es gusto, no un error) |
+| 16 | media |  | 'RECIBIR NOTAS D': el rótulo se corta al ancho del botón a 360 | AJUSTES · MIDI a 360x640. MainComponent_Paint.cpp:1754 | arreglado (e9cf066) |
+| 17 | media |  | CAIDA sin tilde en la fila de bloqueos de SEC (sale a 412) | SEC a 412x915, fila ATAQUE/CAIDA/INICIO/PAN. MainComponent_Layout.cpp:7646 | arreglado (e9cf066) |
+| 18 | media |  | Títulos de sección desplazados a la izquierda por el espaciado que se suma después del último glifo | Cabeceras PADS, CONTROL, EFECTOS (cara, songm). ZatiLookAndFeel.h:442 | se queda (razon en DECISIONES) |
+| 19 | media |  | Chips de número de la mesa: blanco sobre amarillo 1.73:1 | MEZCLA/CANALES (mix, mixc, llena-mix). MainComponent_Paint.cpp:1880-1889 | arreglado (e9cf066) |
+| 21 | media |  | Significado del color sin resolver: rojo para seleccionar y deshacer, ámbar para pestaña y acción (la feria lo señaló y sigue igual) | CANCIÓN (P1 en rojo), DESHACER (rojo), proj (GUARDAR y PROYECTOS en ámbar; BORRAR/ABRIR activos) | se queda (es gusto, no un error) |
+| 22 | media |  | CANCIÓN: herramientas solo con icono (en el piano llevan texto) y fila desalineada 9 pt | CANCIÓN (song), frente al piano | arreglado (e9cf066) |
+| 23 | media |  | Efectos con siglas de 3 letras en la ranura (la feria lo señaló y sigue igual) | RANURA (ranura, ranural) | decision |
+| 24 | media |  | CORTE con cuatro significados y REV con dos | SEC (CORTE del paso), pads (CORTE=ABIERTO del filtro), barra de selección (CORTE), pad3 (AUTOCUT); RECORTE (REV) frente a efectos (REV) | se queda (es gusto, no un error) |
+| 25 | media |  | Formatos de número y unidad incoherentes | Cara, SEC, pad, rack, canal, recorte, mesa a 360, exportar | arreglado (e9cf066) |
+| 26 | media |  | Títulos con separadores ausentes o con espaciado desigual | midf ('MIDIPATRÓN 1PAD A01'), pick ('PAD 1  KICK'), SEC/piano. MainComponentInterno.h:577-594; MainComponent_Paint.cpp:3170-3175, 2461, 2707 | arreglado (e9cf066) |
+| 27 | media |  | Nombres de pad truncados a 5-8 caracteres con proyecto real | Cara y MEZCLA con proyecto lleno (llena, llena-mix) | arreglado (e9cf066) |
+| 28 | media |  | GRAFITO: la sombra de la ficha sale clara (un halo beige) en vez de oscura | Todas las fichas en GRAFITO (sec, pads, proj...) | arreglado (e9cf066) |
+| 29 | media |  | AUTO CHOP: CORTAR desactivado invisible en PAPEL y gris fuera de paleta en LACA | chop. MainComponent.cpp:1697 (styleButton(chopGoButton, red)) y 12496 | arreglado (e9cf066) |
+| 34 | media |  | Recuadro negro vacío sin rótulo en CONTROL (la feria lo señaló y sigue igual) | Cara, CONTROL (x 37-260, y 448-620) | arreglado (e9cf066) |
+| 35 | media |  | 'EFECTOS · CANAL 01 · 0 PADS' al arrancar: el ruteo sigue sin entenderse | Cara. MainComponent.cpp:14716-14724 (textoCosturaEfectos) | se queda (es gusto, no un error) |
+| 43 | media |  | Árabe: las filas de pestañas y transporte siguen sin espejarse (la feria lo señaló) | Cara en árabe | arreglado (e9cf066) |
+| 44 | media |  | Inglés en la interfaz en español | EXTRAS (instd), vst, RECORTE, rutas | se queda (es gusto, no un error) |
+| 47 | media |  | Piano: unos 36 pt muertos encima de la rejilla y notas escritas fuera de la vista | piano, pianod, llena-piano | arreglado (e9cf066) |
+| 20 | baja |  | Pads: número oscuro y nombre claro en el mismo pad | Cara LACA, pads 03, 04, 11, 12. PadButton.h:359 | se queda (es gusto, no un error) |
+| 30 | baja |  | Teclado de vst: costura vertical en cada tecla negra | vst, vstm. Teclado.h:94 | se queda (es gusto, no un error) |
+| 31 | baja |  | Mesa: el 0 dB cae en sitios distintos y la cifra va en sitios distintos | MEZCLA (pads/canales/master) | se queda (es gusto, no un error) |
+| 32 | baja |  | Canales ordenados de abajo arriba en el selector y en el rack, y de arriba abajo en la mesa | Selector de canal, rack, frente a CANALES (mixc) | se queda (es gusto, no un error) |
+| 33 | baja |  | Acento de los mandos rojo en la cara y ámbar en las fichas | CONTROL de la cara frente a pads/vst/mandos | se queda (es gusto, no un error) |
+| 36 | baja |  | Iconos rellenos mezclados con iconos de contorno | ranura, cara (PLAY), inst (COLCHONES), midi (RECIBIR frente a MANDAR), cannom, rackf | se queda (es gusto, no un error) |
+| 37 | baja |  | Relleno interior escaso: el texto toca el filo de su caja | vst (preset '14/16 BRIGHT GT'), PRESETS, GUARDAR | se queda (es gusto, no un error) |
+| 38 | baja |  | Botones de preset de EQ con el texto pegado arriba | preseteq (EQ · MOVIDO) | arreglado (e9cf066) |
+| 39 | baja |  | AJUSTES: la × va en la fila de pestañas y se mueve 8 pt en EXTRAS | set/asp/proj/midi frente a las demás fichas; inst | se queda (es gusto, no un error) |
+| 40 | baja |  | Estilos distintos para el título de caja | MIDI ('MANDAR NOTAS A') frente a SEC ('PATRÓN', 'NOTA') | se queda (es gusto, no un error) |
+| 41 | baja |  | Bordes de cajas hermanas desalineados | SEC (NOTA/GOLPE), midf (EXPORTAR/IMPORTAR) | se queda (es gusto, no un error) |
+| 42 | baja |  | Etiquetas en minúscula mezcladas con estados en mayúscula | Línea de estado, exportar, proyectos, SEC | se queda (es gusto, no un error) |
+| 45 | baja |  | Mensajes de vacío poco útiles (la feria lo señaló y sigue igual) | browse ('prueba en otra carpeta'), browsedir ('vacía, pero vale') | arreglado (e9cf066) |
+| 46 | baja |  | El selector de carpeta de exportar enseña una caja 'nombre:' que no sirve | browsedir (CARPETA DE EXPORTAR) | arreglado (e9cf066) |
+| 48 | baja |  | Paneles de la guía: espacio muerto y panel de filo a filo | tour, tour1, tour3, tour10, tourf | se queda (es gusto, no un error) |
+| 52 | baja |  | mandos: rótulos numerados pegados y media fila vacía | mandos | se queda (es gusto, no un error) |
+| 53 | baja |  | RESO en la cara y RESON en la ficha del pad | Cara frente a pads/platopad. Lang.cpp:309 y 843; MainComponent.cpp:5709 y 10004 | arreglado (e9cf066) |
+| 55 | baja |  | A 360x640 el número del pad baja a unos 6 pt, más pequeño que el nombre | Cara a 360x640 | se queda (es gusto, no un error) |
+| 56 | baja |  | El contenido de SEC cambia según el tamaño de pantalla | SEC a 360, 393 y 412 | se queda (es gusto, no un error) |
+| 59 | baja |  | La cabecera 'BORRADOR · A SALVO' sigue juntando dos estados | Cabecera (salvo) | se queda (es gusto, no un error) |
+| 49 | detalle |  | Etiqueta MOVIMIENTO apretada y columnas desiguales en ASPECTO | asp / lang | se queda (es gusto, no un error) |
+| 50 | detalle |  | GESTOS: la columna de descripciones no está alineada | gest | se queda (es gusto, no un error) |
+| 51 | detalle |  | Manual: viñetas centradas en elementos de dos líneas y botones con fuentes distintas | manual | se queda (es gusto, no un error) |
+| 54 | detalle |  | EXTRAS: nombre del pack descentrado, un pad con icono y candado diminuto | inst, instd, instg | se queda (es gusto, no un error) |
+| 57 | detalle |  | Cosas que asoman bajo los filos de las fichas | Todas las fichas (SIN AUDIO cortado por arriba), mandos, asp, rack | se queda (es gusto, no un error) |
+| 58 | detalle |  | RECORTE, EQ y XY: detalles de acabado | pad2 (RECORTE), eq, xy | se queda (es gusto, no un error) |
+| 60 | detalle |  | pad3: muestras de color sin título y EFECTOS que agrupa cosas que no son efectos | pad3 (EL PAD) | se queda (es gusto, no un error) |
 
 <details><summary>Arreglo propuesto de cada uno</summary>
 
@@ -320,39 +322,39 @@ Los no verificados se dan por candidatos: la tasa de acierto de los 57 verificad
 | # | gravedad | v | hallazgo | donde | estado |
 |---|---|---|---|---|---|
 | 0 | alta | si | Las capturas de la tienda muestran otra app: kit distinto, textos viejos y cabecera antigua | /home/user/juce-android-bench/store/*.png (store-es-telefono.png, store-idiomas.png) | pendiente |
-| 1 | alta | si | No hay patrón de demostración: al pulsar PLAY la primera vez no suena nada | Primer arranque, pantalla principal y botón PLAY. state.xml de un proyecto nuevo. | pendiente |
-| 2 | alta | si | KICK y los graves del kit casi no se oyen por el altavoz del móvil | Kit de fábrica: Source/Kits.h (KICK, BD, SUB BS, BOOM, THUMP, BASS, IMPACT, LC, LT, TOM LO) | pendiente |
-| 3 | alta |  | La cola de la exportación contiene el golpe del compás siguiente | EXPORTAR > PATRÓN, archivo ZATI.wav | pendiente |
-| 4 | media |  | El kit y el master salen muy bajos y no hay opción de normalizar | Kit de fábrica (gananciaSonoridad en Source/Kits.h) y EXPORTAR | pendiente |
-| 5 | media |  | 17 sonidos se cortan en seco a los 3.0 s cuando aún se oyen | /home/user/juce-android-bench/Source/Kits.h:1053 | pendiente |
-| 6 | media |  | En el tour, el botón SIGUIENTE cambia de sitio y en el paso 4 cierra el tour | Tour de bienvenida, pasos 1-4 (Source/Lang.cpp:1335-1420 para los textos) | pendiente |
-| 7 | media |  | El menú de efectos usa códigos de 3 letras sin explicar | Menú de efectos del slot (t06s.png) | pendiente |
-| 8 | media |  | El panel CONTROL conserva los valores del proyecto anterior después de NUEVO | PROYECTOS > NUEVO, pestaña CONTROL | pendiente |
-| 9 | media |  | Después de GUARDAR con un nombre nuevo, el campo y la selección vuelven al proyecto anterior | PROYECTOS > GUARDAR | pendiente |
-| 10 | media |  | La confirmación caduca a los 3 s fijos y no se puede ajustar | /home/user/juce-android-bench/Source/MainComponent.cpp:22266-22278 (confirmMs) | pendiente |
-| 11 | media |  | Las celdas de paso miden 17 dp con un paso de 19 dp, muy por debajo de 48 dp | Hoja SEC, rejilla de pasos (sec4.png) | pendiente |
-| 12 | media |  | La ficha de tienda no tiene textos: ni título, ni descripción corta, ni descripción larga | /home/user/juce-android-bench/store/ | pendiente |
-| 13 | media |  | El feature graphic solo existe en español, escribe «ARTiFACTS» y cuenta los efectos distinto que la documentación | /home/user/juce-android-bench/Source/StoreArt.h, README, ZATI.md | pendiente |
-| 14 | media |  | El icono no es adaptativo y no coincide con la marca de la app | Zati.jucer (smallIcon/bigIcon = ci/icon.png), entrega/Zati-release.apk (apk-iconos.png) | pendiente |
-| 15 | media |  | El diálogo de exportar anuncia 64 pistas y escribe 3 | EXPORTAR > PISTAS | pendiente |
-| 16 | media |  | NUEVO vacía los 64 pads en lugar de empezar con el kit de fábrica | PROYECTOS > NUEVO (t14s.png) | pendiente, opinion |
-| 17 | media |  | No hay Ableton Link ni reloj MIDI | Source/ (grep sin resultados para Link ni MIDI clock) | pendiente, opinion |
-| 18 | baja |  | El cabezal durante PLAY no se pudo comprobar y la pantalla principal no muestra la posición | Source/StepGrid.h:489-509 y pantalla principal | pendiente |
-| 19 | baja |  | Con la lista vacía, BORRAR y ABRIR siguen activos | PROYECTOS con 0 proyectos (t25.png, t26.png) | pendiente |
-| 20 | baja |  | Los botones de PROYECTOS bajan cada vez que crece la lista | PROYECTOS | pendiente |
-| 21 | baja |  | Las rutas de destino siguen siendo poco claras en el diálogo de exportar | EXPORTAR y PROYECTOS (MainComponentInterno.h:637-650 rutaCorta) | pendiente |
-| 22 | baja |  | Los nombres de los archivos exportados no son coherentes | Carpeta Exports | pendiente |
-| 23 | baja |  | Elegir CANCIÓN en EXPORTAR cambia el botón CICLO de la pantalla principal a ARREGLO | EXPORTAR > CANCIÓN (pad1s.png) | pendiente |
-| 24 | baja |  | El aviso «Preparando sonidos 11.0 s» tapa el título de la hoja SEC | Hoja SEC al arrancar (sec1s.png) | pendiente |
-| 25 | baja |  | El mensaje de arranque tras un cierre forzado usa jerga interna | Arranque tras cerrar la app con SIGTERM (t19s.png, sonando2.png) | pendiente |
-| 26 | baja |  | La tarjeta del tour tapa pads y sus números se pisan con otros controles | Tour, pasos 1-4 (t01.png, tour02s.png-tour04s.png) | pendiente |
-| 27 | baja |  | El kit de fábrica tiene detalles de acabado técnico | Source/Kits.h, kit exportado (producto/kit/tabla.txt) | pendiente |
-| 28 | detalle |  | El banco B usa abreviaturas mientras el banco A usa nombres completos | Pads del banco B y documentación ZATI.md | pendiente |
-| 29 | detalle |  | La interfaz en español usa punto decimal | Toda la UI en español | pendiente |
-| 30 | detalle |  | Las confirmaciones mezclan mayúsculas y estilos de comillas | NUEVO y GUARDAR | pendiente |
-| 31 | detalle |  | Las capturas de la tienda son estáticas, en silencio y sin titulares | /home/user/juce-android-bench/store/*.png | pendiente, opinion |
-| 32 | detalle |  | DESHACER es rojo, el color que Material reserva para acciones destructivas | Barra principal | pendiente, opinion |
-| 33 | detalle |  | Añadir el primer efecto manda los 64 pads por DRV con MEZCLA al 80% | Slot de efecto del canal 01 | pendiente, opinion |
+| 1 | alta | si | No hay patrón de demostración: al pulsar PLAY la primera vez no suena nada | Primer arranque, pantalla principal y botón PLAY. state.xml de un proyecto nuevo. | arreglado (e9cf066) |
+| 2 | alta | si | KICK y los graves del kit casi no se oyen por el altavoz del móvil | Kit de fábrica: Source/Kits.h (KICK, BD, SUB BS, BOOM, THUMP, BASS, IMPACT, LC, LT, TOM LO) | arreglado (e9cf066) |
+| 3 | alta |  | La cola de la exportación contiene el golpe del compás siguiente | EXPORTAR > PATRÓN, archivo ZATI.wav | arreglado (e9cf066) |
+| 4 | media |  | El kit y el master salen muy bajos y no hay opción de normalizar | Kit de fábrica (gananciaSonoridad en Source/Kits.h) y EXPORTAR | decision |
+| 5 | media |  | 17 sonidos se cortan en seco a los 3.0 s cuando aún se oyen | /home/user/juce-android-bench/Source/Kits.h:1053 | arreglado (e9cf066) |
+| 6 | media |  | En el tour, el botón SIGUIENTE cambia de sitio y en el paso 4 cierra el tour | Tour de bienvenida, pasos 1-4 (Source/Lang.cpp:1335-1420 para los textos) | arreglado (e9cf066) |
+| 7 | media |  | El menú de efectos usa códigos de 3 letras sin explicar | Menú de efectos del slot (t06s.png) | decision |
+| 8 | media |  | El panel CONTROL conserva los valores del proyecto anterior después de NUEVO | PROYECTOS > NUEVO, pestaña CONTROL | arreglado (e9cf066) |
+| 9 | media |  | Después de GUARDAR con un nombre nuevo, el campo y la selección vuelven al proyecto anterior | PROYECTOS > GUARDAR | arreglado (e9cf066) |
+| 10 | media |  | La confirmación caduca a los 3 s fijos y no se puede ajustar | /home/user/juce-android-bench/Source/MainComponent.cpp:22266-22278 (confirmMs) | arreglado (e9cf066) |
+| 11 | media |  | Las celdas de paso miden 17 dp con un paso de 19 dp, muy por debajo de 48 dp | Hoja SEC, rejilla de pasos (sec4.png) | decision |
+| 12 | media |  | La ficha de tienda no tiene textos: ni título, ni descripción corta, ni descripción larga | /home/user/juce-android-bench/store/ | se queda (razon en DECISIONES) |
+| 13 | media |  | El feature graphic solo existe en español, escribe «ARTiFACTS» y cuenta los efectos distinto que la documentación | /home/user/juce-android-bench/Source/StoreArt.h, README, ZATI.md | se queda (razon en DECISIONES) |
+| 14 | media |  | El icono no es adaptativo y no coincide con la marca de la app | Zati.jucer (smallIcon/bigIcon = ci/icon.png), entrega/Zati-release.apk (apk-iconos.png) | arreglado (e9cf066) |
+| 15 | media |  | El diálogo de exportar anuncia 64 pistas y escribe 3 | EXPORTAR > PISTAS | arreglado (e9cf066) |
+| 16 | media |  | NUEVO vacía los 64 pads en lugar de empezar con el kit de fábrica | PROYECTOS > NUEVO (t14s.png) | decision |
+| 17 | media |  | No hay Ableton Link ni reloj MIDI | Source/ (grep sin resultados para Link ni MIDI clock) | se queda (razon en DECISIONES) |
+| 18 | baja |  | El cabezal durante PLAY no se pudo comprobar y la pantalla principal no muestra la posición | Source/StepGrid.h:489-509 y pantalla principal | se queda (es gusto, no un error) |
+| 19 | baja |  | Con la lista vacía, BORRAR y ABRIR siguen activos | PROYECTOS con 0 proyectos (t25.png, t26.png) | arreglado (e9cf066) |
+| 20 | baja |  | Los botones de PROYECTOS bajan cada vez que crece la lista | PROYECTOS | arreglado (e9cf066) |
+| 21 | baja |  | Las rutas de destino siguen siendo poco claras en el diálogo de exportar | EXPORTAR y PROYECTOS (MainComponentInterno.h:637-650 rutaCorta) | se queda (es gusto, no un error) |
+| 22 | baja |  | Los nombres de los archivos exportados no son coherentes | Carpeta Exports | arreglado (e9cf066) |
+| 23 | baja |  | Elegir CANCIÓN en EXPORTAR cambia el botón CICLO de la pantalla principal a ARREGLO | EXPORTAR > CANCIÓN (pad1s.png) | decision |
+| 24 | baja |  | El aviso «Preparando sonidos 11.0 s» tapa el título de la hoja SEC | Hoja SEC al arrancar (sec1s.png) | arreglado (e9cf066) |
+| 25 | baja |  | El mensaje de arranque tras un cierre forzado usa jerga interna | Arranque tras cerrar la app con SIGTERM (t19s.png, sonando2.png) | arreglado (e9cf066) |
+| 26 | baja |  | La tarjeta del tour tapa pads y sus números se pisan con otros controles | Tour, pasos 1-4 (t01.png, tour02s.png-tour04s.png) | se queda (es gusto, no un error) |
+| 27 | baja |  | El kit de fábrica tiene detalles de acabado técnico | Source/Kits.h, kit exportado (producto/kit/tabla.txt) | se queda (es gusto, no un error) |
+| 28 | detalle |  | El banco B usa abreviaturas mientras el banco A usa nombres completos | Pads del banco B y documentación ZATI.md | se queda (es gusto, no un error) |
+| 29 | detalle |  | La interfaz en español usa punto decimal | Toda la UI en español | se queda (es gusto, no un error) |
+| 30 | detalle |  | Las confirmaciones mezclan mayúsculas y estilos de comillas | NUEVO y GUARDAR | se queda (es gusto, no un error) |
+| 31 | detalle |  | Las capturas de la tienda son estáticas, en silencio y sin titulares | /home/user/juce-android-bench/store/*.png | se queda (es gusto, no un error) |
+| 32 | detalle |  | DESHACER es rojo, el color que Material reserva para acciones destructivas | Barra principal | se queda (es gusto, no un error) |
+| 33 | detalle |  | Añadir el primer efecto manda los 64 pads por DRV con MEZCLA al 80% | Slot de efecto del canal 01 | se queda (es gusto, no un error) |
 
 <details><summary>Arreglo propuesto de cada uno</summary>
 
@@ -409,33 +411,33 @@ Los no verificados se dan por candidatos: la tasa de acierto de los 57 verificad
 | # | gravedad | v | hallazgo | donde | estado |
 |---|---|---|---|---|---|
 | 0 | bloqueante | si | Cuantizar en directo está al revés: lo que tocas a tiempo se retrasa casi un paso y lo que tocas tarde suena sin cuantizar | AudioEngine.cpp:1376-1424 (rama liveQuantise de renderNextBlock) | arreglado (fb718ae) |
-| 1 | alta | si | Cambiar la rejilla parte la canción: los bloques y la automatización no se reescalan | MainComponent.cpp:2962-3015 (gridSlider.onValueChange) y AudioEngine.cpp:5192 remapeaPaso; BloqueSong.paso/largo/offset (AudioEngine.h:569-5 | pendiente |
-| 2 | alta | si | En modo canción, el cursor y la grabación usan el paso dentro del compás y no el paso del patrón | AudioEngine.cpp fireStep, rama songMode (currentStep = songStep % pasosCompas); MainComponent.cpp:9618-9640 (REC usa getPlayStep y getPlayin | pendiente |
-| 3 | alta | si | El swing deja de funcionar al afinar la rejilla: con 1/32 las semicorcheas no swinguean y con 1/32T swinguean un tercio | AudioEngine.cpp:1504-1510 (lateBy sobre los pasos GUARDADOS impares) | pendiente |
-| 7 | alta | si | El fichero MIDI exportado o importado supone siempre semicorcheas aunque la rejilla guardada sea otra | MidiArchivo.h (kPasoNegra=4, t0 = paso*kTicksPaso; en lee() paso = lround(negras*4)); MainComponent.cpp:20513-20640 (notasDelPatron / import | pendiente |
-| 11 | alta |  | La salida MIDI no lleva la nota del piano roll, tiene una puerta fija de 60 ms, canal 10 sin interfaz y no hay reloj | AudioEngine.cpp:467 (triggerPad: midiOut.push({slot, vel, true}) sin semitono); MidiIo.h:352-374 (kGateMs=60); MidiIo.h:298 setChannel sin l | pendiente |
-| 16 | alta |  | El paso 16 de un patrón de un compás queda cortado a 7 pt y sin barra para llegar a él | StepGrid.h:125-130 (numCols cuenta solo columnas enteras); MainComponent_Layout.cpp:6176-6190 (sinBarra/seqHayBarra calculan que caben 16) | pendiente |
-| 4 | media | si | El swing al 100 % equivale a un 62.5 % de MPC, y el documento promete un 75 % | AudioEngine.cpp:1504-1510; MainComponent.cpp:2833-2843 (lectura «N %»); ZATI.md:546 | pendiente |
-| 5 | media | si | El empujón negativo no hace nada: HUMANIZAR solo retrasa | AudioEngine.cpp:1533-1540 y ~1601 (`at = jmax(0, lateBy+empuje+…)`); MainComponent.cpp:15347 (humanizePattern) | pendiente |
-| 6 | media | si | Cambiar de patrón en marcha salta en el acto y entra a mitad de patrón | AudioEngine::setEditPattern / fireStep (se conserva currentStep; (currentStep+1)%len) | pendiente |
-| 8 | media | si | Importar MIDI recorta las notas largas a 63 cuartos de paso, cuando el motor ya admite 768 | MidiArchivo.h, lee(): n.largo = jlimit(0, 63, …); AudioEngine.h:1418 kLenMax = 4*kNumSteps | pendiente |
-| 9 | media | si | El título de la ficha MIDI sale pegado: «MIDIPATRÓN 1PAD A02» | MainComponent_Paint.cpp:3172-3176 (campoAcampo con campos sin separador); MainComponentInterno.h:577 | pendiente |
-| 12 | media |  | Lo que entra por MIDI no se graba en el patrón | MainComponent.cpp:1899-1902 (onNoteOn → postNoteOnFromMidi solamente) | pendiente |
-| 13 | media |  | Grabar con REC compensa la latencia en semicorcheas fijas, no guarda la fuerza y puede dar un doble golpe | MainComponent.cpp:9618-9640 | pendiente |
-| 15 | media |  | El banco de la casa arr.py FALLA en HEAD: el asa del bloque estira un compás de más | Playlist.h:960-1050 (h = jmax(pegado + u, d + u)); Tests/arr.py:466-470; MainComponent_Audit.cpp:575-580 | pendiente |
-| 17 | media |  | Las celdas de la rejilla miden unos 18x19 pt, por debajo de los mínimos táctiles | PASOS en 393x851 (f02.png); MainComponent_Layout.cpp:6050-6063 y 6213-6223 | pendiente, opinion |
-| 18 | media |  | LARGO: arrastrar 9 pt salta de 1 a 4 compases | MainComponent.cpp:2660-2730 (lengthSlider, LinearHorizontal en compases) | pendiente |
-| 19 | media |  | Al pasar a 4 compases aparece la barra y empuja la tira y PLAY 44 pt hacia abajo | MainComponent_Layout.cpp:7713-7722 (seqBarra) y 7798 | pendiente |
-| 20 | media |  | Los cuatro BLOQUEOS de la página PATRÓN no tienen nombre | MainComponent_Layout.cpp:8043-8073 (frente a la variante de la tira en 7646, que sí lleva ATAQUE/CAIDA/INICIO/PAN) | pendiente |
-| 21 | media |  | El piano roll esconde notas con la vista gruesa | MainComponent.cpp:16606-16720 (refreshPiano) | pendiente |
-| 10 | baja |  | La ayuda de la ficha MIDI no aparece en el teléfono | MainComponent_Paint.cpp:3181-3183 (pintaAyuda devuelve false si no cabe); MainComponent_Layout.cpp:1538 | pendiente |
-| 14 | baja |  | El metrónomo y la cuenta atrás siempre van en 4/4: un patrón de 12 pasos no mueve el acento | AudioEngine.cpp fireStep (pasosPulso = pasosCompas/4; acento si clicPaso % pasosCompas == 0); pasosPorCompas() siempre 4/4 | pendiente |
-| 22 | baja |  | Los nombres de nota del piano son relativos: la raíz se llama C0 y está en la fila de arriba | PianoRoll.h:1005 (semiBase=-12) y nombreDe(); MainComponent.h:555 (pianoBase=-12) | pendiente, opinion |
-| 23 | baja |  | El redoble del último paso con empujón y swing se sale del compás | AudioEngine.cpp:1540-1606 (redoble a partir de at = lateBy+empuje) | pendiente |
-| 26 | baja |  | La barra de herramientas de CANCIÓN tiene once tapas de solo icono | Página CANCIÓN (f10.png) | pendiente, opinion |
-| 27 | baja |  | La salida MIDI puede retrasarse hasta 50 ms tras un rato sin notas | MidiIo.h (hilo de envío con wait(50); el audio no le avisa) | pendiente |
-| 24 | detalle |  | Los títulos de la ficha SEC tienen tres formatos distintos | MainComponent_Paint.cpp:2461 y 2707 | pendiente, opinion |
-| 25 | detalle |  | Hay comentarios que contradicen al código del swing | AudioEngine.h:1380-1382 y AudioEngine.cpp:1533 («El swing mueve las corcheas pares») | pendiente |
+| 1 | alta | si | Cambiar la rejilla parte la canción: los bloques y la automatización no se reescalan | MainComponent.cpp:2962-3015 (gridSlider.onValueChange) y AudioEngine.cpp:5192 remapeaPaso; BloqueSong.paso/largo/offset (AudioEngine.h:569-5 | arreglado (e9cf066) |
+| 2 | alta | si | En modo canción, el cursor y la grabación usan el paso dentro del compás y no el paso del patrón | AudioEngine.cpp fireStep, rama songMode (currentStep = songStep % pasosCompas); MainComponent.cpp:9618-9640 (REC usa getPlayStep y getPlayin | arreglado (e9cf066) |
+| 3 | alta | si | El swing deja de funcionar al afinar la rejilla: con 1/32 las semicorcheas no swinguean y con 1/32T swinguean un tercio | AudioEngine.cpp:1504-1510 (lateBy sobre los pasos GUARDADOS impares) | arreglado (e9cf066) |
+| 7 | alta | si | El fichero MIDI exportado o importado supone siempre semicorcheas aunque la rejilla guardada sea otra | MidiArchivo.h (kPasoNegra=4, t0 = paso*kTicksPaso; en lee() paso = lround(negras*4)); MainComponent.cpp:20513-20640 (notasDelPatron / import | arreglado (e9cf066) |
+| 11 | alta |  | La salida MIDI no lleva la nota del piano roll, tiene una puerta fija de 60 ms, canal 10 sin interfaz y no hay reloj | AudioEngine.cpp:467 (triggerPad: midiOut.push({slot, vel, true}) sin semitono); MidiIo.h:352-374 (kGateMs=60); MidiIo.h:298 setChannel sin l | arreglado (e9cf066) |
+| 16 | alta |  | El paso 16 de un patrón de un compás queda cortado a 7 pt y sin barra para llegar a él | StepGrid.h:125-130 (numCols cuenta solo columnas enteras); MainComponent_Layout.cpp:6176-6190 (sinBarra/seqHayBarra calculan que caben 16) | arreglado (e9cf066) |
+| 4 | media | si | El swing al 100 % equivale a un 62.5 % de MPC, y el documento promete un 75 % | AudioEngine.cpp:1504-1510; MainComponent.cpp:2833-2843 (lectura «N %»); ZATI.md:546 | decision |
+| 5 | media | si | El empujón negativo no hace nada: HUMANIZAR solo retrasa | AudioEngine.cpp:1533-1540 y ~1601 (`at = jmax(0, lateBy+empuje+…)`); MainComponent.cpp:15347 (humanizePattern) | arreglado (e9cf066) |
+| 6 | media | si | Cambiar de patrón en marcha salta en el acto y entra a mitad de patrón | AudioEngine::setEditPattern / fireStep (se conserva currentStep; (currentStep+1)%len) | decision |
+| 8 | media | si | Importar MIDI recorta las notas largas a 63 cuartos de paso, cuando el motor ya admite 768 | MidiArchivo.h, lee(): n.largo = jlimit(0, 63, …); AudioEngine.h:1418 kLenMax = 4*kNumSteps | arreglado (e9cf066) |
+| 9 | media | si | El título de la ficha MIDI sale pegado: «MIDIPATRÓN 1PAD A02» | MainComponent_Paint.cpp:3172-3176 (campoAcampo con campos sin separador); MainComponentInterno.h:577 | arreglado (e9cf066) |
+| 12 | media |  | Lo que entra por MIDI no se graba en el patrón | MainComponent.cpp:1899-1902 (onNoteOn → postNoteOnFromMidi solamente) | arreglado (e9cf066) |
+| 13 | media |  | Grabar con REC compensa la latencia en semicorcheas fijas, no guarda la fuerza y puede dar un doble golpe | MainComponent.cpp:9618-9640 | arreglado (e9cf066) |
+| 15 | media |  | El banco de la casa arr.py FALLA en HEAD: el asa del bloque estira un compás de más | Playlist.h:960-1050 (h = jmax(pegado + u, d + u)); Tests/arr.py:466-470; MainComponent_Audit.cpp:575-580 | arreglado (e9cf066) |
+| 17 | media |  | Las celdas de la rejilla miden unos 18x19 pt, por debajo de los mínimos táctiles | PASOS en 393x851 (f02.png); MainComponent_Layout.cpp:6050-6063 y 6213-6223 | decision |
+| 18 | media |  | LARGO: arrastrar 9 pt salta de 1 a 4 compases | MainComponent.cpp:2660-2730 (lengthSlider, LinearHorizontal en compases) | arreglado (e9cf066) |
+| 19 | media |  | Al pasar a 4 compases aparece la barra y empuja la tira y PLAY 44 pt hacia abajo | MainComponent_Layout.cpp:7713-7722 (seqBarra) y 7798 | se queda (razon en DECISIONES) |
+| 20 | media |  | Los cuatro BLOQUEOS de la página PATRÓN no tienen nombre | MainComponent_Layout.cpp:8043-8073 (frente a la variante de la tira en 7646, que sí lleva ATAQUE/CAIDA/INICIO/PAN) | arreglado (e9cf066) |
+| 21 | media |  | El piano roll esconde notas con la vista gruesa | MainComponent.cpp:16606-16720 (refreshPiano) | arreglado (e9cf066) |
+| 10 | baja |  | La ayuda de la ficha MIDI no aparece en el teléfono | MainComponent_Paint.cpp:3181-3183 (pintaAyuda devuelve false si no cabe); MainComponent_Layout.cpp:1538 | arreglado (e9cf066) |
+| 14 | baja |  | El metrónomo y la cuenta atrás siempre van en 4/4: un patrón de 12 pasos no mueve el acento | AudioEngine.cpp fireStep (pasosPulso = pasosCompas/4; acento si clicPaso % pasosCompas == 0); pasosPorCompas() siempre 4/4 | decision |
+| 22 | baja |  | Los nombres de nota del piano son relativos: la raíz se llama C0 y está en la fila de arriba | PianoRoll.h:1005 (semiBase=-12) y nombreDe(); MainComponent.h:555 (pianoBase=-12) | arreglado (e9cf066) |
+| 23 | baja |  | El redoble del último paso con empujón y swing se sale del compás | AudioEngine.cpp:1540-1606 (redoble a partir de at = lateBy+empuje) | se queda (razon en DECISIONES) |
+| 26 | baja |  | La barra de herramientas de CANCIÓN tiene once tapas de solo icono | Página CANCIÓN (f10.png) | se queda (es gusto, no un error) |
+| 27 | baja |  | La salida MIDI puede retrasarse hasta 50 ms tras un rato sin notas | MidiIo.h (hilo de envío con wait(50); el audio no le avisa) | arreglado (e9cf066) |
+| 24 | detalle |  | Los títulos de la ficha SEC tienen tres formatos distintos | MainComponent_Paint.cpp:2461 y 2707 | se queda (razon en DECISIONES) |
+| 25 | detalle |  | Hay comentarios que contradicen al código del swing | AudioEngine.h:1380-1382 y AudioEngine.cpp:1533 («El swing mueve las corcheas pares») | arreglado (e9cf066) |
 
 <details><summary>Arreglo propuesto de cada uno</summary>
 
@@ -491,35 +493,35 @@ Los no verificados se dan por candidatos: la tasa de acierto de los 57 verificad
 | # | gravedad | v | hallazgo | donde | estado |
 |---|---|---|---|---|---|
 | 0 | alta | si | En segundo plano no se para nada: el temporizador sigue y, sin vblank, pinta el cuadro entero con la FFT incluida | Source/MainComponent.cpp:20946 (appSuspended), :22285 (respaldo en timerCallback), :5096 startTimer, :5141-5152 VBlankAttachment | arreglado (7499333) |
-| 1 | media |  | El cuadro en reposo cuesta medio millon de instrucciones y se ejecuta a cada vblank aunque no se mueva nada | Source/MainComponent.cpp:22545-22920 (pintaCuadro), :22345 (enVBlank) | pendiente |
-| 2 | media | si | La FFT del espectro se ejecuta en cada cuadro aunque haya silencio (51% del cuadro en reposo) | Source/SpectrumDisplay.h:72-141 (setSamples), Source/Analizador.h:52-73 (analiza) | pendiente |
-| 4 | media | si | canalIdx recorre un bucle lineal en tiempo de ejecucion: el 41.7% de las instrucciones del motor | Source/AudioEngine.h:3568 (canalIdx), :3642 (busDe), Source/AudioEngine.cpp:2005 (lambda live) | pendiente |
-| 5 | media | si | Un oyente global de raton solo para mouseUp pone a JUCE a sondear el puntero 10 veces por segundo para siempre | Source/MainComponent.cpp:5100 (addGlobalMouseListener), Source/MainComponent.h:2249 (OidoDeToques) | pendiente |
-| 10 | media |  | Los sonidos mono de fabrica se guardan como estereo duplicado: 3.77 MB de RAM tirados | Source/Kits.h:688 (monoDeVerdad), :1068-1074 (R = memcpy de L) | pendiente |
-| 11 | media |  | La fabrica se copia a la sesion como 64 WAV de 30.5 MB en el primer arranque, aunque se puede regenerar | Source/MainComponent.cpp:21150 (autosave), :22228-22254 (session.sync), Source/Kits.h (render puro, semilla 1000+index*37) | pendiente |
-| 12 | media |  | Se construyen 2634 componentes antes del primer fotograma: todas las fichas se crean al arrancar | Source/MainComponent.cpp (constructor de MainComponent), Source/MainComponent.h (fichas como miembros por valor) | pendiente |
-| 13 | media |  | El FileBrowserComponent se crea al arrancar y deja 6.68 MB de heap vivos toda la sesion | Source/MainComponent.h:2364 (std::unique_ptr<juce::FileBrowserComponent> browser), creado dentro de MainComponent::MainComponent | pendiente |
-| 20 | media |  | Cerrar la app mientras se rinde la fabrica obliga a esperar el banco entero: FabricaJob no tiene bandera de parada | Source/MainComponent.h FabricaJob (~FabricaJob con join), Source/MainComponent.cpp:10990-11053 (rindeFabrica), :8892 (~MainComponent) | pendiente |
-| 3 | baja | si | La ventana de Hann se recalcula entera en cada analisis: 1024 cosenos por cuadro | Source/Analizador.h:56-61 | pendiente |
-| 6 | baja | si | La linea de continuidad mide hasta tres textos cuatro veces por segundo para un texto que cambia dos veces por sesion | Source/MainComponent.cpp:14581-14660 (lineaDeContinuidad), :14668 (miraContinuidad), :22567 (cada kContinuidadMs=250) | pendiente |
-| 7 | baja | si | caraTapada hace un dynamic_cast por cada hijo visible en cada cuadro | Source/MainComponent.cpp:8772-8779, llamada en :22658 | pendiente |
-| 8 | baja | si | miraCosturas compone dos textos y recorre 64 pads en cada vblank para compararlos con el anterior | Source/MainComponent.cpp:14726 (miraCosturas), textoCosturaEfectos y textoCosturaControl | pendiente |
-| 14 | baja |  | El estado completo se serializa a XML de 100 KB cada 20 s aunque nada haya cambiado | Source/MainComponent.cpp:22228-22254 (kEstadoSesionMs=20000, session.pideEstado (textoSesion())), MainComponent.h:2211 (textoSesion) | pendiente |
-| 15 | baja |  | UiAudit::enabled() lee una variable de entorno y crea Strings en cada llamada, y se llama desde paint | Source/UiAudit.h:69; llamadas en costura :392, cuna :404, vuFila :446, celda :472, vuRotulo :666 | pendiente |
-| 18 | baja |  | Tres ThreadPool de un hilo cada uno: seis despertares por segundo en reposo | Source/MainComponent.h:4618 (denoisePool {1}), :4653 (sintesPool {1}), Source/SampleLoader.h:28 (pool {1}) | pendiente |
-| 19 | baja |  | El vigilante zati-atasco se despierta 10 veces por segundo durante toda la vida de la app | Source/Bitacora.h:200-215 | pendiente |
-| 22 | baja |  | restoreSession analiza 100 KB de XML en el hilo de mensajes antes del primer fotograma | Source/MainComponent.cpp:21320 (restoreSession) | pendiente |
-| 26 | baja |  | Picos transitorios de memoria al rendir la fabrica: copia completa para la sonoridad y vectores crudos de hasta 8 MB | Source/Kits.h (Kits::gananciaSonoridad, Kits::render) | pendiente |
-| 27 | baja |  | La fabrica ocupa el 63% del presupuesto de muestras de la gama baja antes de que el usuario cargue nada | Source/DeviceTier.cpp/.h (gama low: sampleBudgetMB 64, instrumentoEstereo=false), Source/Kits.h:1053 | pendiente, opinion |
-| 29 | baja |  | El hilo Timer de JUCE se despierta unas 505 veces por segundo en reposo en escritorio | build/_deps/juce-src/modules/juce_gui_basics/native/juce_Windowing_linux.cpp:645-661 (vBlankManager como Timer), Source/MainComponent.cpp:50 | pendiente |
-| 9 | detalle |  | El pulso de las lamparas construye un Identifier desde un literal dos veces por ranura y por cuadro | Source/MainComponent.cpp:22631 y :22634 (getWithDefault y set de "pulse") | pendiente |
-| 16 | detalle |  | apunta y pintaAyuda miden el texto 2 a 4 veces solo para alimentar la auditoria, que en produccion no hace nada | Source/MainComponent.cpp:~9010-9060 (apunta), pintaAyuda; Source/UiAudit.h:252 (rotulo vuelve si !midiendo) | pendiente |
-| 17 | detalle |  | El espectro rehace el rotulo CANAL nn, la fuente y dos medidas de texto en cada paint | Source/SpectrumDisplay.h:563-614 | pendiente |
-| 21 | detalle |  | rindeFabrica crea y destruye cuatro std::thread por banco en vez de reutilizar hilos | Source/MainComponent.cpp:11040-11053 y :11077 | pendiente |
-| 23 | detalle |  | fondoCache guarda solo un degradado a resolucion logica y se reescala 2.625x en cada repintado | Source/MainComponent.cpp:5244-5300 (pintaFondo y reconstruyeFondo), Source/MainComponent.h:4492 | pendiente, opinion |
-| 24 | detalle |  | T() busca dos veces en la tabla y crea un String desde const char* en cada llamada | Source/Lang.cpp:2493 | pendiente |
-| 25 | detalle |  | PadButton reconstruye el Path de la forma de onda (44 columnas) en cada paint | Source/PadButton.h (paint, construccion del Path desde la chispa) | pendiente |
-| 28 | detalle |  | renderNextBlock es una funcion de unas 3500 lineas con lambdas que el compilador no inlinea | Source/AudioEngine.cpp:821-4373 (renderNextBlock); lambdas busIdx :1956, pre :1987, live :2005, blockFor :2015, returnBus :2025 | pendiente, opinion |
+| 1 | media |  | El cuadro en reposo cuesta medio millon de instrucciones y se ejecuta a cada vblank aunque no se mueva nada | Source/MainComponent.cpp:22545-22920 (pintaCuadro), :22345 (enVBlank) | arreglado (e9cf066) |
+| 2 | media | si | La FFT del espectro se ejecuta en cada cuadro aunque haya silencio (51% del cuadro en reposo) | Source/SpectrumDisplay.h:72-141 (setSamples), Source/Analizador.h:52-73 (analiza) | arreglado (e9cf066) |
+| 4 | media | si | canalIdx recorre un bucle lineal en tiempo de ejecucion: el 41.7% de las instrucciones del motor | Source/AudioEngine.h:3568 (canalIdx), :3642 (busDe), Source/AudioEngine.cpp:2005 (lambda live) | arreglado (e9cf066) |
+| 5 | media | si | Un oyente global de raton solo para mouseUp pone a JUCE a sondear el puntero 10 veces por segundo para siempre | Source/MainComponent.cpp:5100 (addGlobalMouseListener), Source/MainComponent.h:2249 (OidoDeToques) | arreglado (e9cf066) |
+| 10 | media |  | Los sonidos mono de fabrica se guardan como estereo duplicado: 3.77 MB de RAM tirados | Source/Kits.h:688 (monoDeVerdad), :1068-1074 (R = memcpy de L) | arreglado (e9cf066) |
+| 11 | media |  | La fabrica se copia a la sesion como 64 WAV de 30.5 MB en el primer arranque, aunque se puede regenerar | Source/MainComponent.cpp:21150 (autosave), :22228-22254 (session.sync), Source/Kits.h (render puro, semilla 1000+index*37) | se queda (razon en DECISIONES) |
+| 12 | media |  | Se construyen 2634 componentes antes del primer fotograma: todas las fichas se crean al arrancar | Source/MainComponent.cpp (constructor de MainComponent), Source/MainComponent.h (fichas como miembros por valor) | se queda (razon en DECISIONES) |
+| 13 | media |  | El FileBrowserComponent se crea al arrancar y deja 6.68 MB de heap vivos toda la sesion | Source/MainComponent.h:2364 (std::unique_ptr<juce::FileBrowserComponent> browser), creado dentro de MainComponent::MainComponent | arreglado (e9cf066) |
+| 20 | media |  | Cerrar la app mientras se rinde la fabrica obliga a esperar el banco entero: FabricaJob no tiene bandera de parada | Source/MainComponent.h FabricaJob (~FabricaJob con join), Source/MainComponent.cpp:10990-11053 (rindeFabrica), :8892 (~MainComponent) | arreglado (e9cf066) |
+| 3 | baja | si | La ventana de Hann se recalcula entera en cada analisis: 1024 cosenos por cuadro | Source/Analizador.h:56-61 | arreglado (e9cf066) |
+| 6 | baja | si | La linea de continuidad mide hasta tres textos cuatro veces por segundo para un texto que cambia dos veces por sesion | Source/MainComponent.cpp:14581-14660 (lineaDeContinuidad), :14668 (miraContinuidad), :22567 (cada kContinuidadMs=250) | arreglado (e9cf066) |
+| 7 | baja | si | caraTapada hace un dynamic_cast por cada hijo visible en cada cuadro | Source/MainComponent.cpp:8772-8779, llamada en :22658 | se queda (razon en DECISIONES) |
+| 8 | baja | si | miraCosturas compone dos textos y recorre 64 pads en cada vblank para compararlos con el anterior | Source/MainComponent.cpp:14726 (miraCosturas), textoCosturaEfectos y textoCosturaControl | arreglado (e9cf066) |
+| 14 | baja |  | El estado completo se serializa a XML de 100 KB cada 20 s aunque nada haya cambiado | Source/MainComponent.cpp:22228-22254 (kEstadoSesionMs=20000, session.pideEstado (textoSesion())), MainComponent.h:2211 (textoSesion) | arreglado (e9cf066) |
+| 15 | baja |  | UiAudit::enabled() lee una variable de entorno y crea Strings en cada llamada, y se llama desde paint | Source/UiAudit.h:69; llamadas en costura :392, cuna :404, vuFila :446, celda :472, vuRotulo :666 | arreglado (e9cf066) |
+| 18 | baja |  | Tres ThreadPool de un hilo cada uno: seis despertares por segundo en reposo | Source/MainComponent.h:4618 (denoisePool {1}), :4653 (sintesPool {1}), Source/SampleLoader.h:28 (pool {1}) | se queda (razon en DECISIONES) |
+| 19 | baja |  | El vigilante zati-atasco se despierta 10 veces por segundo durante toda la vida de la app | Source/Bitacora.h:200-215 | arreglado (e9cf066) |
+| 22 | baja |  | restoreSession analiza 100 KB de XML en el hilo de mensajes antes del primer fotograma | Source/MainComponent.cpp:21320 (restoreSession) | se queda (razon en DECISIONES) |
+| 26 | baja |  | Picos transitorios de memoria al rendir la fabrica: copia completa para la sonoridad y vectores crudos de hasta 8 MB | Source/Kits.h (Kits::gananciaSonoridad, Kits::render) | se queda (razon en DECISIONES) |
+| 27 | baja |  | La fabrica ocupa el 63% del presupuesto de muestras de la gama baja antes de que el usuario cargue nada | Source/DeviceTier.cpp/.h (gama low: sampleBudgetMB 64, instrumentoEstereo=false), Source/Kits.h:1053 | se queda (razon en DECISIONES) |
+| 29 | baja |  | El hilo Timer de JUCE se despierta unas 505 veces por segundo en reposo en escritorio | build/_deps/juce-src/modules/juce_gui_basics/native/juce_Windowing_linux.cpp:645-661 (vBlankManager como Timer), Source/MainComponent.cpp:50 | se queda (razon en DECISIONES) |
+| 9 | detalle |  | El pulso de las lamparas construye un Identifier desde un literal dos veces por ranura y por cuadro | Source/MainComponent.cpp:22631 y :22634 (getWithDefault y set de "pulse") | se queda (razon en DECISIONES) |
+| 16 | detalle |  | apunta y pintaAyuda miden el texto 2 a 4 veces solo para alimentar la auditoria, que en produccion no hace nada | Source/MainComponent.cpp:~9010-9060 (apunta), pintaAyuda; Source/UiAudit.h:252 (rotulo vuelve si !midiendo) | se queda (razon en DECISIONES) |
+| 17 | detalle |  | El espectro rehace el rotulo CANAL nn, la fuente y dos medidas de texto en cada paint | Source/SpectrumDisplay.h:563-614 | se queda (razon en DECISIONES) |
+| 21 | detalle |  | rindeFabrica crea y destruye cuatro std::thread por banco en vez de reutilizar hilos | Source/MainComponent.cpp:11040-11053 y :11077 | se queda (razon en DECISIONES) |
+| 23 | detalle |  | fondoCache guarda solo un degradado a resolucion logica y se reescala 2.625x en cada repintado | Source/MainComponent.cpp:5244-5300 (pintaFondo y reconstruyeFondo), Source/MainComponent.h:4492 | se queda (razon en DECISIONES) |
+| 24 | detalle |  | T() busca dos veces en la tabla y crea un String desde const char* en cada llamada | Source/Lang.cpp:2493 | se queda (razon en DECISIONES) |
+| 25 | detalle |  | PadButton reconstruye el Path de la forma de onda (44 columnas) en cada paint | Source/PadButton.h (paint, construccion del Path desde la chispa) | se queda (razon en DECISIONES) |
+| 28 | detalle |  | renderNextBlock es una funcion de unas 3500 lineas con lambdas que el compilador no inlinea | Source/AudioEngine.cpp:821-4373 (renderNextBlock); lambdas busIdx :1956, pre :1987, live :2005, blockFor :2015, returnBus :2025 | se queda (razon en DECISIONES) |
 
 <details><summary>Arreglo propuesto de cada uno</summary>
 
@@ -572,42 +574,42 @@ Los no verificados se dan por candidatos: la tasa de acierto de los 57 verificad
 |---|---|---|---|---|---|
 | 0 | alta |  | store.py sale con 0 aunque la app no saque ninguna foto de Play | Tests/store.py:117-120 y 150-168; .github/workflows/banco.yml:284 | arreglado (7499333) |
 | 1 | alta |  | arr.py esta rojo en HEAD: el asa del bloque estira un compas de mas | Tests/arr.py:472-473; Source/MainComponent_Audit.cpp:520-595 (auditArrange); banco.yml:159 | arreglado (7499333) |
-| 2 | alta |  | 15 bancos no corren en CI, entre ellos feria.py, que guarda las regresiones de la feria | .github/workflows/banco.yml, medidas.yml | pendiente |
-| 5 | alta |  | canales.py: el umbral de la fila de la mesa bajo de 44 a 24 px, por debajo del dedo | Tests/canales.py:855 y 972 (fila < 24), 699 (fader_ancho < 64), 693 y 931 (mesa_pan < 30) | pendiente |
-| 20 | alta |  | MainComponent::resized: 7903 lineas y CCN 588 | Source/MainComponent_Layout.cpp (MainComponent::resized) | pendiente, opinion |
-| 21 | alta |  | El constructor de MainComponent tiene 5087 lineas | Source/MainComponent.cpp (MainComponent::MainComponent) | pendiente, opinion |
-| 22 | alta |  | AudioEngine::renderNextBlock: 3553 lineas y CCN 520 en el hilo de audio | Source/AudioEngine.h (renderNextBlock) | pendiente, opinion |
+| 2 | alta |  | 15 bancos no corren en CI, entre ellos feria.py, que guarda las regresiones de la feria | .github/workflows/banco.yml, medidas.yml | arreglado (e9cf066) |
+| 5 | alta |  | canales.py: el umbral de la fila de la mesa bajo de 44 a 24 px, por debajo del dedo | Tests/canales.py:855 y 972 (fila < 24), 699 (fader_ancho < 64), 693 y 931 (mesa_pan < 30) | se queda (razon en DECISIONES) |
+| 20 | alta |  | MainComponent::resized: 7903 lineas y CCN 588 | Source/MainComponent_Layout.cpp (MainComponent::resized) | arreglado (e9cf066) |
+| 21 | alta |  | El constructor de MainComponent tiene 5087 lineas | Source/MainComponent.cpp (MainComponent::MainComponent) | arreglado (e9cf066) |
+| 22 | alta |  | AudioEngine::renderNextBlock: 3553 lineas y CCN 520 en el hilo de audio | Source/AudioEngine.h (renderNextBlock) | arreglado (e9cf066) |
 | 24 | alta |  | canalDeParam protege un indice y fxParamDe usa otro fuera de rango (aviso -Warray-bounds) | Source/AudioEngine.h:288-292 (canalDeParam), 3096-3103 (fxParamDe), 3198 (pasoMod) | arreglado (c1d7764) |
-| 3 | media |  | SKILL.md del banco no cita 20 bancos y remite a un BITACORA.md que no existe | .claude/skills/banco/SKILL.md:10 y su tabla de que correr segun lo que se toque | pendiente |
-| 4 | media |  | banco.yml dice que no corre nada que dependa del reloj, pero corre atasco.py y fps.py | .github/workflows/banco.yml:11; Tests/atasco.py (presupuesto de 250 ms por tramo); Tests/fps.py | pendiente |
-| 6 | media |  | feria.py acepta celdas de 19 px y filas de 36 px en su regla 'celda' | Tests/feria.py:77-80 | pendiente |
-| 7 | media |  | La regla de deshacer de feria compara limites sin comprobar que DESHACER se vea | Source/MainComponent_Audit.cpp:11761-12001 (auditFeria); Tests/feria.py (reglas 'deshacer' y 'rejilla'); MainComponent_Layout.cpp:933-940 | pendiente |
-| 8 | media |  | analiza.py y profundidad.py no pueden fallar, y analiza.py esta en CI | Tests/analiza.py, Tests/profundidad.py; banco.yml:222 | pendiente |
-| 9 | media |  | skins.py calcula el contraste de la celda de pulso y no lo juzga | Tests/skins.py:350 (beat), CELL_BEAT=0.48 en 220 | pendiente |
-| 12 | media |  | expo.py: el numero de corridas sale distinto en cada sitio que lo cita | Tests/expo.py (SIZES, LANGS, SHEETS; mensaje en 1747); .claude/skills/banco/SKILL.md:31 y :99 | pendiente |
-| 13 | media |  | El juicio de idioma de expo.py solo compara es con en y se salta todo texto con '/' | Tests/expo.py:1579-1603 (judge_lang), 1600 | pendiente |
-| 15 | media |  | 14 bancos dejan su casa temporal sin borrar: 486 directorios, 13 GB en /tmp | Tests/auto, canales, clips, costuras, cuenta, dinamica, eq, midi, modos, pasos, plato, rack, ranuras, tomas (tempfile.mkdtemp sin rmtree) | pendiente |
-| 17 | media |  | display_alive esta copiada en 14 tests y corre() en 38 variantes | Tests/arr, buffer, carga, clips, costuras, cpu, dinamica, eq, fluidez, fps, kits, sel, session, tomas (display_alive); 38 def corre() | pendiente, opinion |
-| 23 | media |  | Mas funciones gigantes: Iconos::trazo, rindeCrudo, StressTest main, auditorias | Source/Iconos.h (trazo), Sintes (rindeCrudo), Main.cpp (startAudit), MainComponent_Audit.cpp (auditArrange, auditCanales, applyState), Tests | pendiente, opinion |
-| 25 | media |  | Las flags de CMake apagan avisos utiles | CMakeLists.txt; build-bench/CMakeFiles/Zati.dir/flags.make | pendiente |
-| 27 | media |  | (int)(s*len) en float pierde precision en muestras largas | Source/MainComponent.cpp:3501-3502 y 13990-13991 | pendiente |
-| 33 | media |  | El estado por pad son 43 std::array paralelos | Source/MainComponent.h (43 std::array<…, kNumPads>); 422 engine.get/set en MainComponent.cpp y 438 en MainComponent_Audit.cpp | pendiente, opinion |
-| 34 | media |  | El codigo de auditoria entra en el binario de release | CMakeLists.txt:46-62; contadores UiAudit:: en MainComponent.cpp (38), Layout (27) y Paint (22) | pendiente, opinion |
-| 10 | baja |  | instr.py calcula dos FFT por familia para una regla retirada | Tests/instr.py:1165 | pendiente |
-| 11 | baja |  | deshacer.py solo mira que pushUndo aparezca en la funcion, no donde | Tests/deshacer.py | pendiente |
-| 14 | baja |  | expo.py: paginas() ignora el filtro y SIN_DISENO exime dos pantallas enteras | Tests/expo.py (paginas(), SIN_DISENO) | pendiente, opinion |
-| 16 | baja |  | kits.py y session.py usan una carpeta fija en build/ y dos corridas a la vez se pisan | Tests/kits.py:35 (.kits-test), Tests/session.py:34 (.session-test) | pendiente |
-| 18 | baja |  | DEDO=40 escrito a mano en 5 bancos en vez de leerlo de Metrics::hit | Tests/clips.py:32, desglose.py:34, dinamica.py:37, eq.py:41, ranuras.py:50 | pendiente |
-| 19 | baja |  | Bancos que dejan pasar 15 minutos sin imprimir nada | Tests/costuras.py (salida al final en 379), desglose.py; decodificador PNG en Python puro en costuras.py:106-136 | pendiente, opinion |
-| 26 | baja |  | Avisos de clang en Source/: campo sin usar, variable muerta y operador coma | AudioFocus.h:115; Playlist.h:1076; MainComponent_Layout.cpp:5310 | pendiente |
-| 29 | baja |  | Constantes muertas en MainComponent.h, duplicadas en SpectrumDisplay y Analizador | MainComponent.h:2305-2308 (kTauRetencionMs, kAvisoClipMs, kTauAnalizadorMs), 2668 (kStepCols); SpectrumDisplay.h:68-70; Analizador.h:38 | pendiente |
-| 30 | baja |  | Teclado.h: kTeclas sin usar, literales 8/5/12 y el array blancas[8] dos veces | Source/Teclado.h:32, 67, 135 | pendiente |
-| 32 | baja |  | RetireQueue y TablaQueueDe<T> son la misma cola escrita dos veces | Source/AudioEngine.h:2519 (RetireQueue, cap 128) y 2643 (TablaQueueDe<T>, cap 16) | pendiente |
-| 35 | baja |  | 15 ganchos ZATI_ que no usa ningun test ni workflow | Source/Main.cpp y MainComponent*.cpp (getenv); Tests/, .github/ | pendiente |
-| 28 | detalle |  | Conversiones con perdida y capturas de lambda sin usar | MainComponent_Audit.cpp:11599/11641; PadButton.h:403/409; Denoise.h:191; ZatiLookAndFeel.h:1880/2021; capturas en Main.cpp:899, MainComponen | pendiente |
-| 31 | detalle |  | monoFont(11.0f) y withExtraKerningFactor(0.06f) escritos a mano en vez del token | MainComponent.cpp:8552, 9382; MainComponent_Layout.cpp:38, 2802, 5960 | pendiente |
-| 36 | detalle |  | Mas de la mitad de las cabeceras son comentarios | MainComponent.h (59 %), AudioEngine.h (56 %), MainComponent_Layout.cpp (55 %), MainComponent.cpp (36 %) | pendiente, opinion |
-| 37 | detalle |  | f-strings sin hueco e imports sin usar en los bancos | Tests/apk.py:330, Tests/paneles.py:523 y 6 imports | pendiente |
+| 3 | media |  | SKILL.md del banco no cita 20 bancos y remite a un BITACORA.md que no existe | .claude/skills/banco/SKILL.md:10 y su tabla de que correr segun lo que se toque | arreglado (e9cf066) |
+| 4 | media |  | banco.yml dice que no corre nada que dependa del reloj, pero corre atasco.py y fps.py | .github/workflows/banco.yml:11; Tests/atasco.py (presupuesto de 250 ms por tramo); Tests/fps.py | arreglado (e9cf066) |
+| 6 | media |  | feria.py acepta celdas de 19 px y filas de 36 px en su regla 'celda' | Tests/feria.py:77-80 | se queda (razon en DECISIONES) |
+| 7 | media |  | La regla de deshacer de feria compara limites sin comprobar que DESHACER se vea | Source/MainComponent_Audit.cpp:11761-12001 (auditFeria); Tests/feria.py (reglas 'deshacer' y 'rejilla'); MainComponent_Layout.cpp:933-940 | arreglado (e9cf066) |
+| 8 | media |  | analiza.py y profundidad.py no pueden fallar, y analiza.py esta en CI | Tests/analiza.py, Tests/profundidad.py; banco.yml:222 | arreglado (e9cf066) |
+| 9 | media |  | skins.py calcula el contraste de la celda de pulso y no lo juzga | Tests/skins.py:350 (beat), CELL_BEAT=0.48 en 220 | arreglado (e9cf066) |
+| 12 | media |  | expo.py: el numero de corridas sale distinto en cada sitio que lo cita | Tests/expo.py (SIZES, LANGS, SHEETS; mensaje en 1747); .claude/skills/banco/SKILL.md:31 y :99 | arreglado (e9cf066) |
+| 13 | media |  | El juicio de idioma de expo.py solo compara es con en y se salta todo texto con '/' | Tests/expo.py:1579-1603 (judge_lang), 1600 | se queda (razon en DECISIONES) |
+| 15 | media |  | 14 bancos dejan su casa temporal sin borrar: 486 directorios, 13 GB en /tmp | Tests/auto, canales, clips, costuras, cuenta, dinamica, eq, midi, modos, pasos, plato, rack, ranuras, tomas (tempfile.mkdtemp sin rmtree) | arreglado (e9cf066) |
+| 17 | media |  | display_alive esta copiada en 14 tests y corre() en 38 variantes | Tests/arr, buffer, carga, clips, costuras, cpu, dinamica, eq, fluidez, fps, kits, sel, session, tomas (display_alive); 38 def corre() | se queda (es gusto, no un error) |
+| 23 | media |  | Mas funciones gigantes: Iconos::trazo, rindeCrudo, StressTest main, auditorias | Source/Iconos.h (trazo), Sintes (rindeCrudo), Main.cpp (startAudit), MainComponent_Audit.cpp (auditArrange, auditCanales, applyState), Tests | se queda (es gusto, no un error) |
+| 25 | media |  | Las flags de CMake apagan avisos utiles | CMakeLists.txt; build-bench/CMakeFiles/Zati.dir/flags.make | arreglado (e9cf066) |
+| 27 | media |  | (int)(s*len) en float pierde precision en muestras largas | Source/MainComponent.cpp:3501-3502 y 13990-13991 | arreglado (e9cf066) |
+| 33 | media |  | El estado por pad son 43 std::array paralelos | Source/MainComponent.h (43 std::array<…, kNumPads>); 422 engine.get/set en MainComponent.cpp y 438 en MainComponent_Audit.cpp | se queda (es gusto, no un error) |
+| 34 | media |  | El codigo de auditoria entra en el binario de release | CMakeLists.txt:46-62; contadores UiAudit:: en MainComponent.cpp (38), Layout (27) y Paint (22) | se queda (es gusto, no un error) |
+| 10 | baja |  | instr.py calcula dos FFT por familia para una regla retirada | Tests/instr.py:1165 | se queda (razon en DECISIONES) |
+| 11 | baja |  | deshacer.py solo mira que pushUndo aparezca en la funcion, no donde | Tests/deshacer.py | se queda (razon en DECISIONES) |
+| 14 | baja |  | expo.py: paginas() ignora el filtro y SIN_DISENO exime dos pantallas enteras | Tests/expo.py (paginas(), SIN_DISENO) | se queda (razon en DECISIONES) |
+| 16 | baja |  | kits.py y session.py usan una carpeta fija en build/ y dos corridas a la vez se pisan | Tests/kits.py:35 (.kits-test), Tests/session.py:34 (.session-test) | se queda (razon en DECISIONES) |
+| 18 | baja |  | DEDO=40 escrito a mano en 5 bancos en vez de leerlo de Metrics::hit | Tests/clips.py:32, desglose.py:34, dinamica.py:37, eq.py:41, ranuras.py:50 | se queda (razon en DECISIONES) |
+| 19 | baja |  | Bancos que dejan pasar 15 minutos sin imprimir nada | Tests/costuras.py (salida al final en 379), desglose.py; decodificador PNG en Python puro en costuras.py:106-136 | se queda (razon en DECISIONES) |
+| 26 | baja |  | Avisos de clang en Source/: campo sin usar, variable muerta y operador coma | AudioFocus.h:115; Playlist.h:1076; MainComponent_Layout.cpp:5310 | arreglado (e9cf066) |
+| 29 | baja |  | Constantes muertas en MainComponent.h, duplicadas en SpectrumDisplay y Analizador | MainComponent.h:2305-2308 (kTauRetencionMs, kAvisoClipMs, kTauAnalizadorMs), 2668 (kStepCols); SpectrumDisplay.h:68-70; Analizador.h:38 | arreglado (e9cf066) |
+| 30 | baja |  | Teclado.h: kTeclas sin usar, literales 8/5/12 y el array blancas[8] dos veces | Source/Teclado.h:32, 67, 135 | arreglado (e9cf066) |
+| 32 | baja |  | RetireQueue y TablaQueueDe<T> son la misma cola escrita dos veces | Source/AudioEngine.h:2519 (RetireQueue, cap 128) y 2643 (TablaQueueDe<T>, cap 16) | se queda (es gusto, no un error) |
+| 35 | baja |  | 15 ganchos ZATI_ que no usa ningun test ni workflow | Source/Main.cpp y MainComponent*.cpp (getenv); Tests/, .github/ | se queda (razon en DECISIONES) |
+| 28 | detalle |  | Conversiones con perdida y capturas de lambda sin usar | MainComponent_Audit.cpp:11599/11641; PadButton.h:403/409; Denoise.h:191; ZatiLookAndFeel.h:1880/2021; capturas en Main.cpp:899, MainComponen | se queda (razon en DECISIONES) |
+| 31 | detalle |  | monoFont(11.0f) y withExtraKerningFactor(0.06f) escritos a mano en vez del token | MainComponent.cpp:8552, 9382; MainComponent_Layout.cpp:38, 2802, 5960 | se queda (es gusto, no un error) |
+| 36 | detalle |  | Mas de la mitad de las cabeceras son comentarios | MainComponent.h (59 %), AudioEngine.h (56 %), MainComponent_Layout.cpp (55 %), MainComponent.cpp (36 %) | se queda (es gusto, no un error) |
+| 37 | detalle |  | f-strings sin hueco e imports sin usar en los bancos | Tests/apk.py:330, Tests/paneles.py:523 y 6 imports | se queda (razon en DECISIONES) |
 
 <details><summary>Arreglo propuesto de cada uno</summary>
 
@@ -677,41 +679,41 @@ Los no verificados se dan por candidatos: la tasa de acierto de los 57 verificad
 |---|---|---|---|---|---|
 | 0 | alta | si | La puerta GTE tiene ataque y cierre invertidos: abre con el tiempo de cierre (120 ms) y cierra con el de ataque (0,5 ms) | Source/Dinamica.h:274 (procesa, suavizado de ganancia) | arreglado (fb718ae) |
 | 1 | alta | si | Un pad disparado con ganancia efectiva 0 (mute, solo de otro pad o gain 0) se queda mudo para siempre aunque se quite el mute o se suba el gain | Source/Voice.h:397 (stepUp = target/fadeIn) y Voice.h:480-498 (retarget); AudioEngine.h:820 (effectiveGain devuelve 0 con mute/solo) | arreglado (fb718ae) |
-| 3 | alta | si | La amplitud por defecto (ancho 1) aplicada a muestras mono crea un filtro peine con 9,5 dB de desequilibrio L/R que cambia de lado cada 50 Hz | Source/Estereo.h (abre: kLadoMono 0.5, kAbreMs 10); MainComponent.cpp:206 (padAnchoUI.fill(1.0f)) y :14830 (setPadAncho(i, 1.0f)) | pendiente |
-| 5 | alta | si | El swing máximo da la mitad de lo que anuncia: 100% = 62,5% del par (MPC: 75%), y 0,667 da 58,3%, no tresillo | Source/AudioEngine.cpp:1507-1509; AudioEngine.h:1499-1500 (kSwingRecto 0.50, kSwingRango 0.25); MainComponent.cpp:2833-2855 | pendiente |
+| 3 | alta | si | La amplitud por defecto (ancho 1) aplicada a muestras mono crea un filtro peine con 9,5 dB de desequilibrio L/R que cambia de lado cada 50 Hz | Source/Estereo.h (abre: kLadoMono 0.5, kAbreMs 10); MainComponent.cpp:206 (padAnchoUI.fill(1.0f)) y :14830 (setPadAncho(i, 1.0f)) | arreglado (e9cf066) |
+| 5 | alta | si | El swing máximo da la mitad de lo que anuncia: 100% = 62,5% del par (MPC: 75%), y 0,667 da 58,3%, no tresillo | Source/AudioEngine.cpp:1507-1509; AudioEngine.h:1499-1500 (kSwingRecto 0.50, kSwingRango 0.25); MainComponent.cpp:2833-2855 | decision |
 | 6 | alta | si | El choke no corta: el pad ahogado suena con su propia suelta (un hat abierto de 600 ms sigue a -5 dB a los 50 ms) | Source/AudioEngine.cpp:476-478 (triggerPad, grupo de choke) | arreglado (fb718ae) |
-| 7 | alta | si | El robo de voz por pad o por la más vieja reutiliza la misma Voice al instante: corte duro con clic (escalón x6,8) | Source/AudioEngine.cpp:710-719 | pendiente |
-| 8 | alta |  | El efecto DUC (ducker LFO) da un escalón en cada vuelta de fase: clic periódico (x14,2) | Source/AudioEngine.cpp:3560-3587 | pendiente |
-| 9 | alta |  | El efecto REP (repeat/stutter) salta sin fundido en cada repetición: clic de x52 sobre la pendiente natural | Source/AudioEngine.cpp:3601-3657 | pendiente |
-| 12 | alta |  | El remuestreo y el rebote en vivo no llevan el bombeo ni el fader de master: lo grabado no es lo que suena | Source/AudioEngine.cpp:3971-4213 (orden: clipper de seguridad 3971-4025 → captura en vivo 4042 → grabar del master 4074 → duck de pad 4119-4 | pendiente |
-| 15 | alta |  | PNG (ping-pong) no hace ping-pong con fuente centrada: ecos idénticos L/R, igual que DLY | Source/AudioEngine.cpp:3844-3891 (`aL = w0 + vR*fb; aR = w1 + vL*fb`) | pendiente |
-| 16 | alta |  | La reverb REV da salida mono con fuente centrada (L-R = 0 exacto) | Source/Fdn.h (mismas longitudes de línea por canal); AudioEngine.cpp:3771 | pendiente |
-| 17 | alta |  | El excitador EXC atenúa los agudos fuertes en lugar de realzarlos (-3,5 dB en la fundamental a 6 kHz) | Source/AudioEngine.cpp:3014-3052 (`y = b + a + fuerza*(sat - a)*4`) | pendiente |
-| 18 | alta |  | Los LFO sincronizados (DUC, TRM, etc.) no se anclan al transporte: su fase depende de cuánto estuvo parado el motor | Source/AudioEngine.cpp:269-270 (único reset de relojSeg/relojPaso, en prepareToPlay) y 1953-1954 (avanzan incluso parado); AudioEngine.h:319 | pendiente |
-| 2 | media | si | Subir el volumen de un pad tras un ataque largo tarda segundos (rampa heredada del ataque) | Source/Voice.h:397 y 480-498 | pendiente |
-| 4 | media | si | El remuestreo (resample) de un pad estéreo centrado se guarda en mono y al reproducirlo sale descentrado (L -9,8 / R -13,1 dB) | Source/AudioEngine.cpp:5347-5382 (finishRecording guarda L==R como 1 canal) + Estereo.h abre | pendiente |
-| 10 | media |  | FRZ (freeze) da un escalón en cada vuelta: el crossfade vuelve a p=0 en lugar de p=cruce | Source/AudioEngine.cpp:3124-3222 | pendiente |
-| 11 | media |  | El duck de pad (bombeo sidechain) salta a la profundidad máxima en una muestra: clic en cada golpe | Source/AudioEngine.cpp:727-728 (`if (slot == duckPad) duckEnv = 1.0f;`) y 4119-4139 | pendiente |
-| 13 | media |  | La exportación no aplica el fader de master y su cabecera dice «exactamente lo que oyes» | Source/Exporter.h (comentario de cabecera; master del usuario no copiado; limitador de seguridad apagado en :452) | pendiente |
-| 14 | media |  | El techo de exportación es de pico de muestra: el true peak llega a -0,6 dBTP (la feria pidió margen por J2 y sigue sin -1 dBTP) | Source/Exporter.h:277-282 (kTecho = 0.8912509f, -1 dBFS sobre el pico de muestra del pase 1) | pendiente |
-| 19 | media |  | El mando MIX de los efectos no tiene rampa: escalón (clic) en la frontera de bloque | Source/AudioEngine.cpp:2137 y 2188 (`const float mix = jlimit(0,1,P(f,2)) * canalSend...`), suma en 2227 | pendiente |
-| 20 | media |  | CHO, FLA y PHA cambian el nivel con mix 1 (+4 dB en graves para CHO, +3,65 dB en 1 kHz para FLA) y TRM baja -3,65 dB | Source/AudioEngine.cpp:2227 (`w[i] = d[i] + mix*w[i]` para inserciones con fxSustituye=false), 2609 (CHO), 2663 (FLA), 2716 (PHA), 2771 (TRM | pendiente |
-| 21 | media |  | El largo de nota (gate del paso) se cuantiza al bloque: con buffer de 512 o 1024 una nota de 1500 muestras dura 1049 (-475 muestras, -32%) | Source/Voice.h:510-514 (cuenta atrás del gate decrementada por llamada de render, no por muestra) | pendiente |
-| 22 | media |  | En reversa, el fade-in queda al final del sonido y el arranque suena a nivel pleno (clic) | Source/Voice.h:575-597 (bordeGain anclado a winStart sin tener en cuenta la dirección) | pendiente |
-| 23 | media |  | Un bucle sin fundidos explícitos se hunde -7,4 dB en cada vuelta por los 3 ms automáticos a cada lado | Source/Voice.h:354-361 | pendiente |
-| 24 | media |  | El cambio de tono sube aliasing audible: +12 st sobre 15 kHz deja la imagen plegada a 18 kHz a -13,7 dBFS (varispeed) y -10,4 dBFS (modo TONO) | Source/Voice.h:67-92 (updateAntiAlias: un solo polo) y 653-798 (camino granular sin filtro AA) | pendiente |
-| 25 | media |  | El compresor CMP no tiene ganancia de compensación: con los valores por defecto baja -8,35 dB | Source/Dinamica.h (sin makeup) | pendiente |
-| 26 | baja |  | El limitador de seguridad de la salida es un clipper (tanh por encima de -0,5 dBFS): distorsión de H3 -17,8 dB e imágenes no armónicas | Source/AudioEngine.cpp:3971-4025 | pendiente |
-| 27 | baja |  | AMB trunca sus reflexiones a 192 kHz: el último eco cae a 170,7 ms en vez de 212,3 ms | Source/AudioEngine.cpp:3799 (ambLine limitado a jmin(32767, fs*0.5)) | pendiente |
-| 28 | baja |  | OCT: el coeficiente del bloqueador de DC (0,0008 por muestra) depende de la frecuencia de muestreo, y la onda cuadrada sin banda limitada genera aliasing | Source/AudioEngine.h (helper octava, zona 1690-1930); AudioEngine.cpp:3328 | pendiente |
-| 29 | baja |  | Los coeficientes del EQ5 cambian de golpe al mover un mando, y una banda que vuelve de «plana» arranca con estado viejo | Source/Eq5.h (cálculo de coeficientes sin interpolación; la banda en estado plano se salta y conserva z1/z2) | pendiente |
-| 30 | baja |  | El 2x de DRV, FLD y BIT deja aliasing de -35,6, -27,2 y -21,7 dB | Source/Sobre2x.h (halfband de 23 coeficientes, factor 2); AudioEngine.cpp:2369-2430 (DRV), 3431 (FLD), 2433 (BIT) | pendiente |
-| 32 | baja |  | Una regla de StressTest depende del reloj y falla de forma intermitente («exportar con AUTO sin carrera») | Tests/StressTest.cpp (zona 4560-4597) | pendiente |
-| 33 | baja |  | Pan de pads estéreo: al centro baja -3 dB (ley de igual potencia sobre balance) y a tope pierde un canal entero | AudioEngine.cpp (pan cos/sin aplicado a cada canal del pad) | pendiente, opinion |
-| 31 | detalle |  | Cada muestra pierde su primera muestra y las 2 últimas (winStart ≥ 1, winEnd ≤ srcLen-2) | Source/Voice.h:277-278 | pendiente |
-| 34 | detalle |  | La FDN de REV tiene baja densidad (4 líneas y 2 difusores): cola granulada con percusión | Source/Fdn.h | pendiente, opinion |
-| 35 | detalle |  | PHA calcula tan() y pow() por muestra (coste estático evitable) | Source/AudioEngine.cpp:2716 (PHA) | pendiente |
-| 36 | detalle |  | Comentarios que contradicen el comportamiento (swing de tresillo, reloj del LFO, rebote en vivo «con el limitador») | MainComponent.cpp:2833-2855 (0,667 «tresillo»); AudioEngine.h:3180 («negras desde que arranco el transporte»); Exporter.h cabecera («exactam | pendiente |
+| 7 | alta | si | El robo de voz por pad o por la más vieja reutiliza la misma Voice al instante: corte duro con clic (escalón x6,8) | Source/AudioEngine.cpp:710-719 | arreglado (e9cf066) |
+| 8 | alta |  | El efecto DUC (ducker LFO) da un escalón en cada vuelta de fase: clic periódico (x14,2) | Source/AudioEngine.cpp:3560-3587 | arreglado (e9cf066) |
+| 9 | alta |  | El efecto REP (repeat/stutter) salta sin fundido en cada repetición: clic de x52 sobre la pendiente natural | Source/AudioEngine.cpp:3601-3657 | arreglado (e9cf066) |
+| 12 | alta |  | El remuestreo y el rebote en vivo no llevan el bombeo ni el fader de master: lo grabado no es lo que suena | Source/AudioEngine.cpp:3971-4213 (orden: clipper de seguridad 3971-4025 → captura en vivo 4042 → grabar del master 4074 → duck de pad 4119-4 | arreglado (e9cf066) |
+| 15 | alta |  | PNG (ping-pong) no hace ping-pong con fuente centrada: ecos idénticos L/R, igual que DLY | Source/AudioEngine.cpp:3844-3891 (`aL = w0 + vR*fb; aR = w1 + vL*fb`) | arreglado (e9cf066) |
+| 16 | alta |  | La reverb REV da salida mono con fuente centrada (L-R = 0 exacto) | Source/Fdn.h (mismas longitudes de línea por canal); AudioEngine.cpp:3771 | arreglado (e9cf066) |
+| 17 | alta |  | El excitador EXC atenúa los agudos fuertes en lugar de realzarlos (-3,5 dB en la fundamental a 6 kHz) | Source/AudioEngine.cpp:3014-3052 (`y = b + a + fuerza*(sat - a)*4`) | decision |
+| 18 | alta |  | Los LFO sincronizados (DUC, TRM, etc.) no se anclan al transporte: su fase depende de cuánto estuvo parado el motor | Source/AudioEngine.cpp:269-270 (único reset de relojSeg/relojPaso, en prepareToPlay) y 1953-1954 (avanzan incluso parado); AudioEngine.h:319 | arreglado (e9cf066) |
+| 2 | media | si | Subir el volumen de un pad tras un ataque largo tarda segundos (rampa heredada del ataque) | Source/Voice.h:397 y 480-498 | arreglado (e9cf066) |
+| 4 | media | si | El remuestreo (resample) de un pad estéreo centrado se guarda en mono y al reproducirlo sale descentrado (L -9,8 / R -13,1 dB) | Source/AudioEngine.cpp:5347-5382 (finishRecording guarda L==R como 1 canal) + Estereo.h abre | arreglado (e9cf066) |
+| 10 | media |  | FRZ (freeze) da un escalón en cada vuelta: el crossfade vuelve a p=0 en lugar de p=cruce | Source/AudioEngine.cpp:3124-3222 | arreglado (e9cf066) |
+| 11 | media |  | El duck de pad (bombeo sidechain) salta a la profundidad máxima en una muestra: clic en cada golpe | Source/AudioEngine.cpp:727-728 (`if (slot == duckPad) duckEnv = 1.0f;`) y 4119-4139 | arreglado (e9cf066) |
+| 13 | media |  | La exportación no aplica el fader de master y su cabecera dice «exactamente lo que oyes» | Source/Exporter.h (comentario de cabecera; master del usuario no copiado; limitador de seguridad apagado en :452) | se queda (razon en DECISIONES) |
+| 14 | media |  | El techo de exportación es de pico de muestra: el true peak llega a -0,6 dBTP (la feria pidió margen por J2 y sigue sin -1 dBTP) | Source/Exporter.h:277-282 (kTecho = 0.8912509f, -1 dBFS sobre el pico de muestra del pase 1) | arreglado (e9cf066) |
+| 19 | media |  | El mando MIX de los efectos no tiene rampa: escalón (clic) en la frontera de bloque | Source/AudioEngine.cpp:2137 y 2188 (`const float mix = jlimit(0,1,P(f,2)) * canalSend...`), suma en 2227 | arreglado (e9cf066) |
+| 20 | media |  | CHO, FLA y PHA cambian el nivel con mix 1 (+4 dB en graves para CHO, +3,65 dB en 1 kHz para FLA) y TRM baja -3,65 dB | Source/AudioEngine.cpp:2227 (`w[i] = d[i] + mix*w[i]` para inserciones con fxSustituye=false), 2609 (CHO), 2663 (FLA), 2716 (PHA), 2771 (TRM | decision |
+| 21 | media |  | El largo de nota (gate del paso) se cuantiza al bloque: con buffer de 512 o 1024 una nota de 1500 muestras dura 1049 (-475 muestras, -32%) | Source/Voice.h:510-514 (cuenta atrás del gate decrementada por llamada de render, no por muestra) | arreglado (e9cf066) |
+| 22 | media |  | En reversa, el fade-in queda al final del sonido y el arranque suena a nivel pleno (clic) | Source/Voice.h:575-597 (bordeGain anclado a winStart sin tener en cuenta la dirección) | arreglado (e9cf066) |
+| 23 | media |  | Un bucle sin fundidos explícitos se hunde -7,4 dB en cada vuelta por los 3 ms automáticos a cada lado | Source/Voice.h:354-361 | arreglado (e9cf066) |
+| 24 | media |  | El cambio de tono sube aliasing audible: +12 st sobre 15 kHz deja la imagen plegada a 18 kHz a -13,7 dBFS (varispeed) y -10,4 dBFS (modo TONO) | Source/Voice.h:67-92 (updateAntiAlias: un solo polo) y 653-798 (camino granular sin filtro AA) | se queda (razon en DECISIONES) |
+| 25 | media |  | El compresor CMP no tiene ganancia de compensación: con los valores por defecto baja -8,35 dB | Source/Dinamica.h (sin makeup) | decision |
+| 26 | baja |  | El limitador de seguridad de la salida es un clipper (tanh por encima de -0,5 dBFS): distorsión de H3 -17,8 dB e imágenes no armónicas | Source/AudioEngine.cpp:3971-4025 | se queda (razon en DECISIONES) |
+| 27 | baja |  | AMB trunca sus reflexiones a 192 kHz: el último eco cae a 170,7 ms en vez de 212,3 ms | Source/AudioEngine.cpp:3799 (ambLine limitado a jmin(32767, fs*0.5)) | se queda (razon en DECISIONES) |
+| 28 | baja |  | OCT: el coeficiente del bloqueador de DC (0,0008 por muestra) depende de la frecuencia de muestreo, y la onda cuadrada sin banda limitada genera aliasing | Source/AudioEngine.h (helper octava, zona 1690-1930); AudioEngine.cpp:3328 | arreglado (e9cf066) |
+| 29 | baja |  | Los coeficientes del EQ5 cambian de golpe al mover un mando, y una banda que vuelve de «plana» arranca con estado viejo | Source/Eq5.h (cálculo de coeficientes sin interpolación; la banda en estado plano se salta y conserva z1/z2) | arreglado (e9cf066) |
+| 30 | baja |  | El 2x de DRV, FLD y BIT deja aliasing de -35,6, -27,2 y -21,7 dB | Source/Sobre2x.h (halfband de 23 coeficientes, factor 2); AudioEngine.cpp:2369-2430 (DRV), 3431 (FLD), 2433 (BIT) | se queda (razon en DECISIONES) |
+| 32 | baja |  | Una regla de StressTest depende del reloj y falla de forma intermitente («exportar con AUTO sin carrera») | Tests/StressTest.cpp (zona 4560-4597) | arreglado (e9cf066) |
+| 33 | baja |  | Pan de pads estéreo: al centro baja -3 dB (ley de igual potencia sobre balance) y a tope pierde un canal entero | AudioEngine.cpp (pan cos/sin aplicado a cada canal del pad) | decision |
+| 31 | detalle |  | Cada muestra pierde su primera muestra y las 2 últimas (winStart ≥ 1, winEnd ≤ srcLen-2) | Source/Voice.h:277-278 | se queda (razon en DECISIONES) |
+| 34 | detalle |  | La FDN de REV tiene baja densidad (4 líneas y 2 difusores): cola granulada con percusión | Source/Fdn.h | se queda (razon en DECISIONES) |
+| 35 | detalle |  | PHA calcula tan() y pow() por muestra (coste estático evitable) | Source/AudioEngine.cpp:2716 (PHA) | se queda (razon en DECISIONES) |
+| 36 | detalle |  | Comentarios que contradicen el comportamiento (swing de tresillo, reloj del LFO, rebote en vivo «con el limitador») | MainComponent.cpp:2833-2855 (0,667 «tresillo»); AudioEngine.h:3180 («negras desde que arranco el transporte»); Exporter.h cabecera («exactam | arreglado (e9cf066) |
 
 <details><summary>Arreglo propuesto de cada uno</summary>
 
@@ -772,49 +774,49 @@ Los no verificados se dan por candidatos: la tasa de acierto de los 57 verificad
 |---|---|---|---|---|---|
 | 0 | alta | si | ATAQUE, CAIDA e INICIO de la tira del paso no tienen fila en la tabla: salen sin tilde y sin traducir | Source/MainComponent_Layout.cpp:7646; pintado en Source/MainComponent_Paint.cpp:2880 | arreglado (7499333) |
 | 1 | alta | si | El bloqueo de corte del filtro usa la clave «CORTE» de cortar selección: en inglés dice CUT y en chino 切断 | Source/MainComponent_Layout.cpp:7634; Source/Lang.cpp:451 frente a 297 | arreglado (7499333) |
-| 2 | alta | si | La barra de estado enseña líneas crudas de la bitácora: español sin tildes e identificadores internos en todos los idiomas | Source/MainComponent.cpp:21457-21467; formato en Source/Bitacora.h:175, 240, 265-277 | pendiente |
-| 3 | alta | si | Los nombres de los presets de efecto están en español y no se traducen; además hay dos sin tilde (AVION, MAS GOLPE) | Source/FxPresets.inc:44-200 (CIERRA, TAPA, TELÉFONO, SE VA, GOLPE…); FxPresets.h:68 'DEFECTO'; FxPresets.inc:131 y 180 | pendiente, opinion |
-| 4 | alta | si | Bidi árabe: una cadena que empieza por palabra latina toma dirección LTR y la palabra latina se va al otro extremo | Source/Lang.cpp:1074 (REC …) y todas las celdas ar que empiezan por AUTO, PACK, TAP, XY, LOAD, MIX… | pendiente |
-| 6 | alta |  | Árabe: PRESETS/PRESET y AJUSTES comparten «إعداد» | Source/Lang.cpp:98, 104; 1058, 1066 | pendiente |
-| 7 | alta |  | Árabe: REMUESTREAR y REHACER son la misma palabra «إعادة» | Source/Lang.cpp:771 frente a 30 | pendiente |
-| 10 | alta |  | Árabe: términos técnicos traducidos con otro sentido (fader, metrónomo, semitonos, semicorchea, compás) | Source/Lang.cpp:894 (مزلاج), 950 (المسرّع), 1656 (أنصاف), 1845 (سُداسية عشرية), 768 (تنازلي / الميزان) | pendiente |
-| 11 | alta |  | Árabe: el mismo concepto con varios nombres (pad, mezclador, rack, ranura, efecto, nota, carcasa, solo, bloque) | Source/Lang.cpp, columna ar (pad: 107 y 2023/2025; ranura: 1390; efecto: 2079, 2189; bloque: 1446; carcasa frente a envolvente: 946, 1187, 1 | pendiente |
-| 15 | alta |  | Chino: «patrón» con cinco términos, y PATRONES choca con SEC | Source/Lang.cpp, columna zh; 2287 frente a 20 | pendiente |
-| 16 | alta |  | Chino: banco, kit, proyecto, pad, master y biblioteca con dos o más nombres | Source/Lang.cpp, columna zh: 1594 (BANCO=乐句库), 1334 (音垫组), 1672 (音色库), 1776 (PROYECTOS=工程), 2023/2025 (打击垫), 2180 (MASTER=总输出) | pendiente |
-| 5 | media | si | RTL en AJUSTES: el rótulo pasa a la derecha pero las fichas siguen en orden LTR y se leen al revés | Pestaña AJUSTES (ficha set), filas CUENTA y TOMAS; caja de info AUDIO/EQUIPO | pendiente |
-| 8 | media |  | Árabe: preset traducido como «النمط» (patrón) en dos frases | Source/Lang.cpp:1155, 1159 | pendiente |
-| 9 | media |  | Árabe: «fuera» (barrido apagado) traducido como «خارج», que significa «afuera» | Source/Lang.cpp:842; visible bajo BARRIDO en la cara | pendiente |
-| 12 | media |  | Árabe: «dB» y «ms» traducidos o truncados, contra la norma de Lang.h | Source/Lang.cpp: 6 celdas con «ديسيبل» frente a 655 («dB»); 2354, 2355, 2360 («مللي») | pendiente |
-| 13 | media |  | Árabe: TEMPO, RELOJ, BUFER, QUITAR RUIDO, RELEASE y SONIDO con palabras de otro sentido o incoherentes | Source/Lang.cpp:1592 (TEMPO), 1090, 2301 (RELOJ), 2300 (BUFER), 454 frente a 590, 295 frente a 860, 2124 | pendiente |
-| 14 | media |  | Árabe: plurales mal concordados con el número («18 فصول», «%1 نغمات») | Source/Lang.cpp:371 y celdas con «%1 ملفات»; título del manual | pendiente |
-| 17 | media |  | Chino: palabras que chocan o no dicen lo que hacen (CADENA, RECORTE/RECORTAR, TAP/GOLPES, PASOS, REC/TOMAS/GRABAR MIC) | Source/Lang.cpp:1283, 275 y 459, 1593, 1271, 25 / 1612 / 761 | pendiente |
-| 18 | media |  | Chino: el botón y la guía usan palabras distintas para lo mismo (BOMBEO, CUADRAR, GRABAR MIC, CHOKE) | Source/Lang.cpp:446 frente a la guía 934/946; 265 frente a la guía; 761 frente a 986 | pendiente |
-| 20 | media |  | Inglés: la pestaña se llama SETUP en unos textos y SETTINGS en otros | Source/Lang.cpp:23, 705, 900, 906 (SETUP) frente a 562, 962, 1349 (SETTINGS) | pendiente |
-| 21 | media |  | Inglés: el botón y la guía usan palabras distintas (STEMS/TRACKS, SLICES/PIECES, DUCK/PUMP, TONE/PITCH, QUANT/QUANTIZE, MIC REC/REC MIC, RECORD/REC, ZOOM/magnifier) | Source/Lang.cpp:2181 frente a 781, 2221 y 1454; 1736; 446 frente a 934/946; 440 frente a 946; 265; 761 frente a 986; 766 frente a 994; 1300  | pendiente |
-| 24 | media |  | El chip OFF de CUENTA sale «NO» en español, pero la guía dice «de OFF a dos compases» | Source/MainComponent.cpp:893-896; Source/Lang.cpp:811 y 903 | pendiente |
-| 25 | media |  | Español: CAÍDA vale a la vez para RELEASE y DECAY, y SOLTAR/SUELTA también son RELEASE | Source/Lang.cpp:295, 860, 2245 (RELEASE) frente a 1185 (DECAY) | pendiente |
-| 26 | media |  | Español: FUERZA significa AMOUNT y también velocidad, y la guía no cita las etiquetas reales del paso | Source/Lang.cpp:1648, 1409, 1550; etiquetas en Source/MainComponent_Layout.cpp:7630-7634 | pendiente |
-| 27 | media |  | Español: la ficha del pad se llama «ficha» o «sus ajustes», y AJUSTES es también la pestaña | Source/Lang.cpp:174, 1564 | pendiente |
-| 32 | media |  | Español: mensaje críptico «Tocando solo sales %1 ms» | Source/Lang.cpp:2360 | pendiente |
-| 35 | media |  | La guía dice zoom «hasta x64» y el código llega a x128 | Source/Lang.cpp:572; Source/WaveformDisplay.h:187 y 202 | pendiente |
-| 36 | media |  | La ayuda de exportar dice WAV aunque esté elegido OGG, y lleva doble espacio | Source/MainComponent_Paint.cpp:1312; Source/MainComponent.cpp:2023 (exportOgg) | pendiente |
-| 37 | media |  | Nombres por defecto sin traducir: PROYECTO n, TOMA n, SIN NOMBRE | Source/MainComponent.cpp:1083, 21560, 21725; Source/ProjectStore.h:383 | pendiente |
-| 44 | media |  | Tests/lang.py no ve las claves que llegan por variable | Tests/lang.py | pendiente |
-| 19 | baja |  | Chino: «%1 en %2» traducido como «%1 个，位于 %2» | Source/Lang.cpp, fila «%1 en %2» | pendiente, opinion |
-| 22 | baja |  | Inglés: modismo inventado y mayúscula inicial incoherente | Source/Lang.cpp:569; 266, 268, 283, 285, 447, 449, 460, 464, 468, 472, 483, 486, 492, 504, 506, 710-714, 789, 791 | pendiente |
-| 28 | baja |  | Español: «maestro» en una frase frente a MASTER en todo lo demás | Source/Lang.cpp:894 | pendiente |
-| 29 | baja |  | Español: la pestaña PRUEBAS tiene dentro un botón PRUEBA, y CUADRAR no es una prueba | Source/Lang.cpp:52 (PRUEBAS) y fila PRUEBA | pendiente, opinion |
-| 30 | baja |  | Español: «¿BORRA TODO?» frente a «¿BORRAR %1?», «SACARLO» frente a «SÁCALO», y comillas rectas mezcladas con «» | Source/Lang.cpp:1803; 1346 frente a 1523; 1815-1829 | pendiente |
-| 38 | baja |  | La onda pinta STEREO/MONO y unidades sin T(), aunque la tabla tiene ESTÉREO | Source/WaveformDisplay.h:59-62; Source/Lang.cpp:796 | pendiente |
-| 39 | baja |  | El detalle de carga «2ch 44100Hz» va pegado y sin traducir | Source/SampleLoader.cpp:195-196 | pendiente |
-| 40 | baja |  | Unidades con formato incoherente en el medidor: «-12dB» sin espacio y «BPM» frente a «bpm»; «LIM» suelto | Source/SpectrumDisplay.h:629, 635, 467, 323; MainComponent.cpp:2424; Layout:7555 | pendiente |
-| 42 | baja |  | Accesibilidad: títulos de componente sin traducir (setTitle("Pad "+n), ST/MO) | Source/MainComponent.cpp:9936, 17350 | pendiente |
-| 43 | baja |  | El título de exportar MIDI pega las palabras: «MIDIPATTERN 1PAD A01» | Ficha midf (título de la ficha de exportar MIDI) | pendiente |
-| 23 | detalle |  | Inglés: comillas españolas «+» dentro de texto inglés, y una clave inglesa que no dice lo mismo que el español | Source/Lang.cpp:1390, 797 | pendiente |
-| 31 | detalle |  | Español: «MANUAL» frente a «GUÍA», y la fila MANUAL no tiene cliente | Source/Lang.cpp:1579 frente a 873 | pendiente |
-| 33 | detalle |  | Español: «renderizando...» es spanglish, y los tres puntos van como caracteres sueltos | Source/Lang.cpp:2183 | pendiente, opinion |
-| 34 | detalle |  | Español: mayúsculas mezcladas en avisos del mismo tipo («sin dispositivo de audio» frente a «SIN AUDIO») | Ficha set; filas de Lang.cpp con «sin dispositivo de audio» y «SIN AUDIO» | pendiente |
-| 41 | detalle |  | Porcentaje con y sin espacio en la misma ficha: «0 %» frente a «100%» | Ficha del pad (pads); valores de RESON/ANCHO y GOLPE | pendiente |
+| 2 | alta | si | La barra de estado enseña líneas crudas de la bitácora: español sin tildes e identificadores internos en todos los idiomas | Source/MainComponent.cpp:21457-21467; formato en Source/Bitacora.h:175, 240, 265-277 | arreglado (e9cf066) |
+| 3 | alta | si | Los nombres de los presets de efecto están en español y no se traducen; además hay dos sin tilde (AVION, MAS GOLPE) | Source/FxPresets.inc:44-200 (CIERRA, TAPA, TELÉFONO, SE VA, GOLPE…); FxPresets.h:68 'DEFECTO'; FxPresets.inc:131 y 180 | arreglado (e9cf066) |
+| 4 | alta | si | Bidi árabe: una cadena que empieza por palabra latina toma dirección LTR y la palabra latina se va al otro extremo | Source/Lang.cpp:1074 (REC …) y todas las celdas ar que empiezan por AUTO, PACK, TAP, XY, LOAD, MIX… | arreglado (e9cf066) |
+| 6 | alta |  | Árabe: PRESETS/PRESET y AJUSTES comparten «إعداد» | Source/Lang.cpp:98, 104; 1058, 1066 | arreglado (e9cf066) |
+| 7 | alta |  | Árabe: REMUESTREAR y REHACER son la misma palabra «إعادة» | Source/Lang.cpp:771 frente a 30 | arreglado (e9cf066) |
+| 10 | alta |  | Árabe: términos técnicos traducidos con otro sentido (fader, metrónomo, semitonos, semicorchea, compás) | Source/Lang.cpp:894 (مزلاج), 950 (المسرّع), 1656 (أنصاف), 1845 (سُداسية عشرية), 768 (تنازلي / الميزان) | arreglado (e9cf066) |
+| 11 | alta |  | Árabe: el mismo concepto con varios nombres (pad, mezclador, rack, ranura, efecto, nota, carcasa, solo, bloque) | Source/Lang.cpp, columna ar (pad: 107 y 2023/2025; ranura: 1390; efecto: 2079, 2189; bloque: 1446; carcasa frente a envolvente: 946, 1187, 1 | arreglado (e9cf066) |
+| 15 | alta |  | Chino: «patrón» con cinco términos, y PATRONES choca con SEC | Source/Lang.cpp, columna zh; 2287 frente a 20 | arreglado (e9cf066) |
+| 16 | alta |  | Chino: banco, kit, proyecto, pad, master y biblioteca con dos o más nombres | Source/Lang.cpp, columna zh: 1594 (BANCO=乐句库), 1334 (音垫组), 1672 (音色库), 1776 (PROYECTOS=工程), 2023/2025 (打击垫), 2180 (MASTER=总输出) | arreglado (e9cf066) |
+| 5 | media | si | RTL en AJUSTES: el rótulo pasa a la derecha pero las fichas siguen en orden LTR y se leen al revés | Pestaña AJUSTES (ficha set), filas CUENTA y TOMAS; caja de info AUDIO/EQUIPO | arreglado (e9cf066) |
+| 8 | media |  | Árabe: preset traducido como «النمط» (patrón) en dos frases | Source/Lang.cpp:1155, 1159 | arreglado (e9cf066) |
+| 9 | media |  | Árabe: «fuera» (barrido apagado) traducido como «خارج», que significa «afuera» | Source/Lang.cpp:842; visible bajo BARRIDO en la cara | arreglado (e9cf066) |
+| 12 | media |  | Árabe: «dB» y «ms» traducidos o truncados, contra la norma de Lang.h | Source/Lang.cpp: 6 celdas con «ديسيبل» frente a 655 («dB»); 2354, 2355, 2360 («مللي») | arreglado (e9cf066) |
+| 13 | media |  | Árabe: TEMPO, RELOJ, BUFER, QUITAR RUIDO, RELEASE y SONIDO con palabras de otro sentido o incoherentes | Source/Lang.cpp:1592 (TEMPO), 1090, 2301 (RELOJ), 2300 (BUFER), 454 frente a 590, 295 frente a 860, 2124 | arreglado (e9cf066) |
+| 14 | media |  | Árabe: plurales mal concordados con el número («18 فصول», «%1 نغمات») | Source/Lang.cpp:371 y celdas con «%1 ملفات»; título del manual | arreglado (e9cf066) |
+| 17 | media |  | Chino: palabras que chocan o no dicen lo que hacen (CADENA, RECORTE/RECORTAR, TAP/GOLPES, PASOS, REC/TOMAS/GRABAR MIC) | Source/Lang.cpp:1283, 275 y 459, 1593, 1271, 25 / 1612 / 761 | arreglado (e9cf066) |
+| 18 | media |  | Chino: el botón y la guía usan palabras distintas para lo mismo (BOMBEO, CUADRAR, GRABAR MIC, CHOKE) | Source/Lang.cpp:446 frente a la guía 934/946; 265 frente a la guía; 761 frente a 986 | arreglado (e9cf066) |
+| 20 | media |  | Inglés: la pestaña se llama SETUP en unos textos y SETTINGS en otros | Source/Lang.cpp:23, 705, 900, 906 (SETUP) frente a 562, 962, 1349 (SETTINGS) | arreglado (e9cf066) |
+| 21 | media |  | Inglés: el botón y la guía usan palabras distintas (STEMS/TRACKS, SLICES/PIECES, DUCK/PUMP, TONE/PITCH, QUANT/QUANTIZE, MIC REC/REC MIC, RECORD/REC, ZOOM/magnifier) | Source/Lang.cpp:2181 frente a 781, 2221 y 1454; 1736; 446 frente a 934/946; 440 frente a 946; 265; 761 frente a 986; 766 frente a 994; 1300  | arreglado (e9cf066) |
+| 24 | media |  | El chip OFF de CUENTA sale «NO» en español, pero la guía dice «de OFF a dos compases» | Source/MainComponent.cpp:893-896; Source/Lang.cpp:811 y 903 | arreglado (e9cf066) |
+| 25 | media |  | Español: CAÍDA vale a la vez para RELEASE y DECAY, y SOLTAR/SUELTA también son RELEASE | Source/Lang.cpp:295, 860, 2245 (RELEASE) frente a 1185 (DECAY) | arreglado (e9cf066) |
+| 26 | media |  | Español: FUERZA significa AMOUNT y también velocidad, y la guía no cita las etiquetas reales del paso | Source/Lang.cpp:1648, 1409, 1550; etiquetas en Source/MainComponent_Layout.cpp:7630-7634 | arreglado (e9cf066) |
+| 27 | media |  | Español: la ficha del pad se llama «ficha» o «sus ajustes», y AJUSTES es también la pestaña | Source/Lang.cpp:174, 1564 | arreglado (e9cf066) |
+| 32 | media |  | Español: mensaje críptico «Tocando solo sales %1 ms» | Source/Lang.cpp:2360 | arreglado (e9cf066) |
+| 35 | media |  | La guía dice zoom «hasta x64» y el código llega a x128 | Source/Lang.cpp:572; Source/WaveformDisplay.h:187 y 202 | arreglado (e9cf066) |
+| 36 | media |  | La ayuda de exportar dice WAV aunque esté elegido OGG, y lleva doble espacio | Source/MainComponent_Paint.cpp:1312; Source/MainComponent.cpp:2023 (exportOgg) | arreglado (e9cf066) |
+| 37 | media |  | Nombres por defecto sin traducir: PROYECTO n, TOMA n, SIN NOMBRE | Source/MainComponent.cpp:1083, 21560, 21725; Source/ProjectStore.h:383 | arreglado (e9cf066) |
+| 44 | media |  | Tests/lang.py no ve las claves que llegan por variable | Tests/lang.py | arreglado (e9cf066) |
+| 19 | baja |  | Chino: «%1 en %2» traducido como «%1 个，位于 %2» | Source/Lang.cpp, fila «%1 en %2» | arreglado (e9cf066) |
+| 22 | baja |  | Inglés: modismo inventado y mayúscula inicial incoherente | Source/Lang.cpp:569; 266, 268, 283, 285, 447, 449, 460, 464, 468, 472, 483, 486, 492, 504, 506, 710-714, 789, 791 | arreglado (e9cf066) |
+| 28 | baja |  | Español: «maestro» en una frase frente a MASTER en todo lo demás | Source/Lang.cpp:894 | arreglado (e9cf066) |
+| 29 | baja |  | Español: la pestaña PRUEBAS tiene dentro un botón PRUEBA, y CUADRAR no es una prueba | Source/Lang.cpp:52 (PRUEBAS) y fila PRUEBA | se queda (es gusto, no un error) |
+| 30 | baja |  | Español: «¿BORRA TODO?» frente a «¿BORRAR %1?», «SACARLO» frente a «SÁCALO», y comillas rectas mezcladas con «» | Source/Lang.cpp:1803; 1346 frente a 1523; 1815-1829 | arreglado (e9cf066) |
+| 38 | baja |  | La onda pinta STEREO/MONO y unidades sin T(), aunque la tabla tiene ESTÉREO | Source/WaveformDisplay.h:59-62; Source/Lang.cpp:796 | arreglado (e9cf066) |
+| 39 | baja |  | El detalle de carga «2ch 44100Hz» va pegado y sin traducir | Source/SampleLoader.cpp:195-196 | arreglado (e9cf066) |
+| 40 | baja |  | Unidades con formato incoherente en el medidor: «-12dB» sin espacio y «BPM» frente a «bpm»; «LIM» suelto | Source/SpectrumDisplay.h:629, 635, 467, 323; MainComponent.cpp:2424; Layout:7555 | arreglado (e9cf066) |
+| 42 | baja |  | Accesibilidad: títulos de componente sin traducir (setTitle("Pad "+n), ST/MO) | Source/MainComponent.cpp:9936, 17350 | arreglado (e9cf066) |
+| 43 | baja |  | El título de exportar MIDI pega las palabras: «MIDIPATTERN 1PAD A01» | Ficha midf (título de la ficha de exportar MIDI) | arreglado (e9cf066) |
+| 23 | detalle |  | Inglés: comillas españolas «+» dentro de texto inglés, y una clave inglesa que no dice lo mismo que el español | Source/Lang.cpp:1390, 797 | arreglado (e9cf066) |
+| 31 | detalle |  | Español: «MANUAL» frente a «GUÍA», y la fila MANUAL no tiene cliente | Source/Lang.cpp:1579 frente a 873 | arreglado (e9cf066) |
+| 33 | detalle |  | Español: «renderizando...» es spanglish, y los tres puntos van como caracteres sueltos | Source/Lang.cpp:2183 | arreglado (e9cf066) |
+| 34 | detalle |  | Español: mayúsculas mezcladas en avisos del mismo tipo («sin dispositivo de audio» frente a «SIN AUDIO») | Ficha set; filas de Lang.cpp con «sin dispositivo de audio» y «SIN AUDIO» | se queda (es gusto, no un error) |
+| 41 | detalle |  | Porcentaje con y sin espacio en la misma ficha: «0 %» frente a «100%» | Ficha del pad (pads); valores de RESON/ANCHO y GOLPE | arreglado (e9cf066) |
 
 <details><summary>Arreglo propuesto de cada uno</summary>
 
@@ -887,32 +889,32 @@ Los no verificados se dan por candidatos: la tasa de acierto de los 57 verificad
 
 | # | gravedad | v | hallazgo | donde | estado |
 |---|---|---|---|---|---|
-| 0 | alta | si | En Android 16 el botón/gesto ATRÁS nunca llega a la app: el gesto predictivo se traga cierraLoDeArriba | AndroidManifest generado (paso Python build-apk.yml:233-344); Source/Main.cpp:1017 backButtonPressed; JUCE ComponentPeerView.java:411 | pendiente |
-| 1 | alta | si | configChanges incompleto: cambiar tamaño de letra, idioma, densidad o pantalla mata el proceso (JUCE hace System.exit al recrear) | AndroidManifest generado (activity configChanges=0xff0); JUCE juce_Messaging_android.cpp:192-203 (onActivityDestroyed -> System.exit(0)); ju | pendiente |
-| 2 | alta | si | La biblioteca de proyectos acaba en Android/data y se borra al desinstalar; el cambio de clave previsto obligará a desinstalar | Source/ProjectStore.h:1-160 (canReallyWriteInto, cascada Music/ZATI -> externalFilesDir/ZATI); Source/AppStorage.cpp (getExternalFilesDir(nu | pendiente |
+| 0 | alta | si | En Android 16 el botón/gesto ATRÁS nunca llega a la app: el gesto predictivo se traga cierraLoDeArriba | AndroidManifest generado (paso Python build-apk.yml:233-344); Source/Main.cpp:1017 backButtonPressed; JUCE ComponentPeerView.java:411 | arreglado (e9cf066) |
+| 1 | alta | si | configChanges incompleto: cambiar tamaño de letra, idioma, densidad o pantalla mata el proceso (JUCE hace System.exit al recrear) | AndroidManifest generado (activity configChanges=0xff0); JUCE juce_Messaging_android.cpp:192-203 (onActivityDestroyed -> System.exit(0)); ju | arreglado (e9cf066) |
+| 2 | alta | si | La biblioteca de proyectos acaba en Android/data y se borra al desinstalar; el cambio de clave previsto obligará a desinstalar | Source/ProjectStore.h:1-160 (canReallyWriteInto, cascada Music/ZATI -> externalFilesDir/ZATI); Source/AppStorage.cpp (getExternalFilesDir(nu | arreglado (e9cf066) |
 | 3 | alta | si | Exportar MIDI nunca publica el .mid y además barre wav/ogg sueltos y pisa la URI de compartir | Source/MainComponent.cpp:20560-20587 (exportación MIDI) y 18315-18358 (publicarExport) | arreglado (7499333) |
-| 4 | media | si | ATRÁS en la raíz llama a finish() y JUCE mata el proceso: cada vuelta es un arranque en frío (y el comentario dice lo contrario) | Source/MainComponent.cpp:8816-8833 (cierraLoDeArriba devuelve false en la raíz); MainComponent.cpp:20946 comentario de appSuspended; JUCE ju | pendiente |
-| 5 | media | si | El rebote en vivo no se cierra al pasar a segundo plano ni al perder el foco: WAV con cabecera rota si el proceso muere, y sin COMPARTIR | Source/MainComponent.cpp:18213-18305 (rebote en vivo), 20946-20979 (appSuspended), 21028-21130 (audioFocusLost); Source/Exporter.h:672-760 ( | pendiente |
-| 6 | media | si | Insets incompletos: sin recorte de pantalla (notch) en apaisado, sin insets en API<35 y viejos hasta 2 s tras rotar | Source/SystemInsets.cpp (solo API>=35, solo WindowInsets.Type.systemBars()); MainComponent.cpp:5079, 12015 (refreshSystemInsets, cada kSyncS | pendiente |
-| 7 | media | si | Iconos de la barra de estado blancos sobre carcasas claras (PAPEL, ACERO): no se ajusta la apariencia de las barras | Tema de arranque (build-apk.yml paso de tema, parent Theme.Material.Light.NoActionBar sin windowLightStatusBar); sin llamadas a setSystemBar | pendiente |
-| 8 | media | si | Splash de Android 12+ recorta en círculo el icono a sangre; ci/splash.png se genera pero nunca se usa | Source/StoreArt.h:1005-1030 (splashIcon); build-apk.yml paso de tema (sin windowSplashScreenAnimatedIcon) | pendiente |
-| 9 | media | si | Icono del lanzador no adaptativo y PNGs 8-10 veces más grandes de lo necesario | Zati.jucer (icono), salida del exportador: res/drawable-ldpi/mdpi/hdpi/xhdpi/icon.png | pendiente |
-| 10 | media | si | libjuce_jni.so exporta 28.723 símbolos: ~4 MB de tablas y relocaciones que no hacen falta | Zati.jucer extraLinkerFlags / extraCompilerFlags (sin -fvisibility=hidden ni --gc-sections) | pendiente |
-| 12 | media | si | El AAB se firma con jarsigner encima de una firma de depuración y sin secretos se publica igual como 'AAB for Play' | .github/workflows/build-apk.yml:517-531 (firma AAB) y 484-515 (comprobación de huella solo del APK); paso de release | pendiente |
-| 11 | baja | si | El código de banco/auditoría viaja dentro de la release (91 funciones, 312 KB, 88 cadenas ZATI_) | Source/MainComponent_Audit.cpp (12.001 líneas), Source/UiAudit.h (1.832 líneas; enabled() con getenv en cada llamada) | pendiente |
-| 13 | baja |  | versionCode = GITHUB_RUN_NUMBER: se reinicia si se migra el repo o se renombra el workflow | .github/workflows/build-apk.yml:154-169 | pendiente |
-| 14 | baja |  | versionName fijo en 1.0.0 en todas las builds | Zati.jucer (version="1.0.0"); Source/Main.cpp:154 | pendiente |
-| 15 | baja |  | Zati-debug.apk se publica con el mismo paquete, firma y versionCode que la release | .github/workflows/build-apk.yml (release apk-latest) | pendiente |
-| 16 | baja |  | Permiso de micrófono denegado para siempre: solo un aviso, sin camino a Ajustes | Source/MainComponent.cpp:16928-16935, 19121-19127, 21636; ensureStoragePermission 12630-12662 | pendiente |
-| 17 | baja |  | Foco de audio con la API obsoleta y lambda que captura this en callAsync | Source/AudioFocus.cpp (requestAudioFocus(listener, STREAM_MUSIC, AUDIOFOCUS_GAIN)) | pendiente |
-| 18 | baja |  | porAltavoz no reconoce salidas de línea, auxiliar, USB ni dock: el monitor se apaga y pide cascos | Source/AudioFocus.cpp (porAltavoz); MainComponent.cpp:17741 (aplicaMonitor) | pendiente |
-| 19 | baja |  | Faltan uses-feature con required=false para micrófono y MIDI | AndroidManifest generado (paso Python build-apk.yml:233-344) | pendiente |
-| 20 | baja |  | MIDI sin detección en caliente y emparejado por nombre | Source/MidiIo.h | pendiente |
-| 21 | baja |  | No se suben símbolos nativos de depuración para Play Console | build-apk.yml / gradle generado (sin ndk.debugSymbolLevel) | pendiente |
-| 22 | baja |  | PRIVACY.md no coincide con lo que hace la app | PRIVACY.md | pendiente |
-| 23 | detalle |  | Título del selector de compartir 'ZATI' fijo y sin traducir | Source/MediaStore.cpp (Intent.createChooser(intent, "ZATI")) | pendiente |
-| 24 | detalle |  | Atributos muertos en Zati.jucer que aparentan configurar cosas que no se aplican | Zati.jucer (exportador ANDROIDSTUDIO) | pendiente |
-| 25 | detalle |  | hardwareAccelerated=false en la aplicación | AndroidManifest generado (<application android:hardwareAccelerated="false">) | pendiente, opinion |
+| 4 | media | si | ATRÁS en la raíz llama a finish() y JUCE mata el proceso: cada vuelta es un arranque en frío (y el comentario dice lo contrario) | Source/MainComponent.cpp:8816-8833 (cierraLoDeArriba devuelve false en la raíz); MainComponent.cpp:20946 comentario de appSuspended; JUCE ju | arreglado (e9cf066) |
+| 5 | media | si | El rebote en vivo no se cierra al pasar a segundo plano ni al perder el foco: WAV con cabecera rota si el proceso muere, y sin COMPARTIR | Source/MainComponent.cpp:18213-18305 (rebote en vivo), 20946-20979 (appSuspended), 21028-21130 (audioFocusLost); Source/Exporter.h:672-760 ( | arreglado (e9cf066) |
+| 6 | media | si | Insets incompletos: sin recorte de pantalla (notch) en apaisado, sin insets en API<35 y viejos hasta 2 s tras rotar | Source/SystemInsets.cpp (solo API>=35, solo WindowInsets.Type.systemBars()); MainComponent.cpp:5079, 12015 (refreshSystemInsets, cada kSyncS | arreglado (e9cf066) |
+| 7 | media | si | Iconos de la barra de estado blancos sobre carcasas claras (PAPEL, ACERO): no se ajusta la apariencia de las barras | Tema de arranque (build-apk.yml paso de tema, parent Theme.Material.Light.NoActionBar sin windowLightStatusBar); sin llamadas a setSystemBar | arreglado (e9cf066) |
+| 8 | media | si | Splash de Android 12+ recorta en círculo el icono a sangre; ci/splash.png se genera pero nunca se usa | Source/StoreArt.h:1005-1030 (splashIcon); build-apk.yml paso de tema (sin windowSplashScreenAnimatedIcon) | arreglado (e9cf066) |
+| 9 | media | si | Icono del lanzador no adaptativo y PNGs 8-10 veces más grandes de lo necesario | Zati.jucer (icono), salida del exportador: res/drawable-ldpi/mdpi/hdpi/xhdpi/icon.png | arreglado (e9cf066) |
+| 10 | media | si | libjuce_jni.so exporta 28.723 símbolos: ~4 MB de tablas y relocaciones que no hacen falta | Zati.jucer extraLinkerFlags / extraCompilerFlags (sin -fvisibility=hidden ni --gc-sections) | arreglado (e9cf066) |
+| 12 | media | si | El AAB se firma con jarsigner encima de una firma de depuración y sin secretos se publica igual como 'AAB for Play' | .github/workflows/build-apk.yml:517-531 (firma AAB) y 484-515 (comprobación de huella solo del APK); paso de release | arreglado (e9cf066) |
+| 11 | baja | si | El código de banco/auditoría viaja dentro de la release (91 funciones, 312 KB, 88 cadenas ZATI_) | Source/MainComponent_Audit.cpp (12.001 líneas), Source/UiAudit.h (1.832 líneas; enabled() con getenv en cada llamada) | se queda (razon en DECISIONES) |
+| 13 | baja |  | versionCode = GITHUB_RUN_NUMBER: se reinicia si se migra el repo o se renombra el workflow | .github/workflows/build-apk.yml:154-169 | se queda (razon en DECISIONES) |
+| 14 | baja |  | versionName fijo en 1.0.0 en todas las builds | Zati.jucer (version="1.0.0"); Source/Main.cpp:154 | se queda (razon en DECISIONES) |
+| 15 | baja |  | Zati-debug.apk se publica con el mismo paquete, firma y versionCode que la release | .github/workflows/build-apk.yml (release apk-latest) | se queda (razon en DECISIONES) |
+| 16 | baja |  | Permiso de micrófono denegado para siempre: solo un aviso, sin camino a Ajustes | Source/MainComponent.cpp:16928-16935, 19121-19127, 21636; ensureStoragePermission 12630-12662 | arreglado (e9cf066) |
+| 17 | baja |  | Foco de audio con la API obsoleta y lambda que captura this en callAsync | Source/AudioFocus.cpp (requestAudioFocus(listener, STREAM_MUSIC, AUDIOFOCUS_GAIN)) | arreglado (e9cf066) |
+| 18 | baja |  | porAltavoz no reconoce salidas de línea, auxiliar, USB ni dock: el monitor se apaga y pide cascos | Source/AudioFocus.cpp (porAltavoz); MainComponent.cpp:17741 (aplicaMonitor) | arreglado (e9cf066) |
+| 19 | baja |  | Faltan uses-feature con required=false para micrófono y MIDI | AndroidManifest generado (paso Python build-apk.yml:233-344) | arreglado (e9cf066) |
+| 20 | baja |  | MIDI sin detección en caliente y emparejado por nombre | Source/MidiIo.h | arreglado (e9cf066) |
+| 21 | baja |  | No se suben símbolos nativos de depuración para Play Console | build-apk.yml / gradle generado (sin ndk.debugSymbolLevel) | se queda (razon en DECISIONES) |
+| 22 | baja |  | PRIVACY.md no coincide con lo que hace la app | PRIVACY.md | arreglado (e9cf066) |
+| 23 | detalle |  | Título del selector de compartir 'ZATI' fijo y sin traducir | Source/MediaStore.cpp (Intent.createChooser(intent, "ZATI")) | se queda (es gusto, no un error) |
+| 24 | detalle |  | Atributos muertos en Zati.jucer que aparentan configurar cosas que no se aplican | Zati.jucer (exportador ANDROIDSTUDIO) | se queda (razon en DECISIONES) |
+| 25 | detalle |  | hardwareAccelerated=false en la aplicación | AndroidManifest generado (<application android:hardwareAccelerated="false">) | se queda (razon en DECISIONES) |
 
 <details><summary>Arreglo propuesto de cada uno</summary>
 
@@ -968,29 +970,29 @@ Los no verificados se dan por candidatos: la tasa de acierto de los 57 verificad
 |---|---|---|---|---|---|
 | 0 | bloqueante | si | BORRAR un proyecto cuyo nombre lleva un punto borra OTRO proyecto distinto | Ajustes > Proyectos > BORRAR. Source/MainComponent.cpp:14741-14751 (deleteProject), Source/ProjectStore.h:353-385 (sanitise) y 433-443 (list | arreglado (fb718ae) |
 | 1 | alta | si | La pila de deshacer cruza proyectos: DESHACER tras NUEVO o ABRIR trae el contenido del proyecto anterior y GUARDAR lo escribe encima del actual | Source/MainComponent.cpp:12269-12352 (pushUndo, performUndo, performRedo), 14484-14519 (loadProject), 14848+ (newProject) | arreglado (fb718ae) |
-| 2 | alta | si | Guardar encima de un proyecto existente no es atómico: si falla a mitad, queda un XML viejo con WAV nuevos o borrados | Source/MainComponent.cpp:14401-14441 (stepPadSaveJob) y 14444-14481 (finishProjectSave) | pendiente |
+| 2 | alta | si | Guardar encima de un proyecto existente no es atómico: si falla a mitad, queda un XML viejo con WAV nuevos o borrados | Source/MainComponent.cpp:14401-14441 (stepPadSaveJob) y 14444-14481 (finishProjectSave) | arreglado (e9cf066) |
 | 3 | alta | si | Un state.xml corrupto o truncado vacía la sesión en silencio y la sobrescribe | Source/MainComponent.cpp:21320-21370 (restoreSession) | arreglado (fb718ae) |
-| 4 | alta |  | Lo que se escribe con el teclado (BPM, nombres) no dispara el guardado rápido y se pierde si el proceso muere en los 20 s siguientes | Source/MainComponent.h:2249-2256 (OidoDeToques, que solo escucha mouseUp) y 2311-2312 (kEstadoSesionMs=20000); MainComponent.cpp:22225-22256 | pendiente |
+| 4 | alta |  | Lo que se escribe con el teclado (BPM, nombres) no dispara el guardado rápido y se pierde si el proceso muere en los 20 s siguientes | Source/MainComponent.h:2249-2256 (OidoDeToques, que solo escucha mouseUp) y 2311-2312 (kEstadoSesionMs=20000); MainComponent.cpp:22225-22256 | arreglado (e9cf066) |
 | 5 | alta |  | GUARDAR KIT con «Sobrescribir» mezcla el kit viejo y el nuevo | Source/MainComponent.cpp:1155-1175 (projKitButton) y 19520-19575 (guardarKit) | arreglado (c1d7764) |
-| 6 | alta |  | No hay indicador de «proyecto sin guardar»: «A SALVO» se refiere a la sesión y ABRIR o NUEVO tiran los cambios sin avisar | Cabecera (lineaDeContinuidad, MainComponent.cpp:14600-14660) y confirmaciones de ABRIR y NUEVO (1101-1110) | pendiente, opinion |
-| 7 | media |  | Tras DESHACER, las fichas de pad pierden el nombre aunque el estado lo tiene | Source/MainComponent.cpp:12269-12352 (performUndo y performRedo, que no repintan setSampleInfo) frente a 14528-14531 (finishProjectOpen, que | pendiente |
-| 8 | media |  | Se reescriben los 64 WAV en cada GUARDAR aunque no hayan cambiado | Source/MainComponent.cpp:14401-14441 (stepPadSaveJob) | pendiente |
-| 9 | media |  | La comprobación de sobrescritura distingue mayúsculas y minúsculas, el almacenamiento de Android no | Source/MainComponent.cpp:1072-1097 (projSaveButton: name != currentProject && ProjectStore::list().contains(name)) | pendiente |
-| 10 | media |  | La fila seleccionada y el cuadro de nombre pueden apuntar a proyectos distintos: BORRAR actúa sobre la fila | Source/MainComponent.cpp:1123-1137 (BORRAR usa la fila seleccionada) frente a 1072-1097 (GUARDAR usa el cuadro) | pendiente |
-| 11 | media |  | No hay fsync del fichero ni del directorio antes del rename | Source/ProjectStore.h (ponEncima, escribeTexto, writeSampleTo) y Source/SessionKeeper.cpp (escribeEstado) | pendiente |
-| 12 | media |  | Los valores fuera de rango de un proyecto se cargan crudos en la interfaz y se perpetúan en la sesión y en cada nuevo guardado | Source/MainComponent.cpp:13859-13899 (applyState, restauración por pad: padGain, padPan, padPitch, padAttack, padChokeUI, padZati, padCents. | pendiente |
-| 13 | baja |  | Nombres largos: sanitise corta a 40 caracteres y dos nombres distintos acaban en la misma carpeta | Source/ProjectStore.h:353-385 (sanitise), cuyo propio comentario dice TWO DIFFERENT NAMES MUST NEVER BECOME ONE FOLDER | pendiente |
-| 14 | baja |  | Reglas de nombre distintas para proyecto (sanitise, 40) y kit o preset (createLegalFileName + componente, 60) | Source/ProjectStore.h:353-385 frente a MainComponent.cpp:1155-1175 y 6385-6470 | pendiente, opinion |
-| 15 | baja |  | Con el nombre vacío se guarda como «SIN NOMBRE»; el fallback previsto es código muerto | Source/MainComponent.cpp:1079-1086 | pendiente |
-| 16 | baja |  | BORRAR dice «Borrado» aunque deleteRecursively falle | Source/MainComponent.cpp:14741-14751 (deleteProject) | pendiente |
-| 17 | baja |  | version=1 se escribe pero nunca se lee: no hay migración ni aviso ante un proyecto de una versión futura | Source/MainComponent.cpp:12935+ (captureState escribe version) y 13416+ (applyState no la lee) | pendiente |
-| 18 | baja |  | readSample descarta entero un WAV truncado en vez de recuperar lo que hay | Source/ProjectStore.h:623-673 (readSample, rechazo cuando declared > possible) | pendiente |
-| 19 | baja |  | Si la escritura de un pad de sesión falla (disco lleno), ese pad no se reintenta hasta que vuelva a cambiar | Source/SessionKeeper.cpp run() (dirty=false aunque writeSample falle) | pendiente |
-| 20 | baja |  | NUEVO vacía la sesión antes de escribir el estado vacío: si el proceso muere en ese hueco, vuelve la FÁBRICA | Source/MainComponent.cpp:14848+ (newProject llama a session.clear()) y 21320-21370 (restoreSession) | pendiente |
-| 21 | baja |  | Tras un SIGTERM, el siguiente arranque informa de un fallo de audio inexistente y no se guarda nada | Barra de estado al arrancar; manejo de señales (appSuspended, MainComponent.cpp:20946-20974) | pendiente |
-| 22 | baja |  | carpeta() y root() escriben un fichero de prueba en cada llamada | Source/ProjectStore.h (canReallyWriteInto, llamado desde root(), carpeta(), list() y folderFor) | pendiente |
-| 23 | detalle |  | «¿Sobrescribir KITX?» va en mayúsculas y minúsculas, cuando el resto de botones armados va en mayúsculas | Source/Lang.cpp:1894 frente a 788 y 1803-1807 | pendiente |
-| 24 | detalle |  | zati-bitacora.txt vive en la carpeta visible Music/ZATI | Carpeta ~/Music/ZATI (ProjectStore home) | pendiente, opinion |
+| 6 | alta |  | No hay indicador de «proyecto sin guardar»: «A SALVO» se refiere a la sesión y ABRIR o NUEVO tiran los cambios sin avisar | Cabecera (lineaDeContinuidad, MainComponent.cpp:14600-14660) y confirmaciones de ABRIR y NUEVO (1101-1110) | arreglado (e9cf066) |
+| 7 | media |  | Tras DESHACER, las fichas de pad pierden el nombre aunque el estado lo tiene | Source/MainComponent.cpp:12269-12352 (performUndo y performRedo, que no repintan setSampleInfo) frente a 14528-14531 (finishProjectOpen, que | arreglado (e9cf066) |
+| 8 | media |  | Se reescriben los 64 WAV en cada GUARDAR aunque no hayan cambiado | Source/MainComponent.cpp:14401-14441 (stepPadSaveJob) | arreglado (e9cf066) |
+| 9 | media |  | La comprobación de sobrescritura distingue mayúsculas y minúsculas, el almacenamiento de Android no | Source/MainComponent.cpp:1072-1097 (projSaveButton: name != currentProject && ProjectStore::list().contains(name)) | arreglado (e9cf066) |
+| 10 | media |  | La fila seleccionada y el cuadro de nombre pueden apuntar a proyectos distintos: BORRAR actúa sobre la fila | Source/MainComponent.cpp:1123-1137 (BORRAR usa la fila seleccionada) frente a 1072-1097 (GUARDAR usa el cuadro) | arreglado (e9cf066) |
+| 11 | media |  | No hay fsync del fichero ni del directorio antes del rename | Source/ProjectStore.h (ponEncima, escribeTexto, writeSampleTo) y Source/SessionKeeper.cpp (escribeEstado) | arreglado (e9cf066) |
+| 12 | media |  | Los valores fuera de rango de un proyecto se cargan crudos en la interfaz y se perpetúan en la sesión y en cada nuevo guardado | Source/MainComponent.cpp:13859-13899 (applyState, restauración por pad: padGain, padPan, padPitch, padAttack, padChokeUI, padZati, padCents. | arreglado (e9cf066) |
+| 13 | baja |  | Nombres largos: sanitise corta a 40 caracteres y dos nombres distintos acaban en la misma carpeta | Source/ProjectStore.h:353-385 (sanitise), cuyo propio comentario dice TWO DIFFERENT NAMES MUST NEVER BECOME ONE FOLDER | arreglado (e9cf066) |
+| 14 | baja |  | Reglas de nombre distintas para proyecto (sanitise, 40) y kit o preset (createLegalFileName + componente, 60) | Source/ProjectStore.h:353-385 frente a MainComponent.cpp:1155-1175 y 6385-6470 | se queda (razon en DECISIONES) |
+| 15 | baja |  | Con el nombre vacío se guarda como «SIN NOMBRE»; el fallback previsto es código muerto | Source/MainComponent.cpp:1079-1086 | arreglado (e9cf066) |
+| 16 | baja |  | BORRAR dice «Borrado» aunque deleteRecursively falle | Source/MainComponent.cpp:14741-14751 (deleteProject) | arreglado (e9cf066) |
+| 17 | baja |  | version=1 se escribe pero nunca se lee: no hay migración ni aviso ante un proyecto de una versión futura | Source/MainComponent.cpp:12935+ (captureState escribe version) y 13416+ (applyState no la lee) | arreglado (e9cf066) |
+| 18 | baja |  | readSample descarta entero un WAV truncado en vez de recuperar lo que hay | Source/ProjectStore.h:623-673 (readSample, rechazo cuando declared > possible) | se queda (razon en DECISIONES) |
+| 19 | baja |  | Si la escritura de un pad de sesión falla (disco lleno), ese pad no se reintenta hasta que vuelva a cambiar | Source/SessionKeeper.cpp run() (dirty=false aunque writeSample falle) | arreglado (e9cf066) |
+| 20 | baja |  | NUEVO vacía la sesión antes de escribir el estado vacío: si el proceso muere en ese hueco, vuelve la FÁBRICA | Source/MainComponent.cpp:14848+ (newProject llama a session.clear()) y 21320-21370 (restoreSession) | arreglado (e9cf066) |
+| 21 | baja |  | Tras un SIGTERM, el siguiente arranque informa de un fallo de audio inexistente y no se guarda nada | Barra de estado al arrancar; manejo de señales (appSuspended, MainComponent.cpp:20946-20974) | se queda (razon en DECISIONES) |
+| 22 | baja |  | carpeta() y root() escriben un fichero de prueba en cada llamada | Source/ProjectStore.h (canReallyWriteInto, llamado desde root(), carpeta(), list() y folderFor) | arreglado (e9cf066) |
+| 23 | detalle |  | «¿Sobrescribir KITX?» va en mayúsculas y minúsculas, cuando el resto de botones armados va en mayúsculas | Source/Lang.cpp:1894 frente a 788 y 1803-1807 | arreglado (e9cf066) |
+| 24 | detalle |  | zati-bitacora.txt vive en la carpeta visible Music/ZATI | Carpeta ~/Music/ZATI (ProjectStore home) | se queda (razon en DECISIONES) |
 
 <details><summary>Arreglo propuesto de cada uno</summary>
 
