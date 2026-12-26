@@ -5,6 +5,7 @@
 #include "SampleBuffer.h"
 #include "Lang.h"
 #include "Bitacora.h"
+#include "ProjectStore.h"
 
 // ============================================================================
 //  Exporter — the bounce. Where the music finally leaves ZATI.
@@ -723,8 +724,7 @@ private:
     {
         auto t = s.upToLastOccurrenceOf (".", false, false);
         if (t.isEmpty()) t = s;
-        return t.retainCharacters ("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
-                .substring (0, 24);
+        return ProjectStore::paraExportar (t.substring (0, 24), "pad");
     }
 
     static constexpr int kBlock = 512;

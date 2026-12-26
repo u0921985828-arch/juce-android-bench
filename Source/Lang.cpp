@@ -139,7 +139,7 @@ namespace
         { "16 NIVELES",         "",  "16 LEVELS", "16级",   "16 مستوى" },
         { "16 NIVELES: PAD %1", "",  "16 LEVELS: PAD %1", "16级: 音垫 %1", "16 مستوى: باد %1" },
         { "16 NIVELES OFF",     "16 NIVELES apagado",  "16 LEVELS OFF", "16级 关闭", "16 مستوى مغلق" },
-        { "PAD %1 - nivel %2",  "",  "PAD %1 - level %2", "音垫 %1 - 级 %2", "باد %1 - مستوى %2" },
+        { "PAD %1 - nivel %2",  "PAD %1 · nivel %2",  "PAD %1 · level %2", "音垫 %1 · 级 %2", "باد %1 · مستوى %2" },
         //  VOLVER lleva clave propia y no reaprovecha ATRAS por la misma razon
         //  por la que TOUR ATRAS la lleva: ATRAS es la herramienta que desplaza
         //  el patron, y en chino dice "mover". Una clave que se reaprovecha por
@@ -314,10 +314,10 @@ namespace
           "Turning down for a system alert",
           "系统提示音，暂时降低音量",
           "خفض الصوت مؤقتًا لتنبيه من النظام" },
-        { "%1 OFF - manten pulsado para ajustar sin apagar", "%1 apagado - mantén pulsado para ajustar sin apagar",
-          "%1 OFF - hold to tune it without switching it off",
-          "%1 已关闭 - 长按可在不关闭的情况下调节",
-          "المؤثر %1 متوقف - اضغط مطولًا للضبط دون الإيقاف" },
+        { "%1 OFF - manten pulsado para ajustar sin apagar", "%1 apagado · mantén pulsado para ajustar sin apagar",
+          "%1 OFF · hold to tune it without switching it off",
+          "%1 已关闭 · 长按可在不关闭的情况下调节",
+          "المؤثر %1 متوقف · اضغط مطولًا للضبط دون الإيقاف" },
         { "TEST",           "PRUEBA",         "TEST",       "测试",       "اختبار" },
         { "MEDIR",          "",         "MEASURE",    "测量",       "قياس" },
         { "CUADRAR",        "",         "QUANT",      "对齐",       "ضبط" },   // abreviado: QUANTISE no cabe en la tapa del Fold
@@ -361,9 +361,9 @@ namespace
         { "no hay golpes que separar aqui", "no hay golpes que separar aquí",
           "no separate hits in here", "这里没有可分离的打点",
           "لا توجد ضربات منفصلة هنا" },
-        { "Cortado en %1 golpes - DESHACER para volver", "",
-          "Chopped into %1 hits - UNDO to go back", "已按 %1 个打点切分 - 撤销可还原",
-          "قُطّع إلى %1 ضربة - تراجع للعودة" },
+        { "Cortado en %1 golpes - DESHACER para volver", "Cortado en %1 golpes · DESHACER para volver",
+          "Chopped into %1 hits · UNDO to go back", "已按 %1 个打点切分 · 撤销可还原",
+          "قُطّع إلى %1 ضربة · تراجع للعودة" },
         { "RESON",          "RESO",         "RESO",       "共振",       "الرنين" },
         { "ABIERTO",        "",         "OPEN",       "开",         "مفتوح" },
         { "SUAVE IN",       "",         "FADE IN",    "淡入",       "تلاشٍ داخل" },
@@ -479,14 +479,14 @@ namespace
         { "Carril %1 suena", "",
           "Lane %1 unmuted", "轨道 %1 已取消静音",
           "المسار %1 يعمل" },
-        { "Audio entrecortado - buffer a %1 muestras", "Audio entrecortado - búfer a %1 muestras",
-          "Audio glitching - buffer raised to %1 samples", "音频断续 - 缓冲区提高到 %1 采样",
-          "صوت متقطع - رفع المخزن إلى %1 عينة" },
+        { "Audio entrecortado - buffer a %1 muestras", "Audio entrecortado · búfer a %1 muestras",
+          "Audio glitching · buffer raised to %1 samples", "音频断续 · 缓冲区提高到 %1 采样",
+          "صوت متقطع · رفع المخزن إلى %1 عينة" },
         //  Y LA VUELTA, que hasta hoy no existia: el buffer subia y no bajaba
         //  nunca. Ver checkXRuns.
-        { "Audio limpio - buffer a %1 muestras", "Audio limpio - búfer a %1 muestras",
-          "Audio clean - buffer lowered to %1 samples", "音频干净 - 缓冲区降到 %1 采样",
-          "صوت نظيف - خفض المخزن إلى %1 عينة" },
+        { "Audio limpio - buffer a %1 muestras", "Audio limpio · búfer a %1 muestras",
+          "Audio clean · buffer lowered to %1 samples", "音频干净 · 缓冲区降到 %1 采样",
+          "صوت نظيف · خفض المخزن إلى %1 عينة" },
         { "MODO",           "",         "MODE",       "模式",       "الوضع" },
         { "CINTA",          "",         "TAPE",       "磁带",       "شريط" },
         { "TONO",           "",         "TONE",       "变调",       "نغمة" },
@@ -526,10 +526,10 @@ namespace
           "The sample is too short to measure the noise",
           "样本太短，无法测量噪声",
           "العينة أقصر من أن يُقاس ضجيجها" },
-        { "Ruido fuera - baja %1 dB y se recupera %2 dB", "",
-          "Noise gone - down %1 dB, %2 dB recovered",
-          "噪声已去除 - 降低 %1 dB，恢复 %2 dB",
-          "أُزيل الضجيج - انخفض %1 dB واستُعيد %2 dB" },
+        { "Ruido fuera - baja %1 dB y se recupera %2 dB", "Ruido fuera · baja %1 dB y se recupera %2 dB",
+          "Noise gone · down %1 dB, %2 dB recovered",
+          "噪声已去除 · 降低 %1 dB，恢复 %2 dB",
+          "أُزيل الضجيج · انخفض %1 dB واستُعيد %2 dB" },
         //  Los partes de la exportacion. Se escriben en un hilo de fondo y se
         //  leen en la barra de estado: eran castellano en las cuatro
         //  compilaciones, y lang.py no podia verlos porque no pasaban por T().
@@ -1018,10 +1018,10 @@ namespace
                                                       "停在你放开的位置", "يبقى حيث تتركه" },
         { "entra al tocar y sale al soltar", "", "in on touch, out on release",
                                                       "触摸进入，松开退出", "يدخل باللمس ويخرج بالرفع" },
-        { "XY fijo - se queda donde lo dejes", "", "XY latch - stays where you leave it",
-                                                      "XY 锁定 - 停在你放开的位置", "وضع XY ثابت - يبقى حيث تتركه" },
-        { "XY momentaneo - suena mientras tocas", "XY momentáneo - suena mientras tocas", "XY momentary - sounds while you touch",
-                                                      "XY 瞬时 - 触摸时发声", "وضع XY لحظي - يعمل أثناء اللمس" },
+        { "XY fijo - se queda donde lo dejes", "XY fijo · se queda donde lo dejes", "XY latch · stays where you leave it",
+                                                      "XY 锁定 · 停在你放开的位置", "وضع XY ثابت · يبقى حيث تتركه" },
+        { "XY momentaneo - suena mientras tocas", "XY momentáneo · suena mientras tocas", "XY momentary · sounds while you touch",
+                                                      "XY 瞬时 · 触摸时发声", "وضع XY لحظي · يعمل أثناء اللمس" },
         // --- Los parametros de los efectos ----------------------------
         //  No pasaban por T(): dieciocho rotulos en la cara de la maquina, en
         //  espanol, en las cuatro compilaciones. No los vio el banco de
@@ -1473,10 +1473,10 @@ namespace
         //  cuatro lenguas se dice igual y es la abreviatura que cualquier
         //  aparato usa para la automatizacion, como MIDI o XY.
         { "AUTO",           "",         "AUTO",       "AUTO",       "AUTO" },
-        { "AUTO grabando - manten pulsado para borrar", "AUTO grabando - mantén pulsado para borrar",
-          "AUTO recording - hold to clear",
-          "AUTO 录制中 - 长按清除",
-          "الأتمتة AUTO تسجل - اضغط مطولا للمسح" },
+        { "AUTO grabando - manten pulsado para borrar", "AUTO grabando · mantén pulsado para borrar",
+          "AUTO recording · hold to clear",
+          "AUTO 录制中 · 长按清除",
+          "الأتمتة AUTO تسجل · اضغط مطولا للمسح" },
         { "AUTO: %1 eventos", "",       "AUTO: %1 events",
                                                       "AUTO：%1 个事件",
                                                                   "الأتمتة AUTO: %1 حدث" },
@@ -1484,9 +1484,9 @@ namespace
         { "AUTO lleno: %1 eventos", "", "AUTO full: %1 events",
                                                       "AUTO 已满：%1 个事件",
                                                                   "الأتمتة AUTO ممتلئة: %1 حدث" },
-        { "EQ - arrastra el nodo", "",  "EQ - drag the node",
-                                                      "EQ - 拖动节点",
-                                                                  "المعادل - اسحب العقدة" },
+        { "EQ - arrastra el nodo", "EQ · arrastra el nodo",  "EQ · drag the node",
+                                                      "EQ · 拖动节点",
+                                                                  "المعادل · اسحب العقدة" },
 
         // --- SEC sheet -----------------------------------------------------
         { "PASOS",          "",         "STEPS",      "步数",       "خطوات" },
@@ -1515,6 +1515,7 @@ namespace
           "Pad %1 row copied", "已复制音垫 %1 的行", "تم نسخ صف الباد %1" },
         { "Fila pegada en el pad %1", "",
           "Row pasted into pad %1", "已粘贴到音垫 %1", "تم لصق الصف في الباد %1" },
+        { "BLOQUE",         "",         "BLOCK",      "片段",       "كتلة" },
         { "LAPIZ",          "LÁPIZ",         "PENCIL",     "铅笔",       "قلم" },
         { "GOMA",           "",         "ERASE",      "橡皮",       "ممحاة" },
         { "TIJERAS",        "",         "CUT",        "剪刀",       "مقص" },
@@ -1696,9 +1697,9 @@ namespace
         { "USAR ESTA CARPETA", "",
           "USE THIS FOLDER",
           "使用此文件夹", "استخدم هذا المجلد" },
-        { "Esa carpeta no deja escribir - prueba otra", "",
-          "That folder will not accept a write - try another",
-          "该文件夹不可写，请换一个", "هذا المجلد لا يقبل الكتابة - جرّب غيره" },
+        { "Esa carpeta no deja escribir - prueba otra", "Esa carpeta no deja escribir · prueba otra",
+          "That folder will not accept a write · try another",
+          "该文件夹不可写，请换一个", "هذا المجلد لا يقبل الكتابة · جرّب غيره" },
         { "El rebote caera en %1", "El rebote caerá en %1",
           "The bounce will land in %1",
           "导出将写入 %1", "سيقع التصدير في %1" },
@@ -1776,16 +1777,16 @@ namespace
         { "En SEC la rejilla son dieciseis pasos por dieciseis pads: toca una "
           "casilla y suena ahi. Con un paso tocado aparecen debajo sus mandos "
           "- nota, fuerza, repeticion, filtro y los bloqueos. Y en PIANO se "
-          "escribe por tono, con notas que duran lo que quieras.", "En SEC la rejilla son dieciséis pasos por dieciséis pads: toca una casilla y suena ahí. Con un paso tocado aparecen debajo sus mandos - nota, fuerza, repetición, filtro y los bloqueos. Y en PIANO se escribe por tono, con notas que duran lo que quieras.",
+          "escribe por tono, con notas que duran lo que quieras.", "En SEC la rejilla son dieciséis pasos por dieciséis pads: toca una casilla y suena ahí. Con un paso tocado aparecen debajo sus mandos · nota, fuerza, repetición, filtro y los bloqueos. Y en PIANO se escribe por tono, con notas que duran lo que quieras.",
           "In SEQ the grid is sixteen steps by sixteen pads: tap a cell and it "
-          "plays there. With a step selected its controls appear underneath - "
+          "plays there. With a step selected its controls appear underneath · "
           "note, velocity, roll, filter and the p-locks. And PIANO writes by "
           "pitch, with notes that last as long as you want.",
           "在音序页，网格为十六步乘十六个音垫：点触格子即在该处发声。选中某一步后，"
           "其参数会出现在下方——音高、力度、连打、滤波与参数锁定。钢琴页则按音高书写，"
           "音符时值可任意设定。",
           "في «التتابع» الشبكة ستة عشر خطوة في ستة عشر بادًا: المس خلية فتُعزف هناك. "
-          "وعند اختيار خطوة تظهر مقابضها أسفلها - النوتة والقوة والتكرار والمرشح والأقفال. وفي «البيانو» تكتب بالنغمة، بنوتات تدوم ما تشاء." },
+          "وعند اختيار خطوة تظهر مقابضها أسفلها · النوتة والقوة والتكرار والمرشح والأقفال. وفي «البيانو» تكتب بالنغمة، بنوتات تدوم ما تشاء." },
         { "Cada pad tiene su filtro y su recorte. Los efectos son de un CANAL: "
           "el pad elige el suyo en sus ajustes, y cambiar de pad cambia la fila "
           "de efectos de la cara. Cuanto pasa por cada uno se pone en el RACK. "
@@ -2069,11 +2070,11 @@ namespace
         { "Este pad no tiene sonido que cortar.", "", "This pad has no sound to chop.",
                                         "这个音垫没有可切的声音。",
                                         "لا يوجد صوت في هذا الباد لتقطيعه." },
-        { "Cortado en %1 trozos - DESHACER para volver", "", "Chopped into %1 - UNDO to go back",
+        { "Cortado en %1 trozos - DESHACER para volver", "Cortado en %1 trozos · DESHACER para volver", "Chopped into %1 · UNDO to go back",
                                         "已切成 %1 段 — 可以撤销",
                                         "قُطّع إلى %1 — تراجع للعودة" },
-        { "Cortado en %1 (no cabian %2) - DESHACER para volver", "Cortado en %1 (no cabían %2) - DESHACER para volver",
-          "Chopped into %1 (%2 did not fit) - UNDO to go back",
+        { "Cortado en %1 (no cabian %2) - DESHACER para volver", "Cortado en %1 (no cabían %2) · DESHACER para volver",
+          "Chopped into %1 (%2 did not fit) · UNDO to go back",
           "已切成 %1 段（%2 段放不下）— 可以撤销",
           "قُطّع إلى %1 (لم تتسع %2) — تراجع للعودة" },
 
@@ -2122,7 +2123,7 @@ namespace
           "“%1”有未保存的更改：请先保存，或再点一次放弃",
           "\"%1\" فيه تغييرات: احفظ أولًا، أو انقر مرة أخرى لتفقدها" },
         { "BORRAR %1?",     "¿BORRAR %1?",         "DELETE %1?", "删除 %1？", "حذف %1؟" },
-        { "sin proyectos - GUARDAR crea el primero", "", "no projects - SAVE makes the first one",
+        { "sin proyectos - GUARDAR crea el primero", "sin proyectos · GUARDAR crea el primero", "no projects · SAVE makes the first one",
                                         "没有工程 — 保存即可新建",
                                         "لا توجد مشاريع — احفظ لإنشاء الأول" },
         { "abierto: %1",    "",         "open: %1",   "已打开：%1", "مفتوح: %1" },
@@ -2176,14 +2177,14 @@ namespace
                                         "Middle C is the pad's own note, and one step is a sixteenth",
                                         "中央 C 就是音垫本身的音高，一步为十六分音符",
                                         "دو الوسطى هي نوتة الباد نفسها، والخطوة نوتة سادسة عشرية" },
-        { "%1 - %2 notas",  "",         "%1 - %2 notes", "%1 — %2 个音符", "%1 — %2 نوتة" },
+        { "%1 - %2 notas",  "%1 · %2 notas",         "%1 · %2 notes", "%1 — %2 个音符", "%1 — %2 نوتة" },
         { "%1 fuera",       "",         "%1 left out", "%1 个放不下", "%1 لم تتسع" },
         { "Ese pad no tiene notas en este patron", "Ese pad no tiene notas en este patrón",
                                         "That pad has no notes in this pattern",
                                         "该音垫在此乐句中没有音符",
                                         "لا نوتات لهذا الباد في هذا النمط" },
-        { "No se pudo escribir en esa carpeta - cambiala en EXPORTAR", "No se pudo escribir en esa carpeta - cámbiala en EXPORTAR",
-                                        "Could not write into that folder - change it in EXPORT",
+        { "No se pudo escribir en esa carpeta - cambiala en EXPORTAR", "No se pudo escribir en esa carpeta · cámbiala en EXPORTAR",
+                                        "Could not write into that folder · change it in EXPORT",
                                         "无法写入该文件夹 — 请在导出中更改",
                                         "تعذّرت الكتابة في هذا المجلد — غيّره في تصدير" },
         { "Ese fichero no trae notas que quepan en el patron", "Ese fichero no trae notas que quepan en el patrón",
@@ -2263,7 +2264,7 @@ namespace
         { "Abriendo proyecto", "",      "Opening project",   "正在打开工程", "جارٍ فتح المشروع" },
         { "Guardando proyecto", "",     "Saving project",    "正在保存工程", "جارٍ حفظ المشروع" },
         { "Espera a que termine %1", "", "Wait until %1 finishes", "请等待%1结束", "انتظر حتى ينتهي %1" },
-        { "Sesion recuperada - %1", "Sesión recuperada - %1", "Session restored - %1", "会话已恢复 — %1", "استُعيدت الجلسة — %1" },
+        { "Sesion recuperada - %1", "Sesión recuperada · %1", "Session restored · %1", "会话已恢复 — %1", "استُعيدت الجلسة — %1" },
         { "Sesion recuperada", "Sesión recuperada", "Session restored", "会话已恢复", "استُعيدت الجلسة" },
 
         // --- Browser -------------------------------------------------------
@@ -2302,10 +2303,10 @@ namespace
         { "Muestra para el pad %1", "", "Sample for pad %1",
                                         "音垫 %1 的采样",
                                         "عينة للباد %1" },
-        { "elige una muestra  -  wav / aiff / flac / ogg / mp3", "",
-          "pick a sample  -  wav / aiff / flac / ogg / mp3",
-          "选一个采样  -  wav / aiff / flac / ogg / mp3",
-          "اختر عينة  -  wav / aiff / flac / ogg / mp3" },
+        { "elige una muestra  -  wav / aiff / flac / ogg / mp3", "elige una muestra  ·  wav / aiff / flac / ogg / mp3",
+          "pick a sample  ·  wav / aiff / flac / ogg / mp3",
+          "选一个采样  ·  wav / aiff / flac / ogg / mp3",
+          "اختر عينة  ·  wav / aiff / flac / ogg / mp3" },
         { "CARGAR",         "",         "LOAD",       "载入",       "تحميل" },
         { "SISTEMA",        "",         "SYSTEM",     "系统",       "النظام" },
         //  MIS KITS y no "KITS" a secas: la carpeta guarda los que ha hecho
@@ -2342,11 +2343,11 @@ namespace
 
         // --- Status line ---------------------------------------------------
         { "Toca un pad para sonar", "", "Tap a pad to play it", "点音垫即可发声", "المس بادًا ليصدر صوتًا" },
-        { "LOAD armado - toca un pad para cargarlo", "CARGAR listo: toca un pad para cargarlo", "LOAD armed - tap a pad to load it",
+        { "LOAD armado - toca un pad para cargarlo", "CARGAR listo: toca un pad para cargarlo", "LOAD armed · tap a pad to load it",
                                         "已开启载入 — 点一个音垫来载入",
                                         "وضع التحميل — المس بادًا لتحميله" },
-        { "Pad vacio - pulsa LOAD y toca el pad para cargarlo", "Pad vacío - pulsa CARGAR y toca el pad para cargarlo",
-          "Empty pad - press LOAD and tap the pad to load it",
+        { "Pad vacio - pulsa LOAD y toca el pad para cargarlo", "Pad vacío · pulsa CARGAR y toca el pad para cargarlo",
+          "Empty pad · press LOAD and tap the pad to load it",
           "空音垫 — 先按载入，再点这个音垫",
           "باد فارغ — اضغط تحميل ثم المس الباد" },
         { "REC: toca pads para grabarlos en el patron", "REC: toca pads para grabarlos en el patrón", "REC: tap pads to write them into the pattern",
@@ -2445,7 +2446,7 @@ namespace
         { "Pagina siguiente", "Página siguiente", "Next page", "下一页", "الصفحة التالية" },
         { "SATURA", "", "SATURATE", "饱和", "تشبيع" },
         { "VELOCIDAD", "", "SPEED", "速度", "سرعة" },
-        { "GEQ - arrastra un fader", "", "GEQ - drag a fader", "GEQ - 拖动推子", "اسحب فيدر في GEQ" },
+        { "GEQ - arrastra un fader", "GEQ · arrastra un fader", "GEQ · drag a fader", "GEQ · 拖动推子", "اسحب فيدر في GEQ" },
         { "GUITARRA|preset", "", "GUITAR", "吉他", "غيتار" },
         { "TELEFONO|preset", "TELÉFONO", "PHONE", "电话", "هاتف" },
         { "LIMPIO|preset", "", "CLEAN", "干净", "نظيف" },
@@ -2523,17 +2524,17 @@ namespace
         //  frase que deja la accion.
         { "DESHACER %1",    "",         "UNDO %1",    "撤销 %1",  "تراجع %1" },
         { "REHACER %1",     "",         "REDO %1",    "重做 %1",  "إعادة %1" },
-        { "SOLO: toca pads para aislarlos - manten SOLO para quitarlos todos", "SOLO: toca pads para aislarlos - mantén SOLO para quitarlos todos",
-                                        "SOLO: tap pads to isolate them - hold SOLO to clear",
+        { "SOLO: toca pads para aislarlos - manten SOLO para quitarlos todos", "SOLO: toca pads para aislarlos · mantén SOLO para quitarlos todos",
+                                        "SOLO: tap pads to isolate them · hold SOLO to clear",
                                         "独奏：点击音垫以独奏，长按独奏全部取消",
-                                        "منفرد: المس البادات لعزفها وحدها - اضغط منفرد مطولًا لإلغاء الكل" },
+                                        "منفرد: المس البادات لعزفها وحدها · اضغط منفرد مطولًا لإلغاء الكل" },
         { "SOLO apagado",   "",         "SOLO off",   "独奏已关闭", "منفرد متوقف" },
         { "SOLO pad %1",    "",         "SOLO pad %1","独奏音垫 %1", "منفرد: الباد %1" },
         { "SOLO fuera del pad %1", "",  "SOLO off pad %1", "取消独奏音垫 %1",
                                         "إلغاء منفرد الباد %1" },
         { "Sin solos",      "",         "No solos",   "没有独奏",   "لا منفرد" },
-        { "Pad vacio - no hay nada que aislar", "Pad vacío - no hay nada que aislar",
-                                        "Empty pad - nothing to isolate",
+        { "Pad vacio - no hay nada que aislar", "Pad vacío · no hay nada que aislar",
+                                        "Empty pad · nothing to isolate",
                                         "空音垫 — 没有可独奏的内容",
                                         "باد فارغ — لا شيء لعزفه منفردًا" },
         //  Y NO «CUANTO ENTRA EN», que describe un ENVIO y por tanto era falso
@@ -2805,7 +2806,7 @@ namespace
         { "forzado",        "",         "forced",     "强制",       "مفروض" },
         { "desconocido",    "",         "unknown",    "未知",       "غير معروف" },
         { "sin respuesta",  "",         "no answer",  "无响应",  "بلا جواب" },
-        { "compartida %1 - ni en %2", "", "shared %1 - not even at %2",
+        { "compartida %1 - ni en %2", "compartida %1 · ni en %2", "shared %1 · not even at %2",
                                         "共享 %1 — 即使 %2 也不行",
                                         "مشترك %1 — ولا حتى %2" },
         { "MEZCLADOR",      "",         "MIXER",      "混音器",  "المازج" },
@@ -2831,8 +2832,8 @@ namespace
           "MEASURE plays a click and listens for it with the mic",
           "测量会发出一个声音并用麦克风听回来",
           "القياس يطلق نقرة ويلتقطها بالميكروفون" },
-        { "no oi el click - sube el volumen y no tapes el micro", "no oí el clic - sube el volumen y no tapes el micro",
-          "I did not hear the click - turn the volume up and do not cover the mic",
+        { "no oi el click - sube el volumen y no tapes el micro", "no oí el clic · sube el volumen y no tapes el micro",
+          "I did not hear the click · turn the volume up and do not cover the mic",
           "没听到声音 — 请调高音量并不要挡住麦克风",
           "لم أسمع النقرة — ارفع الصوت ولا تغطّ الميكروفون" },
     };

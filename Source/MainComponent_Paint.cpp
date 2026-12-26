@@ -740,11 +740,11 @@ void MainComponent::paintAudioInfo (juce::Graphics& g, juce::Rectangle<int> area
         //  milliseconds have a name. Saying "el telefono" invited another week
         //  of looking for a setting; naming AudioFlinger closes the question.
         if (block > burst)
-            note += " - " + T ("baja el bufer");
+            note += " " + juce::String::charToString ((juce::juce_wchar) 0x00B7) + " " + T ("baja el bufer");
         else if (fastPath.ran && fastPath.mmapKnown && ! fastPath.mmapUsed)
-            note += " - " + T ("el resto es el mezclador de Android, sin MMAP en este movil");
+            note += " " + juce::String::charToString ((juce::juce_wchar) 0x00B7) + " " + T ("el resto es el mezclador de Android, sin MMAP en este movil");
         else
-            note += " - " + T ("el resto es el telefono, no lo pone nadie mas bajo");
+            note += " " + juce::String::charToString ((juce::juce_wchar) 0x00B7) + " " + T ("el resto es el telefono, no lo pone nadie mas bajo");
     }
     g.drawFittedText (note, inner.removeFromTop (Metrics::bandaFina), juce::Justification::centredLeft, 1, 0.7f);
 
@@ -2248,7 +2248,7 @@ void MainComponent::paintPadPickContent (juce::Graphics& g)
     g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.14f));
     pintaTitulo (g, titulo,
                  T ("PAD %1", juce::String (sp + 1))
-                   + (padName[(size_t) sp].isNotEmpty() ? "   " + padName[(size_t) sp] : juce::String()),
+                   + (padName[(size_t) sp].isNotEmpty() ? "  " + juce::String::charToString ((juce::juce_wchar) 0x00B7) + "  " + padName[(size_t) sp] : juce::String()),
                  "titulo", true);
 }
 
@@ -3360,12 +3360,14 @@ void MainComponent::paintMidiSheetContent (juce::Graphics& g)
     //  LA CONVENCION, escrita donde se actua: sin ella «do central» y «una
     //  semicorchea por paso» son dos cosas que se averiguan probando, y probar
     //  cuesta el patron que tenias escrito.
+    g.setColour (ZatiColours::inkDim);
+    g.setFont (ZatiColours::monoFont (Metrics::fMeta).withExtraKerningFactor (0.08f));
     pintaAyuda (g, midiAyudaArea,
                 T ("El do central es la nota del pad, y un paso es una semicorchea"),
-                juce::Justification::centredLeft);
+                Lang::start(), Metrics::apretonAyuda, kRenglonesAyudaMidi);
 
     if (midiParte.isNotEmpty())
-        pintaAyuda (g, midiParteArea, midiParte, juce::Justification::centredLeft);
+        pintaAyuda (g, midiParteArea, midiParte, Lang::start());
 }
 
 void MainComponent::paintVstSheetContent (juce::Graphics& g)

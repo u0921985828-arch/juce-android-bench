@@ -39,7 +39,12 @@ respuesta.
 """
 import json, os, subprocess, sys, tempfile, shutil
 from collections import defaultdict
+import multiprocessing
 from concurrent.futures import ProcessPoolExecutor
+
+#  FORK, dicho a mano: desde Python 3.14 el arranque por defecto es otro, y los
+#  procesos hijos nacen sin lo que main() leyo de Metrics y de maqueta.md.
+FORK = multiprocessing.get_context ('fork')
 
 #  La pantalla que se comprueba es la que se usa. Ver el comentario de
 #  `paneles.py`: escribir `:99` aqui a mano ya costo una tarde en `cpu.py`.
@@ -116,14 +121,14 @@ def main():
         #  y se piden por separado. Sin la bandera se barre y se juzga, que es
         #  lo que corre el banco.
         tareas = [(sh, sz, laminas) for sh in SHEETS for sz in LAMINAS]
-        with ProcessPoolExecutor (max_workers=min (8, os.cpu_count() or 4)) as ex:
+        with ProcessPoolExecutor (max_workers=min (8, os.cpu_count() or 4), mp_context=FORK) as ex:
             hechas = sum (ex.map (_lamina, tareas))
         print ("laminas: %d imagenes en %s" % (hechas, laminas))
         return 0
 
     combos = [(sh, sz) for sh, _ in [(s, 0) for s in SHEETS] for sz, _ in SIZES]
     datos = defaultdict (list)
-    with ProcessPoolExecutor (max_workers=min (8, os.cpu_count() or 4)) as ex:
+    with ProcessPoolExecutor (max_workers=min (8, os.cpu_count() or 4), mp_context=FORK) as ex:
         for sheet, size, filas in ex.map (una, combos):
             for r in filas:
                 datos[(sheet or "face", r["tinta"])].append ((size, r))

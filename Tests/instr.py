@@ -1405,8 +1405,11 @@ def main():
         for d in filas:
             f, p = d["fam"], d["pre"]
             etiq = "%s %s" % (d["familia"], d["nombre"])
-            if d.get ("canales", 1) < 2:
-                fallos.append ("%s: la muestra sale con %d canal" % (etiq, d.get ("canales", 1)))
+            #  BAJOS y SUBS son el mismo canal dos veces: se guardan en uno solo
+            #  (rendimiento#10), y todo lo demas va en dos.
+            hay, toca = d.get ("canales", 1), 1 if f in MONO_FAMS else 2
+            if hay != toca:
+                fallos.append ("%s: la muestra sale con %d canal y son %d" % (etiq, hay, toca))
                 continue
             izq, der = carga2 (os.path.join (dirtemp, "ref-%02d-%02d.wav" % (f, p)))
             r, mono = ancho (izq, der)

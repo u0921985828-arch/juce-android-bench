@@ -4503,8 +4503,8 @@ int main()
                      && std::abs (a140.seg - 240.0 / 140.0) < 0.02 && std::abs (a140.semis) < 0.1
                      && std::abs (a60.seg - 4.0) < 0.04 && std::abs (a60.semis) < 0.1
                      && std::abs (cambia.seg - 3.5) < 0.05
-                     && AudioEngine::tiemposPara (2.0, 120.0) == 4.0f && AudioEngine::tiemposPara (2.0, 140.0) == 4.0f
-                     && AudioEngine::tiemposPara (0.5, 120.0) == 1.0f && AudioEngine::tiemposPara (8.0, 120.0) == 16.0f;
+                     && juce::exactlyEqual (AudioEngine::tiemposPara (2.0, 120.0), 4.0f) && juce::exactlyEqual (AudioEngine::tiemposPara (2.0, 140.0), 4.0f)
+                     && juce::exactlyEqual (AudioEngine::tiemposPara (0.5, 120.0), 1.0f) && juce::exactlyEqual (AudioEngine::tiemposPara (8.0, 120.0), 16.0f);
         std::printf ("%-34s libre %.3f s   a 140 %.3f s %+.2f st   a 60 %.3f s %+.2f st   120>60 %.3f s   %s\n", "al tempo",
                      libre.seg, a140.seg, a140.semis, a60.seg, a60.semis, cambia.seg, ok ? "OK" : zatiFalla());
     }

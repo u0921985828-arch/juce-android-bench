@@ -30,8 +30,11 @@ env:
   JUCE_TAG: "8.0.15"
 
 jobs:
+  #  LA VERSION, ESCRITA: `ubuntu-latest` paso solo a la 26.04 en diciembre y
+  #  con ella a Python 3.14 y a otras fuentes, y nueve trabajos se cayeron sin
+  #  que hubiera cambiado una linea. Es la misma que la maquina de trabajo.
   compilar:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
@@ -53,6 +56,11 @@ jobs:
           cmake --build build --target Zati StressTest Carga -j"$(nproc)"
           tar cf binarios.tar build/*_artefacts/Release
 
+      #  Aqui y no con las demas tablas: compara con el arbol de JUCE, y este es
+      #  el unico trabajo que lo tiene en disco.
+      - name: Las fuentes contra JUCE
+        run: python3 Tests/fuentes.py
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         with:
           name: binarios
@@ -62,7 +70,7 @@ jobs:
   #  Lo que no necesita pantalla: tablas, fuentes del repositorio y el motor.
   motor:
     needs: compilar
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
@@ -70,7 +78,7 @@ jobs:
       - name: Tablas, carcasas, maquetado, firma y suministro
         run: |
           mal=""
-          for t in lang skins fuentes marcas maqueta firma suministro cobertura; do
+          for t in lang skins marcas maqueta firma suministro cobertura; do
             echo "::group::$t"; python3 Tests/$t.py || mal="$mal $t"; echo "::endgroup::"
           done
           [ -z "$mal" ] || { echo "::error::FALLA$mal"; exit 1; }
@@ -82,7 +90,7 @@ jobs:
   #  que falla no esconde a las siguientes. El reparto iguala los relojes.
   app:
     needs: compilar
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -178,7 +186,7 @@ jobs:
   #  La maqueta: una maquina por pantalla, cuatro idiomas y todas las fichas.
   expo:
     needs: compilar
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false

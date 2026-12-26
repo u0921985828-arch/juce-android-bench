@@ -38,7 +38,12 @@ borde redondeado.
 """
 import json, os, subprocess, sys, tempfile, shutil
 from collections import defaultdict
+import multiprocessing
 from concurrent.futures import ProcessPoolExecutor
+
+#  FORK, dicho a mano: desde Python 3.14 el arranque por defecto es otro, y los
+#  procesos hijos nacen sin lo que main() leyo de Metrics y de maqueta.md.
+FORK = multiprocessing.get_context ('fork')
 
 #  LA PANTALLA QUE SE COMPRUEBA ES LA QUE SE USA: `PANTALLA` vive en
 #  `kits.py`, al lado de `display_alive`, y quien arranca la app la escribe
@@ -492,7 +497,7 @@ def main():
 
     todos, paneles, corridas = [], 0, 0
     try:
-        with ProcessPoolExecutor (max_workers=trabajos) as ex:
+        with ProcessPoolExecutor (max_workers=trabajos, mp_context=FORK) as ex:
             for f, n in ex.map (una, combos):
                 todos += f; paneles += n; corridas += 1
     finally:

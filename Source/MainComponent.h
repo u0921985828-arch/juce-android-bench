@@ -516,6 +516,13 @@ private:
         juce::Rectangle<int> tarjetaPintada;
         //  La cabecera entera -titulo y renglon de ayuda- con lo que
         //  `centraEnRenglon` la puede bajar para centrarla en un dedo.
+        juce::Rectangle<int> cabeceraEnVentana() const
+        {
+            auto* ventana = getParentComponent();
+            if (ventana == nullptr) return {};
+            return ventana->getLocalArea (&donde(), areaContenido().removeFromTop (juce::jmax (Metrics::hit, Metrics::bandaTitulo + Metrics::bandaSubtitulo)));
+        }
+
         void repintaCabecera()
         {
             repintaContenido (areaContenido().removeFromTop (juce::jmax (Metrics::hit, Metrics::bandaTitulo + Metrics::bandaSubtitulo))
@@ -3551,6 +3558,8 @@ private:
     Sheet midiSheet;
     Boton midiExportBtn { "EXPORTAR" }, midiImportBtn { "IMPORTAR" };
     Boton midiCloseButton { juce::CharPointer_UTF8 (Metrics::cruz) };
+    //  Dos: en un telefono la frase no cabe en uno, y sin caber no salia.
+    static constexpr int kRenglonesAyudaMidi = 2;
     juce::Rectangle<int> midiTitleArea, midiAyudaArea, midiParteArea, midiPanel;
     //  Lo ultimo que paso, para que la ficha lo diga donde se actua y no en el
     //  renglon de estado de la cara, que queda detras de la tarjeta.
@@ -4128,6 +4137,9 @@ private:
 
     static juce::String parteVezAnterior (const juce::String& lineaBitacora);   // textos#2
 
+    static constexpr int kAnchoMinBusy = 120;
+    //  EXPORTAR lleva su propia barra: con la ficha delante, la del pie sobra.
+    bool exportaALaVista() const { return exportJob != nullptr && exportSheet.isVisible(); }
     void colocaBusy();   // estabilidad#11: la barra no tapa la X de la ficha
 
     void beginBusy (const juce::String& what);

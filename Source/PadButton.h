@@ -143,6 +143,22 @@ public:
     int  getIndex()  const noexcept { return index; }
     const juce::String& sampleName() const noexcept { return padName; }
 
+    //  Parte un nombre por donde se lee -espacio, guion o subrayado- y, si no
+    //  hay ninguno, por la letra que ya no cabe.
+    static constexpr float kAltoRenglon = 12.0f, kAltoDosRenglones = 76.0f;
+    static juce::StringArray enRenglones (const juce::String& nombre, const juce::Font& f, float ancho, int max)
+    {
+        auto cabe = [&] (const juce::String& t) { return juce::GlyphArrangement::getStringWidth (f, t) <= ancho; };
+        if (nombre.isEmpty()) return {};
+        if (max < 2 || cabe (nombre)) return { nombre };
+        int n = nombre.length();
+        while (n > 1 && ! cabe (nombre.substring (0, n))) --n;
+        const int corte = nombre.substring (0, n + 1).lastIndexOfAnyOf (" _-");
+        if (corte > 0) return { nombre.substring (0, juce::jmin (n, nombre[corte] == ' ' ? corte : corte + 1)).trimEnd(),
+                                nombre.substring (juce::jmin (n, corte + 1)).trimCharactersAtStart (" _-") };
+        return { nombre.substring (0, n), nombre.substring (n) };
+    }
+
     void setZati (int z) { if (zati != z) { zati = z; repaint(); } }
     int  getZati() const { return zati; }
     void setSelected (bool s) { if (selected != s) { selected = s; repaint(); } }
@@ -429,7 +445,13 @@ public:
         //  oscurecer el pad entero -el color es como se encuentra un sonido- se
         //  hunde solo el renglon del nombre, y lo justo: hasta que una de las
         //  dos tintas pase de 4,5:1 contra lo que queda debajo.
-        const auto rNombre = r.reduced (10.0f, 7.0f).removeFromBottom (12.0f);
+        //  Y EN DOS RENGLONES SI NO CABE EN UNO, donde la tapa da para ello: un
+        //  proyecto de verdad ensenaba «VOCAL CHO...» en los dieciseis pads.
+        const auto fuenteNombre = ZatiColours::monoFont (Metrics::fMeta).withExtraKerningFactor (0.06f);
+        auto cajaNombre = r.reduced (10.0f, 7.0f);
+        const auto renglones = enRenglones (loaded ? padName.toUpperCase() : juce::String(), fuenteNombre,
+                                            cajaNombre.getWidth(), r.getHeight() >= kAltoDosRenglones ? 2 : 1);
+        const auto rNombre = cajaNombre.removeFromBottom (kAltoRenglon * (float) juce::jmax (1, renglones.size()));
         if (loaded && ! onAccent && padName.isNotEmpty())
         {
             const auto bajo = ZatiColours::plate.overlaidWith (base);
@@ -450,12 +472,13 @@ public:
             }
         }
         g.setColour (nmCol);
-        g.setFont (ZatiColours::monoFont (Metrics::fMeta).withExtraKerningFactor (0.06f));
+        g.setFont (fuenteNombre);
         //  Nothing where there is nothing. An em dash on every empty tile was
         //  sixteen marks that carried no information: the tile already says it
         //  is empty by having no waveform and no name.
-        g.drawText (loaded ? padName.toUpperCase() : juce::String(),
-                    rNombre, juce::Justification::bottomLeft, true);
+        for (int i = 0; i < renglones.size(); ++i)
+            g.drawText (renglones[i], rNombre.withHeight (kAltoRenglon).translated (0.0f, kAltoRenglon * (float) i),
+                        juce::Justification::bottomLeft, true);
 
         // Border, then focus. A loaded pad's border is its zati; focus is a
         // second, achromatic ring outside it, so selection never overwrites

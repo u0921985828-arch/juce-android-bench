@@ -836,7 +836,6 @@ void MainComponent::maquetaCromo (Cara& c)
     //  maquina ya cuenta las cosas, y asi no le quita alto a nada.
     busyArea = screenBezel.reduced (Metrics::sm, Metrics::xs)
                           .removeFromBottom (Metrics::hit - 6);
-    busyBar.setBounds (busyArea);
     if (cargandoPads) ponTapaCarga (true);   // proyecto#carga: girar el movil a medio abrir
     if (busyJobs > 0) busyBar.toFront (false);
     cristal.setBounds (screenBezel);
@@ -1039,6 +1038,7 @@ void MainComponent::maquetaCromo (Cara& c)
         }
         status.setBounds (strip);
         eligeEstado();
+        colocaBusy();
     }
     area.removeFromBottom (Metrics::sm);
 
@@ -1720,7 +1720,7 @@ void MainComponent::maquetaMidi()
     {
         auto inner = sheetFromBottom (midiSheet,
                                       Ficha::cromo
-                                        + Metrics::bandaSubtitulo + Metrics::sm
+                                        + kRenglonesAyudaMidi * Metrics::bandaSubtitulo + Metrics::sm
                                         + Metrics::hit + Metrics::sm + Metrics::bandaSubtitulo);
 
         auto titleRow = inner.removeFromTop (Metrics::hit);
@@ -1733,7 +1733,7 @@ void MainComponent::maquetaMidi()
         //  El renglon de ayuda, que dice la convencion: sin el, «do central» y
         //  «una semicorchea por paso» son dos cosas que hay que adivinar
         //  probando, y probando se pierde el patron que tenias escrito.
-        midiAyudaArea = inner.removeFromTop (Metrics::bandaSubtitulo)
+        midiAyudaArea = inner.removeFromTop (kRenglonesAyudaMidi * Metrics::bandaSubtitulo)
                             .reduced (Metrics::lg, 0);
         inner.removeFromTop (Metrics::sm);
 
@@ -1895,13 +1895,13 @@ void MainComponent::maquetaRanura()
             auto colF = inner.removeFromLeft (colW * famCols);
             inner.removeFromLeft (Metrics::sm);
             //  menu#justo: cada tapa mide su rotulo y su aire, pegada al principio de su columna; nunca mas que la columna.
-            auto celda = [&] (juce::Rectangle<int> zona, int i, int nCols, const juce::TextButton& b)
+            auto celda = [&] (juce::Rectangle<int> caja, int i, int nCols, const juce::TextButton& b)
             {
                 const int c = i / navFilas, f = i % navFilas;
-                const int w = zona.getWidth() / juce::jmax (1, nCols);
+                const int w = caja.getWidth() / juce::jmax (1, nCols);
                 const int justo = juce::jmin (w - 2 * Metrics::aireTapaDensa, ZatiLookAndFeel::anchoJusto (b, Metrics::hit));
-                return juce::Rectangle<int> (zona.getX() + c * w + Metrics::aireTapaDensa,
-                                             zona.getY() + f * (Metrics::hit + Metrics::xs), justo, Metrics::hit);
+                return juce::Rectangle<int> (caja.getX() + c * w + Metrics::aireTapaDensa,
+                                             caja.getY() + f * (Metrics::hit + Metrics::xs), justo, Metrics::hit);
             };
             for (int i = 0; i < ranuraFamBtns.size(); ++i)
                 if (auto* b = ranuraFamBtns[i]) b->setBounds (celda (colF, i, famCols, *b));
@@ -3093,7 +3093,6 @@ void MainComponent::maquetaBrowse (juce::Rectangle<int> full)
         auto inner = sheetFromBottom (browseSheet, full.getHeight());   // clamps to the 86% cap
         auto titleRow = inner.removeFromTop (Metrics::hit);
         browseCloseButton.setBounds (Lang::takeEnd (titleRow, Metrics::hit).withSizeKeepingCentre (Metrics::hit, Metrics::hit));
-        colocaBusy();
 
         //  CUATRO ACCIONES NO CABEN EN UNA FILA ESTRECHA, igual que las cuatro
         //  pestanas de AJUSTES. Eran tres y entraban; FABRICA las puso en

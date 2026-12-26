@@ -1720,7 +1720,7 @@ void MainComponent::cableaAjustes()
             sl->setValue (0.0, juce::dontSendNotification);
             sl->setDoubleClickReturnValue (true, 0.0);
             sl->setSliderSnapsToMousePosition (false);
-            sl->textFromValueFunction = [] (double v) { return juce::String ((int) std::round (v * 100.0)); };
+            sl->textFromValueFunction = [] (double v) { return Lang::ltr (juce::String ((int) std::round (v * 100.0)) + " %"); };
             sl->updateText();
             //  `f` es la RANURA. A que efecto va este envio lo dice `slotFx`
             //  en el momento de mover el fader y no aqui: una ranura puede
@@ -2857,7 +2857,7 @@ void MainComponent::cableaDeslizadores()
             if (len <= 0 || sr <= 0.0) return juce::String (v01, 3);
             const double sec = v01 * (double) len / sr;
             const int dec = sec < 10.0 ? 3 : (sec < 100.0 ? 2 : 1);
-            return Lang::ltr (juce::String (sec, dec) + "s");
+            return Lang::ltr (juce::String (sec, dec) + " s");
         };
         auto valor = [this] (const juce::String& t)
         {
@@ -5114,7 +5114,7 @@ void MainComponent::cableaCancion()
         //  el lapiz emite un evento por celda cruzada, asi que apilar uno por
         //  evento no es deshacer, es contar. Y no lo tenia NINGUNO -ni pintar,
         //  ni borrar, ni los seis gestos de clip-, que salio del inventario.
-        if (! moviendoSelCancion) { pushUndo (songBrush == 0 ? T ("GOMA") : T ("LAPIZ")); moviendoSelCancion = true; }
+        if (! moviendoSelCancion) { pushUndo (songBrush == 0 ? T ("BORRAR") : T ("BLOQUE")); moviendoSelCancion = true; }
 
         const int hay = bloqueEnPaso (lane, paso);
         if (songBrush == 0 || hay >= 0)
@@ -9273,7 +9273,7 @@ void MainComponent::textoTempo()
     const float t = selectedPad >= 0 ? padTiempos[(size_t) selectedPad] : 0.0f;
     tempoButton.setToggleState (t > 0.0f, juce::dontSendNotification);
     if (t <= 0.0f) { tempoButton.setButtonText (T ("AL TEMPO")); return; }
-    if (t == 1.0f) { tempoButton.setButtonText (T ("1 TIEMPO")); return; }
+    if (juce::exactlyEqual (t, 1.0f)) { tempoButton.setButtonText (T ("1 TIEMPO")); return; }
     const juce::String n = t >= 1.0f ? juce::String ((int) t) : (t >= 0.5f ? "1/2" : "1/4");
     tempoButton.setButtonText (T ("%1 TIEMPOS", n));
 }
@@ -9712,6 +9712,7 @@ void MainComponent::aseguraNavegador()
         for (auto* h : browser->getChildren())   // lo que `nombra` hace con lo que ya existe al arrancar
         {
             if (auto* cb = dynamic_cast<juce::ComboBox*> (h)) cb->setTitle (T ("CARPETA"));
+            if (auto* te = dynamic_cast<juce::TextEditor*> (h)) te->setTitle (T ("NOMBRE"));
         }
         browser->sendLookAndFeelChange();
     }
@@ -19786,17 +19787,18 @@ int MainComponent::manualContentHeight (int width) const
 // ============================================================================
 void MainComponent::colocaBusy()
 {
+    //  Con una ficha abierta el cristal queda debajo de ella, y la barra encima
+    //  de su titulo y su X. Entonces va al pie, que ninguna ficha tapa.
     auto r = busyArea;
-    if (browseSheet.isVisible())
-    {
-        const auto x = getLocalArea (&browseSheet, browseCloseButton.getBounds()).expanded (Metrics::xs);
-        if (r.intersects (x))
-        {
-            if (x.getCentreX() > r.getCentreX()) r.setRight (x.getX());
-            else                                 r.setLeft (x.getRight());
-        }
-    }
+    bool ficha = false;
+    for (auto* c : getChildren())
+        if (dynamic_cast<Sheet*> (c) != nullptr && c->isVisible()) { ficha = true; break; }
+    if (ficha && status.getWidth() >= kAnchoMinBusy)
+        r = status.getBounds().withSizeKeepingCentre (status.getWidth(), busyArea.getHeight())
+                  .constrainedWithin (getLocalBounds());
+    if (busyBar.getBounds() == r) return;
     busyBar.setBounds (r);
+    if (tapaCarga.isVisible()) { tapaCarga.hueco = r; tapaCarga.repaint(); }
 }
 
 void MainComponent::beginBusy (const juce::String& what)
@@ -19814,7 +19816,7 @@ void MainComponent::beginBusy (const juce::String& what)
 
     ++busyJobs;
     colocaBusy();
-    busyBar.setVisible (true);
+    busyBar.setVisible (! exportaALaVista());
     busyBar.toFront (false);
     busyBar.repaint();
 }
@@ -20553,10 +20555,7 @@ void MainComponent::startExport (bool stems)
         return;
     }
 
-    auto base = (currentProject.isNotEmpty() ? currentProject : juce::String ("ZATI"))
-                  .retainCharacters ("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_ ")
-                  .trim().replaceCharacter (' ', '-');
-    if (base.isEmpty()) base = "ZATI";
+    const auto base = ProjectStore::paraExportar (currentProject, "ZATI");
 
     Bitacora::paso (stems ? "exportar/arranca pistas" : "exportar/arranca master");
 
@@ -20611,10 +20610,7 @@ void MainComponent::alternaRebotVivo()
     //  EL DESTINO Y EL FORMATO SON LOS QUE YA HAY. Un segundo camino a la
     //  carpeta serian dos reglas, y ademas se saltaria la revalidacion por
     //  escritura que `ProjectStore::exports()` hace en cada exportacion.
-    auto base = (currentProject.isNotEmpty() ? currentProject : juce::String ("ZATI"))
-                  .retainCharacters ("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_ ")
-                  .trim().replaceCharacter (' ', '-');
-    if (base.isEmpty()) base = "ZATI";
+    const auto base = ProjectStore::paraExportar (currentProject, "ZATI");
 
     Bitacora::paso ("exportar/arranca en vivo");
 
@@ -23874,7 +23870,7 @@ void MainComponent::stepPadJob()
 void MainComponent::ponTapaCarga (bool on)
 {
     cargandoPads = on;
-    tapaCarga.hueco = busyArea;
+    tapaCarga.hueco = busyBar.getBounds();
     tapaCarga.setBounds (getLocalBounds());
     tapaCarga.setVisible (on);
     if (on) tapaCarga.toFront (false);
@@ -25277,7 +25273,12 @@ void MainComponent::pintaCuadro (double dtMs)
 
     //  Mientras algo este cargando, la barra se repinta sola: es lo unico de
     //  la cara que tiene que moverse aunque no pase nada mas.
-    if (busyJobs > 0) busyBar.repaint();
+    if (busyJobs > 0)
+    {
+        busyBar.setVisible (! exportaALaVista());
+        colocaBusy();
+        busyBar.repaint();
+    }
 
     //  Y LO QUE CAMBIA SOLO EN LA CARA, aqui y no en el temporizador: la banda
     //  de los colores si lo que hay en los pads la cambio, la cuna si el foco

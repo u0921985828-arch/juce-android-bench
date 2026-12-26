@@ -483,6 +483,30 @@ public:
     // keep it short enough to stay readable in the list.
     static constexpr int kNombreMax = 40;
 
+    //  Lo que una ruta no aguanta, y nada mas: una lista blanca ASCII se comia
+    //  las tildes, el chino y el arabe enteros.
+    static juce::String sinCaracteresDeRuta (const juce::String& name, bool conPunto)
+    {
+        juce::String s;
+        for (auto c : name)
+        {
+            if (c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"'
+                || c == '<' || c == '>' || c == '|' || c < 32 || (c == '.' && ! conPunto))
+                continue;
+            s << (juce::juce_wchar) c;
+        }
+        return s;
+    }
+
+    //  EL NOMBRE DE LO QUE SE EXPORTA: el del proyecto o el del pad, con guion
+    //  en vez de espacio, que es como viaja por un correo o un zip.
+    static juce::String paraExportar (const juce::String& name, const juce::String& sinNombre)
+    {
+        const auto s = sinCaracteresDeRuta (name.trim(), false).trim()
+                         .substring (0, kNombreMax).trim().replaceCharacter (' ', '-');
+        return s.isNotEmpty() ? s : sinNombre;
+    }
+
     static juce::String sanitise (const juce::String& name)
     {
         //  TWO DIFFERENT NAMES MUST NEVER BECOME ONE FOLDER.
@@ -498,14 +522,7 @@ public:
         //  them. Only what a path cannot survive is removed. And when nothing
         //  legible is left, the fallback carries a digest of the original, so
         //  two different names still land in two different folders.
-        juce::String s;
-        for (auto c : name.trim())
-        {
-            if (c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"'
-                || c == '<' || c == '>' || c == '|' || c == 0 || c < 32 || c == '.')
-                continue;
-            s << (juce::juce_wchar) c;
-        }
+        auto s = sinCaracteresDeRuta (name.trim(), false);
 
         s = s.trim().substring (0, kNombreMax).trim();
 
@@ -553,12 +570,12 @@ public:
     //  it is looking at.
     static juce::String sanitiseFileName (const juce::String& name)
     {
-        auto s = name.trim().retainCharacters (
-            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -_.");
-        s = s.trim();
+        auto s = sinCaracteresDeRuta (name.trim(), true).trim();
         s = s.length() > 80 ? s.substring (s.length() - 80) : s;
-        //  Ver componente: la lista blanca deja pasar el punto —hace falta para
-        //  la extension— y con el pasaba `..`, que getChildFile resuelve
+        //  El sistema de archivos cuenta BYTES -255-, y un emoji ocupa cuatro.
+        while (s.getNumBytesAsUTF8() > 200) s = s.substring (1);
+        //  Ver componente: aqui el punto pasa —hace falta para la extension— y
+        //  con el pasaba `..`, que getChildFile resuelve
         //  subiendo un nivel.
         return componente (s);
     }

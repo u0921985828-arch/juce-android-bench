@@ -4,7 +4,7 @@ judges every dump against the rules a stand at a music-tech show gets judged on:
 a finger fits, nothing overlaps, no caption is clipped, in any language, on any
 phone anyone will bring to the stand."""
 import subprocess, os, json, sys, itertools, collections, re
-import concurrent.futures, shutil, tempfile
+import concurrent.futures, multiprocessing, shutil, tempfile
 
 #  RELATIVO AL SCRIPT, no una ruta absoluta al repositorio.
 #
@@ -1808,7 +1808,10 @@ def main():
         #  hilos deja eso en un solo nucleo por el GIL. Con hilos, 92 corridas
         #  tardaban 5 min 36 con 5 min 58 de CPU en un nucleo: el banco estaba
         #  esperandose a si mismo. Cada proceso corre la app Y la juzga.
-        with concurrent.futures.ProcessPoolExecutor(max_workers=trabajos) as pool:
+        #  FORK, dicho a mano: desde Python 3.14 el arranque por defecto es otro, y los
+        #  procesos hijos nacen sin lo que main() leyo de Metrics y de maqueta.md.
+        with concurrent.futures.ProcessPoolExecutor(
+                max_workers=trabajos, mp_context=multiprocessing.get_context('fork')) as pool:
             futuros = {}
             for i, c in enumerate(combos):
                 casa = os.path.join(casas, "c%02d" % (i % trabajos))

@@ -14059,7 +14059,16 @@ void MainComponent::auditFeria()
         beginBusy (T ("Cargando"));
         const auto x = getLocalArea (&browseSheet, browseCloseButton.getBounds());
         xTapada = (busyBar.isVisible() && busyBar.getBounds().intersects (x)) ? 1 : 0;
-        endBusy(); cancelAudition(); closeAllSheets(); setBounds (tam); resized();
+        cancelAudition(); closeAllSheets();
+        //  Y en cualquier otra ficha, ni la X ni el titulo (producto#24).
+        Sheet* fichas[] = { &padSheet, &seqSheet, &mixSheet, &songSheet, &setSheet, &rackSheet };
+        for (auto* f : fichas)
+        {
+            f->setVisible (true); resized(); colocaBusy();
+            if (busyBar.isVisible() && busyBar.getBounds().intersects (f->cabeceraEnVentana())) xTapada = 1;
+            f->setVisible (false);
+        }
+        endBusy(); closeAllSheets(); setBounds (tam); resized();
     }
 
     //  ab6. Ruta, subir y cajas NOMBRE con el color de la carcasa (visual#2).
