@@ -13231,7 +13231,7 @@ int MainComponent::auditCaraVieja (float esc, juce::Rectangle<int>& caja, juce::
             for (int x = juce::jmax (0, r.getX()); x < juce::jmin (w, r.getRight()); ++x)
                 fuera[(size_t) (y * w + x)] = 0;
 
-    //  Y A MAS DE DOS UNIDADES por canal. El chasis es una imagen horneada
+    //  CON MARGEN por canal, y no a la unidad. El chasis es una imagen horneada
     //  que a 2.625 se pinta remuestreada, y JUCE la recorre por tramos:
     //  un tramo que empieza en el borde de lo que se invalido redondea
     //  distinto que uno que empieza en el borde de la ventana. Medido en
@@ -13239,12 +13239,14 @@ int MainComponent::auditCaraVieja (float esc, juce::Rectangle<int>& caja, juce::
     //  contra ff264543- y ninguno mas. Lo viejo de verdad no se esconde
     //  ahi: con la imagen rota a proposito, la mesa da 25 456 pixeles,
     //  CANALES 28 559 y la cara 1 739.
+    //  Y A MAS DE OCHO, que el borde suavizado de la punta de un mando hace lo
+    //  mismo: cinco pixeles de la cara a SEIS unidades como mucho.
     auto difiere = [] (juce::Colour p, juce::Colour q)
     {
-        return std::abs ((int) p.getRed()   - (int) q.getRed())   > 2
-            || std::abs ((int) p.getGreen() - (int) q.getGreen()) > 2
-            || std::abs ((int) p.getBlue()  - (int) q.getBlue())  > 2
-            || std::abs ((int) p.getAlpha() - (int) q.getAlpha()) > 2;
+        return std::abs ((int) p.getRed()   - (int) q.getRed())   > 8
+            || std::abs ((int) p.getGreen() - (int) q.getGreen()) > 8
+            || std::abs ((int) p.getBlue()  - (int) q.getBlue())  > 8
+            || std::abs ((int) p.getAlpha() - (int) q.getAlpha()) > 8;
     };
     const juce::Image::BitmapData a (porImagen, juce::Image::BitmapData::readOnly);
     const juce::Image::BitmapData b (entera,    juce::Image::BitmapData::readOnly);
