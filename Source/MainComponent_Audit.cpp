@@ -7958,9 +7958,17 @@ void MainComponent::auditRanuras()
         const auto banda = ranuraCatArea[(size_t) cat];
         const int celda = cat * kFxPorTipo;
         const bool hay = ! banda.isEmpty();
-        const bool sobre = hay && celda < ranuraBtns.size() && ranuraBtns[celda] != nullptr
+        //  siglas#: en dos columnas la familia es una TAPA: pulsada, se ven los suyos y ninguno mas.
+        bool suyos = ranuraNavegador && cat < ranuraFamBtns.size() && ! ranuraFamBtns[cat]->getBounds().isEmpty();
+        if (suyos)
+        {
+            pulsaTapa (ranuraFamBtns[cat]);
+            for (int i = 0; i < ranuraBtns.size(); ++i)
+                suyos = suyos && (ranuraBtns[i]->isVisible() && ! ranuraBtns[i]->getBounds().isEmpty()) == (i / kFxPorTipo == cat);
+        }
+        const bool sobre = suyos || (hay && celda < ranuraBtns.size() && ranuraBtns[celda] != nullptr
                              && ! ranuraBtns[celda]->getBounds().isEmpty()
-                             && banda.getBottom() <= ranuraBtns[celda]->getY();
+                             && banda.getBottom() <= ranuraBtns[celda]->getY());
         if (hay) ++bandasPuestas;
         if (sobre) ++bandasSobreSuFila;
         familias << (cat ? "," : "") << categoriasFx()[cat] << ":" << (sobre ? 1 : 0);

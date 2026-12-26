@@ -153,7 +153,7 @@ COBERTURA = ["", "pads", "pad2", "pad3", "sec", "paso", "piano", "song", "mix",
 #  tapa de un grupo de radio de idioma o carcasa es una opcion, y una con
 #  icono de familia es un nombre de instrumento.
 SIN_EXPLICAR = {
-    "DLY": "el nombre del efecto enfocado: la ficha de mandos abre el que haya",
+    "RETARDO": "el nombre del efecto enfocado: la ficha de mandos abre el que haya",
 }
 RADIOS_DE_CONTENIDO = ("idioma", "carcasa")
 

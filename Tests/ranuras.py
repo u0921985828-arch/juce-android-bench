@@ -424,7 +424,7 @@ def main():
     if nombres != ESPERADAS:
         malas.append ("las familias del menu son %s y no %s" % (nombres, ESPERADAS))
     if sobre != len (ESPERADAS):
-        malas.append ("solo %d de %d rotulos de familia estan sobre su fila"
+        malas.append ("solo %d de %d tapas de familia ensenan sus efectos y ninguno mas"
                       % (sobre, len (ESPERADAS)))
     #  Y CERRADO EL MENU, NINGUNA BANDA SOBREVIVE. Son bandas pintadas: sin
     #  componente que apagar, una que se quede con los limites de la ultima vez
