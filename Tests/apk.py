@@ -239,6 +239,34 @@ for i in ([] if BUNDLE else z.infolist()):
 if BUNDLE:
     print("  alineacion: no aplica a un bundle - los APK los genera Play")
 
+#  LO QUE ANDROID Y JUCE BUSCAN POR NOMBRE. Sin estas entradas la .so carga y la
+#  app no arranca; con -fvisibility=hidden desaparecieron sin un solo aviso.
+ENTRADAS = ("juce_CreateApplication", "JNI_OnLoad")
+
+
+def exporta (b):
+    """Los simbolos definidos y visibles de la tabla dinamica de un ELF de 64 bits."""
+    shoff, = struct.unpack_from ("<Q", b, 0x28)
+    tam, n = struct.unpack_from ("<HH", b, 0x3a)
+    secs = [struct.unpack_from ("<IIQQQQIIQQ", b, shoff + i * tam) for i in range (n)]
+    fuera = set()
+    for s in secs:
+        if s[1] != 11: continue                       # SHT_DYNSYM
+        base = secs[s[6]][4]
+        for o in range (s[4], s[4] + s[5], 24):
+            nom, info, otro, shndx = struct.unpack_from ("<IBBH", b, o)
+            if shndx and info >> 4 in (1, 2) and otro & 3 in (0, 3):
+                fuera.add (b[base + nom : b.index (b"\0", base + nom)].decode ("latin1"))
+    return fuera
+
+
+bibliotecas = [i.filename for i in z.infolist() if i.filename.endswith ("libjuce_jni.so")]
+faltan_entradas = [] if bibliotecas else ["no hay libjuce_jni.so"]
+for f in bibliotecas:
+    ex = exporta (z.read (f))
+    faltan_entradas += ["%s no exporta %s: la app no arranca" % (f, e) for e in ENTRADAS if e not in ex]
+    print ("  %s  exporta %d simbolos, entradas %s" % (f, len (ex), "OK" if not faltan_entradas else "FALTAN"))
+
 print(f"\ntamano: {len(raw)} bytes")
 
 # --- 4. LO QUE VIAJA ESCRITO DENTRO ----------------------------------------
@@ -374,6 +402,7 @@ if not BUNDLE:
                    f"telefono pedira desinstalar")
 if escrito:    mal.append("escrito dentro: " + "; ".join(escrito))
 mal += manifiesto_malo
+mal += faltan_entradas
 
 print("VEREDICTO:", "OK" if not mal else "REVISAR — " + "; ".join(mal))
 sys.exit (0 if not mal else 1)

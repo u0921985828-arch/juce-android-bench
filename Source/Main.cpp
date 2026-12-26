@@ -1110,4 +1110,9 @@ private:
     std::unique_ptr<MainWindow> mainWindow;
 };
 
+#if JUCE_ANDROID
+//  JUCE la busca por NOMBRE en la biblioteca (juce_Messaging_android.cpp). Con
+//  -fvisibility=hidden y --gc-sections el enlazador la tiraba, y con ella la app entera.
+extern "C" __attribute__ ((visibility ("default"), used)) juce::JUCEApplicationBase* juce_CreateApplication();
+#endif
 START_JUCE_APPLICATION (ArtifactsApplication)
