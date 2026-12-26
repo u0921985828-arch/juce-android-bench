@@ -3093,6 +3093,7 @@ void MainComponent::maquetaBrowse (juce::Rectangle<int> full)
         auto inner = sheetFromBottom (browseSheet, full.getHeight());   // clamps to the 86% cap
         auto titleRow = inner.removeFromTop (Metrics::hit);
         browseCloseButton.setBounds (Lang::takeEnd (titleRow, Metrics::hit).withSizeKeepingCentre (Metrics::hit, Metrics::hit));
+        inner.removeFromTop (Metrics::xs);      // PEGADO: en arabe el subtitulo quedaba a 1 px del boton de subir
 
         //  CUATRO ACCIONES NO CABEN EN UNA FILA ESTRECHA, igual que las cuatro
         //  pestanas de AJUSTES. Eran tres y entraban; FABRICA las puso en
@@ -8663,7 +8664,8 @@ void MainComponent::maquetaTour()
             if (! tourSkipBtn.isVisible() && ! UiAudit::filas.empty())
             {
                 UiAudit::filas.pop_back();
-                UiAudit::fila (row.withLeft (tourBackBtn.getX()),
+                UiAudit::fila (Lang::isRightToLeft (Lang::current()) ? row.withRight (tourBackBtn.getRight())
+                                  : row.withLeft (tourBackBtn.getX()),
                                tourBackBtn.getBounds().getUnion (tourNextBtn.getBounds()));
             }
         }

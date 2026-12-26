@@ -20492,6 +20492,11 @@ const juce::TextLayout& MainComponent::tourCuerpo (int ancho) const
                                                                        : juce::AttributedString::leftToRight);
         as.setLineSpacing (tourInterlinea());
         as.append (texto, f, ZatiColours::ink);
+        //  JUCE cruza el rango del color -contado en LETRAS- con el de los GLIFOS, y cada vocal
+        //  arabe suelta suma un glifo: el parrafo perdia tantas letras como vocales llevara
+        //  («بدء» por «البدء»). El rango sobrado las cubre; `as` no es const.
+        if (as.getNumAttributes() > 0)
+            const_cast<juce::AttributedString::Attribute&> (as.getAttribute (0)).range.setEnd (2 * texto.length());
         tourCuerpoL.createLayout (as, (float) juce::jmax (1, ancho));
         tourCuerpoClave = clave;
     }
@@ -24877,7 +24882,9 @@ void MainComponent::timerCallback()
     //  after you left the app, fight whatever took it, and hand appResumed a
     //  device it did not open.
     reviveSalida (dt);
-    cristal.ponSinSalida (dispositivo() == nullptr);
+    //  ZATI_FOTO: la foto de la tienda se hace donde no hay tarjeta de sonido, y no lo cuenta.
+    static const bool foto = UiAudit::env ("ZATI_FOTO").isNotEmpty();
+    cristal.ponSinSalida (dispositivo() == nullptr && ! foto);
     cristal.ponRecorte (engine.tomaRecorte(), dt);
 
     //  ...and from then on, every couple of seconds, hand the live pads to the

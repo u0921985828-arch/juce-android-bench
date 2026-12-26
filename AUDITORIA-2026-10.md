@@ -19,10 +19,10 @@ Revision de arriba abajo de la app con un criterio: valorar lo que tiene y no de
 | media | 143 |
 | baja | 106 |
 | detalle | 43 |
-| arreglados en esta rama | 228 |
+| arreglados en esta rama | 229 |
 | se quedan, con su razon | 116 |
 | decision del dueno | 17 |
-| pendientes | 1 (producto#0) |
+| pendientes | 0 |
 
 Los no verificados se dan por candidatos: la tasa de acierto de los 57 verificados fue del 100 %, pero cada uno se reproduce antes de tocarlo.
 
@@ -321,7 +321,7 @@ Los no verificados se dan por candidatos: la tasa de acierto de los 57 verificad
 
 | # | gravedad | v | hallazgo | donde | estado |
 |---|---|---|---|---|---|
-| 0 | alta | si | Las capturas de la tienda muestran otra app: kit distinto, textos viejos y cabecera antigua | /home/user/juce-android-bench/store/*.png (store-es-telefono.png, store-idiomas.png) | pendiente |
+| 0 | alta | si | Las capturas de la tienda muestran otra app: kit distinto, textos viejos y cabecera antigua | /home/user/juce-android-bench/store/*.png (store-es-telefono.png, store-idiomas.png) | arreglado (Tests/store.py, con la fabrica de verdad) |
 | 1 | alta | si | No hay patrón de demostración: al pulsar PLAY la primera vez no suena nada | Primer arranque, pantalla principal y botón PLAY. state.xml de un proyecto nuevo. | arreglado (e9cf066) |
 | 2 | alta | si | KICK y los graves del kit casi no se oyen por el altavoz del móvil | Kit de fábrica: Source/Kits.h (KICK, BD, SUB BS, BOOM, THUMP, BASS, IMPACT, LC, LT, TOM LO) | arreglado (e9cf066) |
 | 3 | alta |  | La cola de la exportación contiene el golpe del compás siguiente | EXPORTAR > PATRÓN, archivo ZATI.wav | arreglado (e9cf066) |

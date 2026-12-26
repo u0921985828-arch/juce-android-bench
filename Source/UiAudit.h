@@ -952,6 +952,7 @@ namespace UiAudit
     inline juce::Rectangle<int> tourDockR, tourBarR, tourBtnR, tourTituloR, tourTextoR, tourChapaR;
     inline float tourLetra = 0.0f, tourLinea = 0.0f;
     inline juce::String tourTinta, tourFondo;
+    inline int tourPerdidas = 0;      // letras del parrafo que no llegan a pintarse
     inline std::string rectJson (juce::Rectangle<int> r)
     {
         return "[" + std::to_string (r.getX()) + "," + std::to_string (r.getY()) + ","
@@ -1777,7 +1778,7 @@ namespace UiAudit
                       << ",\"btn\":" << rectJson (tourBtnR) << ",\"titulo\":" << rectJson (tourTituloR)
                       << ",\"texto\":" << rectJson (tourTextoR) << ",\"chapa\":" << rectJson (tourChapaR)
                       << ",\"letra\":" << juce::String (tourLetra, 2) << ",\"linea\":" << juce::String (tourLinea, 2)
-                      << ",\"tinta\":\"" << tourTinta << "\",\"fondo\":\"" << tourFondo << "\"}" << std::endl;
+                      << ",\"perdidas\":" << tourPerdidas << ",\"tinta\":\"" << tourTinta << "\",\"fondo\":\"" << tourFondo << "\"}" << std::endl;
         walk (root, root, "root", 0);
 
         if (padSource != nullptr)

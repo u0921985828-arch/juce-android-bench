@@ -58,7 +58,7 @@ using Clock = std::chrono::steady_clock;
 //  `realloc` del proceso -`operator new` pasa por `malloc`, y el `HeapBlock` de
 //  JUCE tambien- mientras el hilo que lo pide tenga la cuenta abierta. Por
 //  hilo y no global: el motor tiene hebras propias que si pueden reservar.
-#if defined (__GLIBC__) && ! defined (__SANITIZE_THREAD__)   // TSan arranca antes y su malloc no se puede envolver (estabilidad#25)
+#if defined (__GLIBC__) && ! defined (__SANITIZE_THREAD__) && ! defined (__SANITIZE_ADDRESS__)   // TSan y ASan traen su malloc y no se puede envolver (estabilidad#25)
 static thread_local bool zatiCuenta = false;
 static std::atomic<long> zatiReservas { 0 };
 static std::atomic<long> zatiBytes    { 0 };

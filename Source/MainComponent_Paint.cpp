@@ -3330,6 +3330,18 @@ void MainComponent::paintTourSheetContent (juce::Graphics& g)
     UiAudit::tourLetra  = tourBodyFont().getHeight();
     UiAudit::tourLinea  = cuerpo.getNumLines() > 1 ? cuerpo.getLine (1).lineOrigin.y - cuerpo.getLine (0).lineOrigin.y
                                                    : tourBodyFont().getHeight() + tourInterlinea();
+    //  Las letras que JUCE se come (ver tourCuerpo) son siempre las primeras de la ultima
+    //  linea. Solo se juzga si empieza en arabe: en una sigla el extremo pintado es su final.
+    UiAudit::tourPerdidas = 0;
+    if (cuerpo.getNumLines() > 0)
+    {
+        const auto& ultima = cuerpo.getLine (cuerpo.getNumLines() - 1);
+        const int desde = ultima.stringRange.getStart();
+        int primera = ultima.stringRange.getEnd();
+        for (auto* run : ultima.runs) primera = juce::jmin (primera, run->stringRange.getStart());
+        const auto letra = guiaTexto (ZatiTour::cuerpos[tourPaso])[desde];
+        if (letra >= 0x0600 && letra <= 0x06ff) UiAudit::tourPerdidas = primera - desde;
+    }
     UiAudit::tourTinta  = ZatiColours::ink.toDisplayString (false);
     UiAudit::tourFondo  = ZatiColours::chassisTop.toDisplayString (false);
 }

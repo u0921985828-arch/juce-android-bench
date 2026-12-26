@@ -8,8 +8,8 @@
 #  app ese dia. Y hay que rehacerlas las catorce cada vez que se mueve un
 #  boton.
 #
-#  Esto las saca del componente, a la escala que pida la tienda, con doce pads
-#  cargados y un patron escrito, en los idiomas que se publiquen, y tarda
+#  Esto las saca del componente, a la escala que pida la tienda, con la fabrica
+#  y el patron con los que la app se abre de verdad (producto#0), en los idiomas que se publiquen, y tarda
 #  menos de un minuto. Lo que Play pide:
 #
 #    icono            512x512 PNG de 32 bits
@@ -44,7 +44,8 @@ SHOTS = [
     ("xy",    "05-xy"),
     ("mix",   "06-mezcla"),
     ("pad3",  "07-envios"),
-    ("chop",  "08-chop"),
+    #  AUTO CHOP no: con la fabrica cargada no quedan pads libres y la foto lo decia.
+    ("inst",  "08-instrumentos"),
 ]
 
 #  nombre, ancho logico, alto logico, escala. El alto logico no pasa nunca del
@@ -118,7 +119,7 @@ def main():
                 #  no sale pasa por la de ayer (auditoria 2026-10, codigo#0).
                 if os.path.exists (path): os.remove (path)
 
-                run ({"ZATI_AUDIT": "1", "ZATI_DEMO": "1",
+                run ({"ZATI_AUDIT": "1", "ZATI_FOTO": "1",
                       "ZATI_LANG": lang, "ZATI_OPEN": sheet,
                       "ZATI_SIZE": "%dx%d" % (lw, lh),
                       "ZATI_SHOT": path, "ZATI_SHOT_SCALE": "%.4f" % scale}, home)

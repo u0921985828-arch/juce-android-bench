@@ -8,6 +8,7 @@ salen de mirar los veinticuatro pasos a 393x851:
   AIRE     el aire bajo el texto es el de encima; la tarjeta mide lo que su
            parrafo y no lo que el mas largo de los veinticuatro.
   MARGEN   la tarjeta y la botonera no se pegan al filo de la pantalla.
+  ENTERO   todas las letras del parrafo se pintan (en arabe se perdian).
   LETRA    parrafo de 15 o mas, interlinea de 1.4 o mas y contraste 7:1.
   TAPA     ni la tarjeta ni la botonera tapan lo que el anillo enseña.
   CORTE    el filo del hueco no parte un control ni un rotulo por la mitad.
@@ -119,6 +120,7 @@ for (p, size, lang), t in zip (casos, res):
         mide ("MARGEN", r[0] >= MARGEN and r[2] <= W - MARGEN and r[3] <= H - MARGEN, donde,
               "%s de %d a %d, abajo en %d (pantalla %dx%d)" % (nom, r[0], r[2], r[3], W, H))
 
+    mide ("ENTERO", t["perdidas"] == 0, donde, "%d letras del parrafo sin pintar" % t["perdidas"])
     mide ("LETRA", t["letra"] >= LETRA and t["linea"] >= INTERLINEA * t["letra"] - 0.01
           and contraste (t["tinta"], t["fondo"]) >= CONTRASTE, donde,
           "letra %.1f, interlinea %.2f, contraste %.1f" % (t["letra"], t["linea"] / max (1e-6, t["letra"]),
