@@ -1,6 +1,10 @@
 #pragma once
 
 #include <cstdio>
+#if ! defined (_WIN32)
+ #include <fcntl.h>
+ #include <unistd.h>
+#endif
 
 #include <JuceHeader.h>
 #include "SampleBuffer.h"
@@ -477,6 +481,8 @@ public:
 
     // Names become folder names, so strip anything a filesystem dislikes and
     // keep it short enough to stay readable in the list.
+    static constexpr int kNombreMax = 40;
+
     static juce::String sanitise (const juce::String& name)
     {
         //  TWO DIFFERENT NAMES MUST NEVER BECOME ONE FOLDER.
@@ -501,7 +507,7 @@ public:
             s << (juce::juce_wchar) c;
         }
 
-        s = s.trim().substring (0, 40).trim();
+        s = s.trim().substring (0, kNombreMax).trim();
 
         if (s.isNotEmpty())
             return s;
@@ -569,6 +575,18 @@ public:
         return names;
     }
 
+    //  EL PROYECTO QUE YA SE LLAMA ASI, sin mirar mayusculas: en el
+    //  almacenamiento compartido de Android `Kit` y `kit` son la MISMA carpeta,
+    //  y comparando letra a letra se escribia encima sin preguntar (auditoria
+    //  2026-10, persistencia#9). Si no hay ninguno, el nombre que se pidio.
+    static juce::String existente (const juce::String& name)
+    {
+        const auto nombres = list();
+        if (nombres.contains (name)) return name;
+        const int i = nombres.indexOf (name, true);
+        return i >= 0 ? nombres[i] : name;
+    }
+
     //  CREAR UNA CARPETA NO ES SEGURO ENTRE HILOS, Y AQUI HAY DOS.
     //
     //  juce::File::createDirectory crea el arbol componente a componente con
@@ -613,8 +631,26 @@ public:
     //  hueco, y si no puede, dice que no y deja el bueno donde estaba. Los tres
     //  sitios que escriben al lado y mueven pasan por aqui (Tribunal 2026-09,
     //  7.1 y 7.5).
+    //
+    //  Y ANTES DE MOVER, AL DISCO DE VERDAD. rename(2) es atomico para quien
+    //  mira, no para la bateria: el nombre nuevo puede llegar al disco antes
+    //  que sus bytes, y un corte en ese hueco deja un project.xml de cero
+    //  bytes donde estaba el bueno (auditoria 2026-10, persistencia#11).
+    static void aDisco (const juce::File& f)
+    {
+       #if ! JUCE_WINDOWS
+        const int fd = ::open (f.getFullPathName().toRawUTF8(), O_RDONLY | O_CLOEXEC);
+        if (fd < 0) return;
+        ::fsync (fd);
+        ::close (fd);
+       #else
+        juce::ignoreUnused (f);
+       #endif
+    }
+
     static bool ponEncima (const juce::File& tmp, const juce::File& dest)
     {
+        aDisco (tmp);
        #if JUCE_WINDOWS
         return tmp.replaceFileIn (dest);     // alli rename no sustituye
        #else

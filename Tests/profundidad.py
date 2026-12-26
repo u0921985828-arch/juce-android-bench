@@ -262,9 +262,12 @@ def main():
     if sueltas:
         print ("sin camino a la cara: %s" % ", ".join (sueltas))
     print()
-    print ("IMPRESO, NO JUZGADO: un liston sobre un reparto que se ve por"
-           " primera vez seria un numero elegido a ojo.")
-    return 0
+    #  Y YA SE JUZGA: lo que hay hoy es el liston. Ninguna ficha a mas de
+    #  HONDO toques y ninguna sin camino a la cara.
+    malas = ["%s esta a %d toques" % (f, hond[f]) for f in hondas] + ["%s no tiene camino a la cara" % f for f in sueltas]
+    for m in malas: print ("FALLA  " + m)
+    print ("VEREDICTO: %s" % ("OK" if not malas else "%d FALLA" % len (malas)))
+    return 1 if malas else 0
 
 
 if __name__ == "__main__":

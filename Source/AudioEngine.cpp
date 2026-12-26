@@ -792,7 +792,7 @@ void AudioEngine::triggerPad (int slot, int extraSemis, float vel, float from01,
     //  no en el secuenciador: asi vale igual tocado a dedo que disparado por
     //  un paso, que es lo que un sidechain tiene que hacer.
     if (slot == duckPad.load (std::memory_order_relaxed))
-        duckEnv = 1.0f;
+        duckSube = true;
 
     //  LA SUELTA DE ESTA NOTA, y por que se decide aqui y no al cargar el pad.
     //
@@ -1692,6 +1692,8 @@ void AudioEngine::faseSecuenciador (Mezcla& mz) noexcept
     if (isPlaying && ! wasPlaying)
     {
         currentStep = -1; stepAccum = 0.0; chainPos = 0; numPending = 0;
+        numAdelantos = numAdelantosAhora = 0; pasosRodados = 0;
+        for (auto& t : tocados) t.store (-1, std::memory_order_relaxed);
         relojPaso = 0.0;   // el LFO a tempo arranca con el bombo (audio-dsp#18)
         songStep = -1; songBar.store (-1, std::memory_order_relaxed);
         for (auto& av : arpVivo) av.quedan = 0;   // LS5
@@ -1808,7 +1810,9 @@ void AudioEngine::faseSecuenciador (Mezcla& mz) noexcept
             }
         };
 
-        auto firePatternStep = [this, samplesPerStep, &retraso, &encolaArp] (int bank, int stepInPattern) noexcept
+        //  Con `anticipo` solo salen los pads que tienen que sonar ANTES de la
+        //  raya de este paso, y se llama un paso antes. Ver `adelantos`.
+        auto firePatternStep = [this, samplesPerStep, &retraso, &encolaArp] (int bank, int stepInPattern, bool anticipo = false) noexcept
         {
             const std::uint64_t mask = patternBank[(size_t) bank][(size_t) stepInPattern].load (std::memory_order_relaxed);
             if (mask == 0) return;
@@ -1818,9 +1822,31 @@ void AudioEngine::faseSecuenciador (Mezcla& mz) noexcept
             //  was while the feel changes.
             const int lateBy = retraso (stepInPattern);
 
+            std::uint64_t yaSonaron = 0;
+            if (! anticipo)
+                for (int i = 0; i < numAdelantosAhora; ++i)
+                    if (adelantosAhora[(size_t) i].bank == bank && adelantosAhora[(size_t) i].paso == stepInPattern)
+                        yaSonaron |= adelantosAhora[(size_t) i].pads;
+            //  Y lo que toco el dedo con REC. Se consume en su raya, y lo que
+            //  quede de un paso que no llego -cambio el patron- se tira aqui.
+            if (! anticipo)
+                for (auto& t : tocados)
+                    if (const int clave = t.load (std::memory_order_relaxed); clave >= 0)
+                    {
+                        if ((clave >> 16) == bank && ((clave >> 6) & 1023) == stepInPattern)
+                            yaSonaron |= (std::uint64_t) 1u << (clave & 63);
+                        if ((clave >> 16) == bank) t.store (-1, std::memory_order_relaxed);
+                    }
+            if (anticipo)
+            {
+                if (numAdelantos >= (int) adelantos.size()) return;
+                adelantos[(size_t) numAdelantos++] = { bank, stepInPattern, 0 };
+            }
+
             for (int p = 0; p < kNumPads; ++p)
             {
                 if ((mask & ((std::uint64_t) 1u << p)) == 0) continue;
+                if ((yaSonaron & ((std::uint64_t) 1u << p)) != 0) continue;
 
                 const int semis = (int) stepNote[(size_t) bank][(size_t) stepInPattern][(size_t) p].load (std::memory_order_relaxed);
 
@@ -1839,11 +1865,11 @@ void AudioEngine::faseSecuenciador (Mezcla& mz) noexcept
                 const std::uint64_t acorde = stepChord[(size_t) bank][(size_t) stepInPattern][(size_t) p]
                                                  .load (std::memory_order_relaxed);
 
-                //  EL EMPUJON DE ESTE PASO, encima del swing. El swing es una
-                //  regla para las corcheas pares; esto es lo que separa a ESTE
-                //  golpe de la rejilla, y va sumado. Nunca hacia atras del
-                //  bloque: un desplazamiento negativo en el primer paso caeria
-                //  antes de que empiece el compas, donde no hay donde ponerlo.
+                //  EL EMPUJON DE ESTE PASO, encima del swing. El swing retrasa la
+                //  segunda semicorchea de cada corchea; esto separa a ESTE golpe
+                //  de la rejilla, y va sumado. Hacia atras se anota un paso
+                //  antes (`anticipo`); solo el primer paso tras PLAY y el arpegio
+                //  se quedan en la raya, que antes de ella no hay donde ponerlos.
                 const int empuje = (int) ((double) stepNudge[(size_t) bank][(size_t) stepInPattern][(size_t) p]
                                               .load (std::memory_order_relaxed)
                                           * samplesPerStep / 100.0);
@@ -1857,7 +1883,15 @@ void AudioEngine::faseSecuenciador (Mezcla& mz) noexcept
                 //  un barrido rapido se oye como un escalon.
                 const int cierre = (int) stepLock[(size_t) bank][(size_t) stepInPattern][(size_t) p]
                                        .load (std::memory_order_relaxed);
-                if (cierre > 0)
+                const int arp   = (int) padArp[(size_t) p].load (std::memory_order_relaxed);
+                const int total = lateBy + empuje;
+                if (anticipo)
+                {
+                    if (total >= 0 || (arp & 7) != kArpNo) continue;
+                    adelantos[(size_t) (numAdelantos - 1)].pads |= (std::uint64_t) 1u << p;
+                }
+                const int raya = anticipo ? juce::jmax (0, (int) samplesPerStep + total) : juce::jmax (0, total);
+                if (cierre > 0 && ! anticipo)
                 {
                     pasoCutoff[(size_t) p].store (lockToHz (cierre - 1), std::memory_order_relaxed);
                     //  Y LA MASCARA CON EL. Un pad sin filtro no pasa por el
@@ -1894,7 +1928,6 @@ void AudioEngine::faseSecuenciador (Mezcla& mz) noexcept
                                                        samplesPerStep / (2.0 * (double) hits))
                                    : 0;
 
-                const int arp = (int) padArp[(size_t) p].load (std::memory_order_relaxed);
                 if ((arp & 7) != kArpNo)   // LS5
                 {
                     auto& av = arpVivo[(size_t) p];
@@ -1929,7 +1962,7 @@ void AudioEngine::faseSecuenciador (Mezcla& mz) noexcept
                     av.gate    = juce::jmax (32, (int) (samplesPerStep / (double) av.div * 0.85));
                     av.semilla = bank * 1009 + stepInPattern * 131 + p * 7;
                     av.desde   = pasosDados;
-                    encolaArp (av, p, juce::jmax (0, lateBy + empuje));
+                    encolaArp (av, p, raya);
                     continue;
                 }
 
@@ -1937,15 +1970,16 @@ void AudioEngine::faseSecuenciador (Mezcla& mz) noexcept
                 {
                     if (numPending >= (int) pending.size())
                         { droppedCommands.fetch_add (1, std::memory_order_relaxed); break; }
-                    int at = juce::jmax (0, lateBy + empuje
-                                           + (int) (samplesPerStep * (double) h / (double) hits));
+                    int at = raya + (int) (samplesPerStep * (double) h / (double) hits);
                     if (flam > 0 && h == 0 && numPending + 1 < (int) pending.size())
                     {
-                        pending[(size_t) numPending++] = { at, p, semis, vel * 0.5f, true, gate, plock };   // LS3 gracia
+                        pending[(size_t) numPending++] = { at, p, semis, vel * 0.5f, true, gate, plock, false,
+                                                           anticipo ? cierre : 0 };   // LS3 gracia
                         at += flam;
                     }
                     pending[(size_t) numPending++] = { at, p, semis, vel, true, gate, plock,
-                                                       h == 0 && (marcas & kMarcaGlide) != 0 };   // LS6
+                                                       h == 0 && (marcas & kMarcaGlide) != 0,
+                                                       anticipo ? cierre : 0 };   // LS6
 
                     //  El acorde suena en el MISMO instante que su raiz: si se
                     //  repartieran, seria un arpegio, y el arpegio se escribe
@@ -2013,6 +2047,12 @@ void AudioEngine::faseSecuenciador (Mezcla& mz) noexcept
             }
 
             ++pasosDados;   // LS5
+            ++pasosRodados;
+            adelantosAhora    = adelantos;
+            numAdelantosAhora = numAdelantos;
+            numAdelantos      = 0;
+            //  Un rebote no anticipa el paso que ya no va a escribir.
+            const bool hayDespues = ! offlineMode || pasosRodados < lengthInSteps();
 
             //  Y LA TOMA EMPIEZA AQUI: en el primer paso que ya no es de la
             //  cuenta, o sea exactamente en la linea de compas. Es un store y
@@ -2133,6 +2173,29 @@ void AudioEngine::faseSecuenciador (Mezcla& mz) noexcept
 
                 currentStep = songStep % pasosCompas;
                 sigueArps();
+
+                if (hayDespues && bloques != nullptr)
+                {
+                    bool parara = false;
+                    int  sig = aplicaMarcadores (songStep, (songStep + 1) % total, total, pasosCompas, parara, true);
+                    if (lb > la)
+                    {
+                        const int desde = juce::jmin (la, bars - 1) * pasosCompas;
+                        const int hasta = juce::jmin (lb, bars)     * pasosCompas;
+                        if (hasta > desde && (sig < desde || sig >= hasta)) sig = desde;
+                    }
+                    if (! parara)
+                        for (int i = 0; i < bloques->n; ++i)
+                        {
+                            const auto& b = bloques->b[(size_t) i];
+                            if (b.mudo || b.bank < 0 || b.bank >= kNumPatterns || b.lane < 0 || b.lane >= kSongLanes) continue;
+                            if (songLaneMute[(size_t) b.lane].load (std::memory_order_relaxed)) continue;
+                            const int off = sig - (b.compas * pasosCompas + b.paso);
+                            if (off < 0 || off >= b.largo) continue;
+                            firePatternStep (b.bank, (off + b.offset) % juce::jlimit (kMinPatLen, kMaxPatLen,
+                                                          patternLength[(size_t) b.bank].load (std::memory_order_relaxed)), true);
+                        }
+                }
                 playStep.store (pasoVisto >= 0 ? pasoVisto : currentStep, std::memory_order_relaxed);
                 return;
             }
@@ -2152,6 +2215,14 @@ void AudioEngine::faseSecuenciador (Mezcla& mz) noexcept
 
             firePatternStep (patternIdx, currentStep);
             sigueArps();
+            if (hayDespues)
+            {
+                const int sig = (currentStep + 1) % len;
+                firePatternStep (sig == 0 && chainLen > 0
+                                     ? chainSlots[(size_t) ((chainPos + 1) % chainLen)].load (std::memory_order_relaxed)
+                                     : patternIdx,
+                                 sig, true);
+            }
             playStep.store (currentStep, std::memory_order_relaxed);
         };
 
@@ -2205,6 +2276,11 @@ void AudioEngine::faseSecuenciador (Mezcla& mz) noexcept
                 if (pending[(size_t) i].countdown <= 0)
                 {
                     const auto h = pending[(size_t) i];
+                    if (h.cierre > 0)   // el corte de un golpe adelantado, al sonar y no un paso antes
+                    {
+                        pasoCutoff[(size_t) h.pad].store (lockToHz (h.cierre - 1), std::memory_order_relaxed);
+                        refreshFiltMask (h.pad);
+                    }
                     triggerPad (h.pad, h.semis, h.vel, -1.0f, h.corta, h.gate, h.plock, h.glide);
                 }
                 else
@@ -5166,7 +5242,7 @@ void AudioEngine::faseBombeoYVivo (Mezcla& mz) noexcept
     //  Quien arma el bombeo lo deja armado toda la sesion, asi que era en cada
     //  bloque y para siempre. Lo que el pad armado decide es si la envolvente
     //  se DISPARA, y eso pasa en triggerPad, no aqui.
-    if (duckEnv > 0.0001f)
+    if (duckSube || duckEnv > 0.0001f)
     {
         const float amt = juce::jlimit (0.0f, 1.0f, duckAmt.load (std::memory_order_relaxed));
         const float rel = juce::jmax (20.0f, duckRel.load (std::memory_order_relaxed));
@@ -5178,14 +5254,25 @@ void AudioEngine::faseBombeoYVivo (Mezcla& mz) noexcept
         float* w[2] = { nullptr, nullptr };
         for (int ch = 0; ch < outCh; ++ch) w[ch] = out.getWritePointer (ch, startSample);
 
+        //  Y BAJA EN MILISEGUNDO Y MEDIO, no en una muestra: de golpe era un
+        //  escalon del tamano de la bajada en cada bombo (audio-dsp#11).
+        const float sal = 1.0f / (float) juce::jmax (1.0, 0.0015 * juce::jmax (8000.0, systemSampleRate));
+        bool  sube = duckSube;
         float env = duckEnv;
         for (int i = 0; i < numSamples; ++i)
         {
             const float g = 1.0f - amt * env;
             for (int ch = 0; ch < outCh; ++ch) w[ch][i] *= g;
-            env -= k * env;
+            if (sube)
+            {
+                env += sal;
+                if (env >= 1.0f) { env = 1.0f; sube = false; }
+            }
+            else
+                env -= k * env;
         }
-        duckEnv = (env < 1.0e-5f) ? 0.0f : env;
+        duckEnv = (! sube && env < 1.0e-5f) ? 0.0f : env;
+        duckSube = sube;
     }
 
     //  5e-vivo. EL REBOTE EN VIVO, en el MISMO sitio que el remuestreo y por
@@ -6077,7 +6164,7 @@ void AudioEngine::publicaMarcadores (const MarcadorSong* entrada, int cuantas) n
 }
 
 //  LS4 lo que los marcadores le hacen al paso que acaba de avanzar. Hilo de audio.
-int AudioEngine::aplicaMarcadores (int previo, int paso, int total, int pc, bool& pausa) noexcept
+int AudioEngine::aplicaMarcadores (int previo, int paso, int total, int pc, bool& pausa, bool soloMira) noexcept
 {
     pausa = false;
     if (bloques == nullptr || bloques->nm <= 0) { reanudaEn = -1; return paso; }
@@ -6119,6 +6206,7 @@ int AudioEngine::aplicaMarcadores (int previo, int paso, int total, int pc, bool
         else if (t.m[(size_t) i].tipo == kMarcaPausa && vivo)
         {
             pausa = true;
+            if (soloMira) continue;
             reanudaEn = paso;
             playing.store (false, std::memory_order_relaxed);
             pausaMarcador.store (true, std::memory_order_relaxed);

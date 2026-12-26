@@ -67,7 +67,10 @@ def bloques_run (texto):
 
 fallos, acciones, clavadas, clones = [], 0, 0, 0
 
-for wf in sorted (glob.glob (os.path.join (RAIZ, ".github", "workflows", "*.yml"))):
+#  Y las acciones LOCALES, que tambien se traen otras por dentro.
+for wf in sorted (glob.glob (os.path.join (RAIZ, ".github", "workflows", "*.yml"))
+                  + glob.glob (os.path.join (RAIZ, ".github", "actions", "**", "action.y*ml"),
+                               recursive=True)):
     texto = open (wf, encoding = "utf-8").read()
     corto = os.path.relpath (wf, RAIZ)
 

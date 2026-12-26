@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- La Z del icono (ci/icon.png), en la zona segura de 66 de un lienzo de 108. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M36.8,39.1 H71.2 V48.2 L52.3,64.3 H71.2 V73.4 H36.8 V64.3 L55.7,48.2 H36.8 Z"/>
+</vector>

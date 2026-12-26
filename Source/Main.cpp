@@ -7,6 +7,7 @@
 #include "StoreArt.h"
 #include "StepGrid.h"
 #include "Bitacora.h"
+#include "Sistema.h"
 #include <ctime>
 
 //  Storage for the two Oboe dials declared in AudioPath.h. They live here so
@@ -919,7 +920,7 @@ public:
                         UiAudit::huecoPeorMs     = 0.0;
                         UiAudit::huecoCubos.fill (0);
                         juce::Timer::callAfterDelay (juce::jmax (1, sp.getIntValue()) * 1000,
-                                                     [this, t0, ventana, c2]
+                                                     [t0, ventana, c2]
                         {
                             const double ms = 1000.0 * (double) (std::clock() - t0) / (double) CLOCKS_PER_SEC;
                             //  La foto del final del giro, si la piden: ver arriba.
@@ -1038,11 +1039,12 @@ public:
     //  Android calls these from the activity's onPause/onResume. Without them
     //  the audio stream, the microphone and the unsaved session all survived
     //  into the background, where none of the three does anything useful.
-    //  ATRAS cierra la ficha de arriba antes que la app. Ver cierraLoDeArriba.
+    //  ATRAS cierra la ficha de arriba, y sin nada abierto manda la tarea al
+    //  fondo. Ver cierraLoDeArriba y Sistema::alFondo.
     bool backButtonPressed() override
     {
-        if (auto* c = content()) return c->cierraLoDeArriba();
-        return false;
+        if (auto* c = content(); c != nullptr && c->cierraLoDeArriba()) return true;
+        return Sistema::alFondo();
     }
 
     void suspended() override   { if (auto* c = content()) c->appSuspended(); }

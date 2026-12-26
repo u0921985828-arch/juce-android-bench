@@ -46,6 +46,15 @@ namespace Analogico
             a1 = (float) (-2.0 * c / a0);       a2 = (float) ((1.0 - al / A) / a0);
         }
 
+        //  Lo que le hace a una frecuencia, en dB: para dibujar la curva que suena.
+        float respuestaEnDb (double fs, double hz) const noexcept
+        {
+            const auto q = std::polar (1.0, -juce::MathConstants<double>::twoPi * hz / fs);
+            const double m = std::abs ((double) b0 + (double) b1 * q + (double) b2 * q * q)
+                           / juce::jmax (1.0e-9, std::abs (1.0 + (double) a1 * q + (double) a2 * q * q));
+            return (float) (20.0 * std::log10 (juce::jmax (1.0e-6, m)));
+        }
+
         void pasoBajo (double fs, double hz, double q) noexcept
         {
             const double w0 = juce::MathConstants<double>::twoPi * juce::jlimit (10.0, 0.45 * fs, hz) / fs;

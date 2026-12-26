@@ -20,7 +20,7 @@
 #
 #      python3 Tests/hostil.py
 # ============================================================================
-import os, shutil, subprocess, sys, tempfile
+import os, re, shutil, subprocess, sys, tempfile
 
 from kits import PANTALLA                                          # noqa: E402
 
@@ -70,8 +70,9 @@ def abre (nombre, xml):
         try:
             r = subprocess.run ([APP], env=env, capture_output=True, text=True, timeout=180)
         except subprocess.TimeoutExpired:
-            return None, False
-        return r.returncode, ('"viejo"' in r.stdout)
+            return None, False, []
+        m = re.search (r'"mandos0":\[([^\]]*)\]', r.stdout)
+        return r.returncode, ('"viejo"' in r.stdout), (m.group (1).split (",") if m else [])
     finally:
         shutil.rmtree (casa, ignore_errors=True)
 
@@ -80,12 +81,18 @@ def main():
         sys.exit ("no hay binario en %s" % APP)
     malas = []
     for nombre, xml in casos().items():
-        rc, contado = abre (nombre, xml)
+        rc, contado, mandos = abre (nombre, xml)
         bien = rc == 0 and contado
         print ("%-20s exit %-5s %s   %s" % (nombre, rc, "contado" if contado else "sin contar",
                                             "ok" if bien else "FALLA"))
         if not bien:
             malas.append ("%s: exit %s%s" % (nombre, rc, "" if contado else ", no llego a contar el fichero"))
+        #  Y LO QUE LEE LA CARA, DENTRO DE SU MANDO: pitch 1e300 al tope, y lo
+        #  que no es un numero -un gain infinito, un pan nan- a su defecto.
+        if nombre == "x03-nan-e-inf":
+            print ("    pitch, gain, pan: %s" % ", ".join (mandos))
+            if [float (x) for x in mandos] != [48.0, 0.85, 0.0]:
+                malas.append ("%s: el pad quedo en %s y no en 48, 0.85, 0" % (nombre, mandos))
     print()
     for m in malas: print ("FALLA ", m)
     print ("VEREDICTO:", "OK" if not malas else "%d FALLA" % len (malas))

@@ -100,7 +100,8 @@ public:
         {
             const auto antes = espectro.bines();
             std::copy (antes.begin(), antes.end(), previos.begin());
-            espectro.analiza (buf, count, dtMs);
+            if (pk > 1.0e-5f) espectro.analiza (buf, count, dtMs);
+            else              espectro.calla (dtMs);              // rendimiento#2
             hayEspectro = true;
         }
         peak = juce::jmax (peak * (float) std::exp (-dtMs / kTauAgujaMs), pk);
@@ -628,13 +629,13 @@ private:
     juce::String holdDb() const
     {
         if (hold < 0.0005f) return {};
-        return juce::String ((int) juce::Decibels::gainToDecibels (hold)) + "dB";
+        return juce::String ((int) juce::Decibels::gainToDecibels (hold)) + " dB";
     }
 
     juce::String peakDb() const
     {
         if (peak < 0.0005f) return juce::String ("-inf");
-        return juce::String ((int) juce::Decibels::gainToDecibels (peak)) + "dB";
+        return juce::String ((int) juce::Decibels::gainToDecibels (peak)) + " dB";
     }
 
     //  Cuanto se lleva la banda del medidor por el filo de abajo: TRES filas

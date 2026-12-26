@@ -77,6 +77,12 @@ jobs:
         if: '!cancelled()'
         run: DISPLAY=:99 python3 Tests/cpu.py
 
+      #  Cuanto tarda cada tapa en contestar. Estaba en banco.yml, con otras
+      #  tres pruebas en el mismo runner: alli media al vecino.
+      - name: Lo que tarda cada tapa
+        if: '!cancelled()'
+        run: DISPLAY=:99 python3 Tests/atasco.py
+
       #  `Soak` no juzga por liston sino por lo unico que no puede pasar nunca
       #  -NaN, salida fuera de rango, voz colgada tras el panico- y devuelve
       #  codigo. Doscientas mil y no un millon: el millon son 1897 s y esto

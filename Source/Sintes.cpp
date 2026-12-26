@@ -1815,7 +1815,7 @@ namespace Sintes
         //  LA GAMA SE ACOTA DONDE SE ENTRA, igual que la receta: llega de
         //  `DeviceTier` pero tambien podria llegar de un banco o de un fichero.
         const double cuerpoSeg = juce::jlimit (0.30, 2.00, g.cuerpoSeg);
-        const bool   est       = g.estereo;
+        const bool   est       = g.estereo && ! monoDeVerdad (kTabla[juce::jlimit (0, kFamilias - 1, familia)].forma);   // rendimiento#10: L == R no se guarda dos veces
         const int fi = juce::jlimit (0, kFamilias - 1, familia);
         const int pi = juce::jlimit (0, kPresets  - 1, preset);
         const auto& F = kTabla[fi];
@@ -2079,12 +2079,15 @@ namespace Sintes
             //  f, asi que el grueso de la medida vive por encima del kilo- y
             //  ademas es donde la curva K de la sonoridad tiene su realce, o
             //  sea que inclinar aqui mueve el brillo sin mover el cuerpo.
-            const float aPolo = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi
-                                                         * 1000.0 / kRate));
+            auto poloDe = [] (double hz)
+            {
+                return (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * hz / kRate));
+            };
+            const float aMedio = poloDe (1000.0);
 
             //  El brillo de una zona, con la inclinacion `k` aplicada de
             //  mentira: con k = 1 no toca nada y devuelve el brillo tal cual.
-            auto agudosCon = [&] (int z, float k)
+            auto agudosCon = [&] (int z, float k, float aPolo)
             {
                 const auto& Z = sb->zonas[(size_t) z];
                 double alta = 0.0, todo = 0.0;
@@ -2139,19 +2142,19 @@ namespace Sintes
             //  rango es lo unico que ata la solucion; bajar no satura, que con
             //  k -> 0 queda el grave solo. Catorce vueltas sobre doce octavas
             //  siguen cerrando a 0.0044 dB.
-            auto resuelveK = [&] (int z, double obj)
+            auto resuelveK = [&] (int z, double obj, float aPolo)
             {
                 double lo = -6.0, hi = 6.0;
                 for (int it = 0; it < 14; ++it)
                 {
                     const double mid = 0.5 * (lo + hi);
-                    if (agudosCon (z, (float) std::pow (2.0, mid)) < obj) lo = mid;
+                    if (agudosCon (z, (float) std::pow (2.0, mid), aPolo) < obj) lo = mid;
                     else                                                  hi = mid;
                 }
                 return (float) std::pow (2.0, 0.5 * (lo + hi));
             };
 
-            auto inclina = [&] (int capa, float k)
+            auto inclina = [&] (int capa, float k, float aPolo)
             {
                 for (int r = 0; r < kRaices; ++r)
                 {
@@ -2166,6 +2169,39 @@ namespace Sintes
                             d[i] = lp + k * (d[i] - lp);
                         }
                     }
+                }
+            };
+
+            //  Y SI EL POLO DE 1 kHz NO LLEGA, SE MUEVE EL POLO, NO LA `k`.
+            //
+            //  Con la biseccion en el extremo la inclinacion ya es un paso alto
+            //  -o bajo- entero: se come el cuerpo y aun asi se queda corta.
+            //  Medido: CUERDA PULS MUTED GT a 0.37 dB de su objetivo y JAZZ GT
+            //  a 0.62, SITAR SHORT SIT a 0.72, SYNC ZAP a 0.92 y SCREAM sin
+            //  recorrido. Se prueban dos polos mas sobre la muestra original
+            //  -250 Hz y 4 kHz- y se queda el que mas acerca, asi que lo que ya
+            //  llegaba con el de 1 kHz no cambia ni una muestra: de los 384 se
+            //  mueven siete.
+            //
+            //  Y HASTA DOS PASADAS: SYNC ZAP tiene la energia en el formante y
+            //  un paso bajo de un polo, entero, no la cierra bastante.
+            auto lleva = [&] (int capa, int z, double obj)
+            {
+                auto falta = [&] (float kk, float pp)
+                { return std::abs (20.0 * std::log10 (juce::jmax (agudosCon (z, kk, pp), 1.0e-9) / obj)); };
+                for (int pasada = 0; pasada < 2; ++pasada)
+                {
+                    float  polo = aMedio, k = resuelveK (z, obj, aMedio);
+                    double err  = falta (k, polo);
+                    if (err >= 0.10)
+                        for (const double hz : { 250.0, 4000.0 })
+                        {
+                            const float  p2 = poloDe (hz), k2 = resuelveK (z, obj, p2);
+                            const double e2 = falta (k2, p2);
+                            if (e2 < err) { polo = p2; k = k2; err = e2; }
+                        }
+                    inclina (capa, k, polo);
+                    if (err < 0.10) break;
                 }
             };
 
@@ -2186,8 +2222,8 @@ namespace Sintes
             {
                 const int rRef = kZonaRef / kCapas;
                 const int z0 = rRef * kCapas, zM = z0 + cMed, z2 = z0 + kCapas - 1;
-                double b0 = agudosCon (z0, 1.0f);
-                double b2 = agudosCon (z2, 1.0f);
+                double b0 = agudosCon (z0, 1.0f, aMedio);
+                double b2 = agudosCon (z2, 1.0f, aMedio);
                 if (b0 > 1.0e-9 && b2 > 1.0e-9)
                 {
 
@@ -2218,8 +2254,8 @@ namespace Sintes
                 constexpr double kCapaHzObj = 1.12 * 1.05;
                 if (b2 < b0 * kCapaHzObj)
                 {
-                    inclina (kCapas - 1, resuelveK (z2, b0 * kCapaHzObj));
-                    b2 = agudosCon (z2, 1.0f);
+                    lleva (kCapas - 1, z2, b0 * kCapaHzObj);
+                    b2 = agudosCon (z2, 1.0f, aMedio);
 
                     //  Y SI LA FUERTE NO LLEGA, SE OSCURECE LA SUAVE.
                     //
@@ -2239,8 +2275,8 @@ namespace Sintes
                     //  la fuerte ya inclinada.
                     if (b2 < b0 * kCapaHzObj)
                     {
-                        inclina (0, resuelveK (z0, b2 / kCapaHzObj));
-                        b0 = agudosCon (z0, 1.0f);
+                        lleva (0, z0, b2 / kCapaHzObj);
+                        b0 = agudosCon (z0, 1.0f, aMedio);
                     }
                 }
 
@@ -2249,13 +2285,13 @@ namespace Sintes
                 //  que la suave -pasa, y el banco lo caza aparte con CAPA_HZ-:
                 //  la media sigue cayendo entre las dos.
                 const double obj = std::sqrt (b0 * b2);
-                const double bM  = agudosCon (zM, 1.0f);
+                const double bM  = agudosCon (zM, 1.0f, aMedio);
                 //  Y si ya esta donde tiene que estar no se toca: inclinar por
                 //  un 1 % seria gastar una pasada y mover una muestra que no lo
                 //  necesita.
                 if (bM > 1.0e-9 && std::abs (20.0 * std::log10 (bM / obj)) >= 0.10)
                 {
-                inclina (cMed, resuelveK (zM, obj));
+                lleva (cMed, zM, obj);
                 }
                 }
             }

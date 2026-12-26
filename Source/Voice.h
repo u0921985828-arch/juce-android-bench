@@ -195,6 +195,28 @@ struct Voice
     int    fadeInSamp  = 0;
     int    fadeOutSamp = 0;
 
+    //  LA COSTURA DE UN BUCLE QUE NADIE FUNDIO (audio-dsp#23). Eran tres
+    //  milisegundos de fundido a cada lado: sin chasquido, pero con un hueco de
+    //  -7.4 dB por vuelta y con el golpe del primer tiempo entrando blando. Lo
+    //  que chasquea no es la senal, es el ESCALON: al dar la vuelta se mide
+    //  cuanto salta y se devuelve a cero en `kCoseMs`. La onda no baja de nivel.
+    static constexpr double kCoseMs = 3.0;
+    bool   cose     = false;
+    int    coseLen  = 1, coseN = 0;
+    float  coseInv  = 1.0f, coseL = 0.0f, coseR = 0.0f;
+    void ponCostura (float dl, float dr, int hueco) noexcept
+    {
+        coseN   = juce::jlimit (1, coseLen, hueco);
+        coseInv = 1.0f / (float) coseN;
+        coseL   = dl;
+        coseR   = dr;
+    }
+    float pesoCostura() const noexcept
+    {
+        const float x = (float) coseN * coseInv;
+        return x * x * (3.0f - 2.0f * x);
+    }
+
     float  gain      = 0.0f;
     float  target    = 0.0f;
     float  stepUp    = 0.0f;
@@ -379,26 +401,18 @@ struct Voice
         //  un compas son dos por segundo. Es el mismo problema que el corte de
         //  un trozo, que ya se arreglo con fundido, y por eso la solucion es la
         //  misma y no una nueva: si el pad esta en BUCLE y quien lo puso no
-        //  eligio fundido, se le pone el minimo que quita el escalon.
+        //  eligio fundido, se cose el escalon. Ver `ponCostura`.
         //
         //  Tres milisegundos, que es lo que dura medio ciclo de 160 Hz: por
-        //  debajo de eso el fundido ya no tapa el salto de un grave, y por
-        //  encima se empieza a oir que la vuelta "respira". Y sigue pasando por
-        //  el mismo reparto, asi que un bucle de dos milisegundos no se
-        //  convierte en un mando de volumen: los dos se quedan en la mitad.
+        //  debajo de eso ya no se tapa el salto de un grave.
         //  Y NO cuando la vuelta es a un punto interior: eso solo lo pide un
         //  instrumento de Sintes, y esos traen el fundido cruzado YA HORNEADO
         //  en la muestra - en la costura las dos mitades son la misma senal-.
         //  Ponerle encima el fundido de bordes bajaria el volumen en cada
         //  vuelta, que se oye como un temblor a la velocidad del bucle.
-        if (loopOn && loopFrom < 0 && fadeInSamp == 0 && fadeOutSamp == 0)
-        {
-            const double m = 0.003 * fSrcAbs;
-            double eMin = 0.0, sMin = 0.0;
-            Fundido::reparte (m, m, ventana, eMin, sMin);
-            fadeInSamp  = (int) eMin;
-            fadeOutSamp = (int) sMin;
-        }
+        cose    = loopOn && loopFrom < 0 && fadeInSamp == 0 && fadeOutSamp == 0;
+        coseLen = juce::jmax (1, (int) (kCoseMs * 0.001 * fSys));
+        coseN   = 0;
 
         //  45 ms grains: long enough that the crossfade does not buzz at the
         //  grain rate, short enough that the smearing stays inside a drum hit.
@@ -552,14 +566,24 @@ struct Voice
         if (! active || sb == nullptr || num <= 0)
             return;
 
-        //  La cuenta atras del largo. Se mira por bloque y no por muestra: el
-        //  motor ya parte el bloque en los bordes de paso, asi que el error
-        //  maximo es un trozo de paso, y una nota no se afina al milisegundo
-        //  por su final. Cero reservas, cero ramas caras.
+        //  La cuenta atras del largo, A LA MUESTRA: si la nota acaba dentro del
+        //  bloque, el bloque se parte ahi. Mirado por bloque soltaba al
+        //  PRINCIPIO del bloque en que tocaba, y con 1024 una nota de 1500
+        //  muestras duraba 1024 (audio-dsp#21).
         if (gate >= 0)
         {
-            gate -= num;
-            if (gate <= 0) { gate = -1; release(); }
+            if (gate < num)
+            {
+                const int antes = gate;
+                gate = -1;
+                if (antes > 0) render (out, start, antes, sb);
+                release();
+                start += antes;
+                num   -= antes;
+                if (! active) return;
+            }
+            else
+                gate -= num;
         }
 
         const int srcLen = sb->buffer.getNumSamples();
@@ -620,13 +644,15 @@ struct Voice
         //  chasquido mas suave pero se oye. El coseno alzado entra y sale con
         //  pendiente cero por los dos lados, que es lo que hace que un corte
         //  suene a que la nota empieza y no a que alguien la enchufo.
+        //  Y EN EL ORDEN EN QUE SUENA: al reves, ENTRA es lo primero que se
+        //  oye, que es el final de la ventana (audio-dsp#22).
         const bool hayFundido = (fadeInSamp > 0 || fadeOutSamp > 0);
         auto bordeGain = [this] (double p) noexcept -> float
         {
             float g = 1.0f;
             if (fadeInSamp > 0)
             {
-                const double d = p - (double) winStart;
+                const double d = reverse ? (double) (winEnd - 1) - p : p - (double) winStart;
                 if (d < (double) fadeInSamp)
                 {
                     const float x = (float) juce::jlimit (0.0, 1.0, d / (double) fadeInSamp);
@@ -635,7 +661,7 @@ struct Voice
             }
             if (fadeOutSamp > 0)
             {
-                const double d = (double) (winEnd - 1) - p;
+                const double d = reverse ? p - (double) winStart : (double) (winEnd - 1) - p;
                 if (d < (double) fadeOutSamp)
                 {
                     const float x = (float) juce::jlimit (0.0, 1.0, d / (double) fadeOutSamp);
@@ -680,7 +706,10 @@ struct Voice
                 if (gain < target)
                 {
                     gain += stepUp;
-                    if (gain > target) gain = target;
+                    //  Acabado el ataque, subir el volumen va con la rampa de
+                    //  control: con la del ataque, un pad de dos segundos de
+                    //  entrada tardaba dos segundos en obedecer al fader (audio-dsp#2).
+                    if (gain >= target) { gain = target; stepUp = juce::jmax (stepUp, stepCtl); }
                 }
                 else if (gain > target)
                 {
@@ -818,6 +847,8 @@ struct Voice
                 float r = (srcR != nullptr)
                               ? wA * hermite4 (fa, srcR, ia) + wB * hermite4 (fb, srcR, ib)
                               : l;
+                if (coseN > 0) { const float w = pesoCostura(); l += coseL * w; r += coseR * w; --coseN; }
+                const float finL = l, finR = r;
                 ancho += anchoInc;
                 lado (l, r, srcR != nullptr);
                 const float ge = (hayFundido ? gain * bordeGain (pos) : gain) * envS;
@@ -839,6 +870,16 @@ struct Voice
                     if (! loop) { active = false; break; }
                     pos   = reverse ? hi : (loopFrom >= 0 ? (double) loopFrom : lo);
                     gOffA = gOffB = gStart;
+                    if (cose)
+                    {
+                        const double p0 = juce::jlimit (lo, hi, pos + gStart);
+                        const int    i0 = (int) p0;
+                        const float  f0 = (float) (p0 - (double) i0);
+                        const float  nl = hermite4 (f0, srcL, i0);
+                        const float  nr = (srcR != nullptr) ? hermite4 (f0, srcR, i0) : nl;
+                        ponCostura (finL - nl, finR - nr,
+                                    (int) ((hi - lo) * 0.5 / juce::jmax (1.0e-6, std::abs (paso))));
+                    }
                 }
             }
 
@@ -893,7 +934,30 @@ struct Voice
                 //  Restar el largo en vez de asignar el principio conserva la
                 //  fraccion y la fase sigue siendo continua. El `while` cubre el
                 //  caso de un `delta` mayor que el cuerpo entero.
-                if (reverse) { pos = (double) (winEnd - 1); continue; }
+                const double salia = pos;   // donde iba a leer si la onda siguiera
+                auto cosido = [&] () noexcept
+                {
+                    if (! cose) return;
+                    auto lee = [srcLen] (const float* y, double p) noexcept
+                    {
+                        p = juce::jlimit (1.0, (double) (srcLen - 3), p);
+                        const int k = (int) p;
+                        return hermite4 ((float) (p - (double) k), y, k);
+                    };
+                    const float w  = coseN > 0 ? pesoCostura() : 0.0f;
+                    const float dl = lee (srcL, salia) - lee (srcL, pos) + w * coseL;
+                    const float dr = srcR != nullptr ? lee (srcR, salia) - lee (srcR, pos) + w * coseR : dl;
+                    ponCostura (dl, dr, (int) ((double) (winEnd - winStart) * 0.5 / juce::jmax (1.0e-6, std::abs (delta))));
+                };
+
+                if (reverse)
+                {
+                    //  Y con la fraccion, como hacia delante.
+                    const double vuelta = (double) (winEnd - 1 - winStart);
+                    while (pos <= (double) winStart) pos += vuelta;
+                    cosido();
+                    continue;
+                }
 
                 //  Y EL LARGO ES `winEnd - destino` Y NO UNO MENOS.
                 //
@@ -914,6 +978,7 @@ struct Voice
                 //  que un `pos` por delante del principio del cuerpo saldria del
                 //  buffer. Es la misma guarda que ya protege el arranque.
                 if (pos < destino) pos = destino;
+                cosido();
                 continue;
             }
 
@@ -944,6 +1009,7 @@ struct Voice
                 //  identical data to fill two identical channels.
                 float l = hermite4 (frac, srcL, idx);
                 float r = (srcR != nullptr) ? hermite4 (frac, srcR, idx) : l;
+                if (coseN > 0) { const float w = pesoCostura(); l += coseL * w; r += coseR * w; --coseN; }
                 if (aaCoef < 1.0f)
                 {
                     aaL += aaCoef * (l - aaL);   l = aaL;

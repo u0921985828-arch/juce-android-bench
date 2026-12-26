@@ -23,13 +23,30 @@ namespace juce
     #undef JNI_CLASS_MEMBERS
 
     #define JNI_CLASS_MEMBERS(METHOD, STATICMETHOD, FIELD, STATICFIELD, CALLBACK) \
-        METHOD (getWindow, "getWindow", "()Landroid/view/Window;")
+        METHOD (getWindow, "getWindow", "()Landroid/view/Window;") \
+        METHOD (moveTaskToBack, "moveTaskToBack", "(Z)Z")
     DECLARE_JNI_CLASS (ZatiSisActivity, "android/app/Activity")
     #undef JNI_CLASS_MEMBERS
 
     #define JNI_CLASS_MEMBERS(METHOD, STATICMETHOD, FIELD, STATICFIELD, CALLBACK) \
         METHOD (getDecorView, "getDecorView", "()Landroid/view/View;")
     DECLARE_JNI_CLASS (ZatiSisWindow, "android/view/Window")
+    #undef JNI_CLASS_MEMBERS
+
+    #define JNI_CLASS_MEMBERS(METHOD, STATICMETHOD, FIELD, STATICFIELD, CALLBACK) \
+        METHOD (getInsetsController, "getInsetsController", "()Landroid/view/WindowInsetsController;")
+    DECLARE_JNI_CLASS_WITH_MIN_SDK (ZatiSisWindow30, "android/view/Window", 30)
+    #undef JNI_CLASS_MEMBERS
+
+    #define JNI_CLASS_MEMBERS(METHOD, STATICMETHOD, FIELD, STATICFIELD, CALLBACK) \
+        METHOD (setSystemBarsAppearance, "setSystemBarsAppearance", "(II)V")
+    DECLARE_JNI_CLASS_WITH_MIN_SDK (ZatiSisInsetsController, "android/view/WindowInsetsController", 30)
+    #undef JNI_CLASS_MEMBERS
+
+    #define JNI_CLASS_MEMBERS(METHOD, STATICMETHOD, FIELD, STATICFIELD, CALLBACK) \
+        METHOD (getSystemUiVisibility, "getSystemUiVisibility", "()I") \
+        METHOD (setSystemUiVisibility, "setSystemUiVisibility", "(I)V")
+    DECLARE_JNI_CLASS (ZatiSisViewVieja, "android/view/View")
     #undef JNI_CLASS_MEMBERS
 
     #define JNI_CLASS_MEMBERS(METHOD, STATICMETHOD, FIELD, STATICFIELD, CALLBACK) \
@@ -71,6 +88,16 @@ namespace juce
         METHOD (add, "add", "(Ljava/lang/Object;)Z")
     DECLARE_JNI_CLASS (ZatiSisArrayList, "java/util/ArrayList")
     #undef JNI_CLASS_MEMBERS
+
+    #define JNI_CLASS_MEMBERS(METHOD, STATICMETHOD, FIELD, STATICFIELD, CALLBACK) \
+        METHOD (constructor, "<init>", "(Ljava/lang/String;Landroid/net/Uri;)V")
+    DECLARE_JNI_CLASS (ZatiSisIntent, "android/content/Intent")
+    #undef JNI_CLASS_MEMBERS
+
+    #define JNI_CLASS_MEMBERS(METHOD, STATICMETHOD, FIELD, STATICFIELD, CALLBACK) \
+        STATICMETHOD (parse, "parse", "(Ljava/lang/String;)Landroid/net/Uri;")
+    DECLARE_JNI_CLASS (ZatiSisUri, "android/net/Uri")
+    #undef JNI_CLASS_MEMBERS
 }
 
 namespace
@@ -98,6 +125,62 @@ namespace
         if (fallo (env)) return {};
         return decor;
     }
+}
+
+bool Sistema::alFondo()
+{
+    auto* env = juce::getEnv();
+    juce::LocalRef<jobject> activity (juce::getMainActivity());
+    if (activity == nullptr) return false;
+    const bool hecho = env->CallBooleanMethod (activity, juce::ZatiSisActivity.moveTaskToBack, (jboolean) true) != 0;
+    return ! fallo (env) && hecho;
+}
+
+bool Sistema::abreFichaApp()
+{
+    auto* env = juce::getEnv();
+    juce::LocalRef<jobject> activity (juce::getMainActivity());
+    if (activity == nullptr) return false;
+    juce::LocalRef<jstring> paquete ((jstring) env->CallObjectMethod (activity, juce::AndroidContext.getPackageName));
+    if (fallo (env) || paquete == nullptr) return false;
+    juce::LocalRef<jobject> uri (env->CallStaticObjectMethod (
+        juce::ZatiSisUri, juce::ZatiSisUri.parse,
+        juce::javaString ("package:" + juce::juceString (paquete.get())).get()));
+    if (fallo (env) || uri == nullptr) return false;
+    juce::LocalRef<jobject> intent (env->NewObject (
+        juce::ZatiSisIntent, juce::ZatiSisIntent.constructor,
+        juce::javaString ("android.settings.APPLICATION_DETAILS_SETTINGS").get(), uri.get()));
+    if (fallo (env) || intent == nullptr) return false;
+    env->CallVoidMethod (activity, juce::AndroidContext.startActivity, intent.get());
+    return ! fallo (env);
+}
+
+void Sistema::barrasClaras (bool clara)
+{
+    auto* env = juce::getEnv();
+    juce::LocalRef<jobject> activity (juce::getMainActivity());
+    if (activity == nullptr) return;
+    juce::LocalRef<jobject> window (env->CallObjectMethod (activity, juce::ZatiSisActivity.getWindow));
+    if (fallo (env) || window == nullptr) return;
+
+    if (juce::getAndroidSDKVersion() >= 30)
+    {
+        //  APPEARANCE_LIGHT_STATUS_BARS (8) | APPEARANCE_LIGHT_NAVIGATION_BARS (16)
+        juce::LocalRef<jobject> con (env->CallObjectMethod (window, juce::ZatiSisWindow30.getInsetsController));
+        if (fallo (env) || con == nullptr) return;
+        env->CallVoidMethod (con, juce::ZatiSisInsetsController.setSystemBarsAppearance, (jint) (clara ? 24 : 0), (jint) 24);
+        fallo (env);
+        return;
+    }
+
+    auto decor = vistaRaiz (env);
+    if (decor == nullptr) return;
+    //  SYSTEM_UI_FLAG_LIGHT_STATUS_BAR (API 23) y _NAVIGATION_BAR (API 26)
+    const jint luz = 0x2000 | (juce::getAndroidSDKVersion() >= 26 ? 0x10 : 0);
+    const jint hay = env->CallIntMethod (decor, juce::ZatiSisViewVieja.getSystemUiVisibility);
+    if (fallo (env)) return;
+    env->CallVoidMethod (decor, juce::ZatiSisViewVieja.setSystemUiVisibility, clara ? (hay | luz) : (hay & ~luz));
+    fallo (env);
 }
 
 int Sistema::pulsacionLargaMs (int siNoContesta)
@@ -223,6 +306,9 @@ juce::BorderSize<int> Sistema::gestos()
 }
 
 void Sistema::excluyeGestos (const juce::Array<juce::Rectangle<int>>& zonas) { pedida = zonas; }
+bool Sistema::alFondo()            { return false; }
+bool Sistema::abreFichaApp()       { return false; }
+void Sistema::barrasClaras (bool)  {}
 
 #endif
 

@@ -799,7 +799,7 @@ namespace
     struct GestoFila { const char* how; const char* what; };
     const GestoFila kGestos[] =
     {
-        { "MANTEN UN PAD",      "suena y abre sus ajustes" },
+        { "MANTEN UN PAD",      "suena y abre su ficha" },
         { "MANTEN UN EFECTO",   "coge los mandos sin apagarlo" },
         { "MANTEN CARGAR",      "abre la biblioteca en el pad elegido" },
         { "MANTEN PLAY",        "para y corta todos los pads" },
@@ -815,6 +815,9 @@ namespace
         //  aqui porque lo que hace al soltar -y sobre todo lo que hace un toque
         //  sin arrastre- no se adivina mirando el icono.
         { "ARRASTRA CON LA LUPA", "acerca ese tramo; un toque vuelve" },
+        //  Entro con el estirado a tempo y se quedo sin fila: mantener abre el
+        //  menu de doblar o partir los tiempos del bucle y nada lo decia.
+        { "MANTEN AL TEMPO",    "dobla o parte sus tiempos" },
     };
 
     //  UN CAPITULO SE LEE O SE ENSENA. `desde` y `hasta` son los pasos del
@@ -888,7 +891,7 @@ namespace
         { "RECORTE", {
             "Arrastra las asas para mover el inicio y el fin",
             "Toca la onda en medio y suena desde ahi",
-            "Pellizca para ampliar hasta x64; arrastra para mover la vista",
+            "Pellizca para ampliar hasta x128; arrastra para mover la vista",
             "El zoom se centra en el recorte, no en donde estas mirando",
             "RECORTAR tira lo que queda fuera de las asas, y no se deshace solo",
             "OIR toca el pad tal y como esta, desde cualquier pagina de su ficha",

@@ -8,10 +8,11 @@
 #    - la frecuencia del detalle es la que se reproduce, nunca negativa
 #    - MP3 registrado una vez
 #      python3 Tests/muestras.py [ruta/a/Carga]
-import json, math, os, struct, subprocess, sys, tempfile
+import re, json, math, os, struct, subprocess, sys
+from _casa import casaTmp
 
 ROOT = os.path.dirname (os.path.dirname (os.path.abspath (__file__)))
-CARGA = sys.argv[1] if len (sys.argv) > 1 else os.path.join (ROOT, "build-bench", "Carga_artefacts", "Release", "Carga")
+CARGA = sys.argv[1] if len (sys.argv) > 1 else os.path.join (ROOT, "build", "Carga_artefacts", "Release", "Carga")
 
 def wav (ruta, datos, canales, sr, bits=16, fmt=1):
     blk = canales * bits // 8
@@ -59,8 +60,8 @@ DEBE_ENTRAR = [ "11-aiff-como-wav.wav" ]
 
 def main():
     if not os.path.exists (CARGA):
-        sys.exit ("no hay Carga en %s: cmake -B build-bench -DZATI_BENCH=ON && cmake --build build-bench --target Carga" % CARGA)
-    d = tempfile.mkdtemp (prefix="zati-muestras-")
+        sys.exit ("no hay Carga en %s: cmake -B build -DZATI_BENCH=ON && cmake --build build --target Carga" % CARGA)
+    d = casaTmp ("zati-muestras-")
     escribe (d)
     p = subprocess.run ([CARGA, d], capture_output=True, text=True, timeout=600)
     filas = []
@@ -82,11 +83,10 @@ def main():
         if "f" not in r: continue
         if r["via"] == "detalle":
             print ("%-22s detalle  %s %s" % (r["f"], "OK" if r["ok"] else "NO", r["detalle"]))
-            for t in r["detalle"].split():
-                if t.endswith ("Hz"):
-                    hz = int (t[:-2]) if t[:-2].lstrip ("-").isdigit() else -1
-                    if not 4000 <= hz <= 768000:
-                        malas.append ("%s: el detalle dice %s" % (r["f"], t))
+            #  «48.0 kHz»: la app lo escribe en kilohercios desde la tanda D.
+            m = re.search (r"(-?[\d.,]+) kHz", r["detalle"])
+            if r["ok"] and (not m or not 4.0 <= float (m.group (1).replace (",", ".")) <= 768.0):
+                malas.append ("%s: el detalle dice %s" % (r["f"], r["detalle"]))
             continue
         if not r["ok"]:
             print ("%-22s %-8s rechazado" % (r["f"], r["via"]))

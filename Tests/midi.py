@@ -21,7 +21,8 @@
 #
 #      python3 Tests/midi.py
 # ============================================================================
-import json, os, subprocess, sys, tempfile
+import json, os, subprocess, sys
+from _casa import casaTmp
 
 #  LA PANTALLA QUE SE COMPRUEBA ES LA QUE SE USA: `PANTALLA` vive en `kits.py`,
 #  al lado de `display_alive`, y quien arranca la app la escribe en su entorno.
@@ -35,7 +36,7 @@ APP  = os.path.join (ROOT, "build", "Zati_artefacts", "Release", "Zati")
 
 
 def corre():
-    casa = tempfile.mkdtemp (prefix="zati-midi-")
+    casa = casaTmp ("zati-midi-")
     env = dict (os.environ, DISPLAY=PANTALLA, HOME=casa,
                 XDG_DATA_HOME=os.path.join (casa, ".local", "share"),
                 ZATI_AUDIT="1", ZATI_SIZE="412x915", ZATI_LANG="es",
@@ -133,9 +134,9 @@ def main():
     else:
         print ("hostil   puestas %d  fuera %d  tarde %d  apiladas %d  leidas %d"
                % (h["puestas"], h["fuera"], h["tarde"], h["apiladas"], h["leidas"]))
-        #  Una que cabe, mas cuatro de las seis de la misma columna.
-        if h["puestas"] != 5 or h["leidas"] != 5:
-            malas.append ("de las diez del fichero hostil tenian que entrar 5: "
+        #  Una que cabe, mas ocho de las diez de la misma columna.
+        if h["puestas"] != 9 or h["leidas"] != 9:
+            malas.append ("de las catorce del fichero hostil tenian que entrar 9: "
                           "puestas %d, leidas %d" % (h["puestas"], h["leidas"]))
         if h["fuera"] != 2:
             malas.append ("las dos notas a +40 y -40 semitonos no se contaron "
@@ -143,7 +144,7 @@ def main():
         if h["tarde"] != 1:
             malas.append ("la nota del paso 200 no se conto como tarde: %d" % h["tarde"])
         if h["apiladas"] != 2:
-            malas.append ("la quinta y la sexta voz de la misma columna no se "
+            malas.append ("la novena y la decima voz de la misma columna no se "
                           "contaron como apiladas: %d" % h["apiladas"])
 
     # ------------------------------------------------------------------
@@ -179,6 +180,12 @@ def main():
             malas.append ("una nota de UN PASO vuelve como %d y no como cero: son "
                           "dos ortografias del mismo sonido y el fichero solo lleva "
                           "una" % c["largo_de_un_paso"])
+
+        #  LARGOS DE VERDAD: el importador cortaba en 63 cuartos -tres compases y
+        #  pico- con el motor admitiendo 768 (secuenciador#8).
+        if c.get ("largo_de_cinco") != 80:
+            malas.append ("una nota de cinco negras vuelve midiendo %s cuartos y no 80"
+                          % c.get ("largo_de_cinco"))
 
     # La rejilla manda en el fichero: a 1/32T el paso 12 es una negra (secuenciador#7).
     r = filas.get ("rejilla")

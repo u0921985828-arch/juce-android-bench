@@ -75,6 +75,7 @@ NOMBRES = {
     "gest":     ("AJUSTES · GESTOS",         "AJUSTES, tapa GESTOS"),
     "manual":   ("GUIA",                     "AJUSTES · AYUDA, tapa GUIA"),
     "plato":    ("LA CARA CON UN EFECTO PUESTO", "cara, ranura con DLY"),
+    "platorev": ("LA CARA CON LA REVERB",      "cara, ranura con REV"),
     "rack":     ("RACK, RANURAS VACIAS",       "EL PAD, tapa RACK"),
     "rackf":    ("RACK CON LAS SEIS LLENAS",   "EL PAD, tapa RACK"),
     "chop":     ("TROCEAR",                  "EL PAD, tapa CHOP"),

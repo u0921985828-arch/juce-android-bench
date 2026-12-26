@@ -42,7 +42,8 @@ namespace juce
     #undef JNI_CLASS_MEMBERS
 
     #define JNI_CLASS_MEMBERS(METHOD, STATICMETHOD, FIELD, STATICFIELD, CALLBACK) \
-        STATICMETHOD (systemBars, "systemBars", "()I")
+        STATICMETHOD (systemBars, "systemBars", "()I") \
+        STATICMETHOD (displayCutout, "displayCutout", "()I")
     DECLARE_JNI_CLASS_WITH_MIN_SDK (ZatiInsetsType, "android/view/WindowInsets$Type", 30)
     #undef JNI_CLASS_MEMBERS
 
@@ -103,7 +104,12 @@ juce::BorderSize<int> SystemInsets::get()
     juce::LocalRef<jobject> windowInsets (env->CallObjectMethod (decor, juce::ZatiView.getRootWindowInsets));
     if (failed() || windowInsets == nullptr) return {};
 
-    const jint mask = env->CallStaticIntMethod (juce::ZatiInsetsType, juce::ZatiInsetsType.systemBars);
+    //  Y LA MUESCA: girado, la camara cae en un costado donde no hay barra
+    //  ninguna, y desde API 35 la ventana llega hasta ella (android#6).
+    jint mask = env->CallStaticIntMethod (juce::ZatiInsetsType, juce::ZatiInsetsType.systemBars);
+    if (failed()) return {};
+    if (juce::ZatiInsetsType.displayCutout != nullptr)
+        mask |= env->CallStaticIntMethod (juce::ZatiInsetsType, juce::ZatiInsetsType.displayCutout);
     if (failed()) return {};
 
     juce::LocalRef<jobject> insets (env->CallObjectMethod (windowInsets, juce::ZatiWindowInsets.getInsets, mask));

@@ -29,7 +29,8 @@
 #
 #      python3 Tests/ranuras.py
 # ============================================================================
-import json, os, subprocess, sys, tempfile
+import json, os, subprocess, sys
+from _casa import casaTmp
 
 #  LA PANTALLA QUE SE COMPRUEBA ES LA QUE SE USA: `PANTALLA` vive en
 #  `kits.py`, al lado de `display_alive`, y quien arranca la app la escribe
@@ -71,7 +72,7 @@ def leeForma (s):
 def corre (extra=None):
     """Una corrida con HOME propio: con el de verdad la app restaura la sesion
     que hubiera y no pasa por el camino que se quiere medir."""
-    casa = tempfile.mkdtemp (prefix="zati-ranuras-")
+    casa = casaTmp ("zati-ranuras-")
     env = dict (os.environ, DISPLAY=PANTALLA, HOME=casa,
                 XDG_DATA_HOME=os.path.join (casa, ".local", "share"),
                 ZATI_AUDIT="1", ZATI_SIZE="412x915", ZATI_LANG="es",

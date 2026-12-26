@@ -75,13 +75,28 @@ public:
     //  celda rota, que es la regla de `filaDeIconos` y de `rejillaDeIconos`.
     void ponTipo (int nuevo)
     {
-        if (nuevo == fx) return;
+        if (nuevo == fx && ! cero) return;
         fx = nuevo;
+        cero = false;
         pintado.fill (-1.0f);
         repaint();
     }
 
     int tipo() const noexcept { return fx; }
+
+    //  UNA CURVA QUE NO SALE DE TRES MANDOS: la de los dos ecualizadores, que
+    //  tienen sus bandas aparte. `c` va de 0 a 1 con el cero en el medio.
+    void ponCurva (int tipoFx, const FxVisor::Curva& c)
+    {
+        fx = tipoFx;
+        curva = pintado = c;
+        cero = true;
+        repaint();
+    }
+
+    //  Lo que dice el cristal cuando no hay efecto: negro y mudo se leia como
+    //  una pieza rota (visual#34).
+    void ponVacio (const juce::String& t) { if (t != vacio) { vacio = t; if (fx < 0) repaint(); } }
 
     //  LOS TRES MANDOS DE AHORA. El `Eq5*` que habia aqui se va con la rama
     //  del EQ: `fxTraeCara` manda -1 a este visor justo para el ecualizador,
@@ -298,13 +313,19 @@ public:
         //  significa nada sin un tipo, y el cristal significa lo mismo con el
         //  y sin el.
         auto dentro = r.reduced (3.0f, 3.0f);
+        if (fx < 0 && vacio.isNotEmpty())
+        {
+            g.setColour (ZatiColours::lcdFg.withAlpha (0.8f));
+            g.setFont (ZatiColours::monoFont (Metrics::fMeta, true));
+            g.drawFittedText (vacio, dentro.reduced (4.0f).toNearestInt(), juce::Justification::centred, 3, 1.0f);
+        }
         if (fx < 0 || dentro.getWidth() < 6.0f || dentro.getHeight() < 5.0f) return;
 
         //  El renglon de referencia: el cero de una transferencia, el suelo de
         //  un tren de ecos. Sin el, una curva plana y una curva caida se
         //  dibujan igual de bien y no se sabe cual es cual.
         g.setColour (ZatiColours::lcdDim.withAlpha (0.55f));
-        const float base = dentro.getBottom() - 0.5f;
+        const float base = cero ? dentro.getCentreY() : dentro.getBottom() - 0.5f;
         g.drawLine (dentro.getX(), base, dentro.getRight(), base, 1.0f);
 
         //  LA CAPA VIVA VA DETRAS Y ATENUADA. Delante taparia lo previsto, que
@@ -339,6 +360,7 @@ public:
     static bool deTiempo (int f) noexcept { return FxVisor::deTiempo (f); }
 
 private:
+    juce::String vacio;
     //  Lo VIVO en una sola pieza: o son columnas -espectro, onda, cola- o es
     //  un punto de trabajo. Nunca las dos, porque nunca hay una familia que
     //  pregunte las dos cosas.
@@ -351,6 +373,7 @@ private:
 
     int fx = -1;
     bool vivo = false;
+    bool cero = false;      // curva puesta desde fuera, con el cero en el medio
     FxVisor::Curva curva {};
     FxVisor::Curva pintado {};
     Viva viva {};

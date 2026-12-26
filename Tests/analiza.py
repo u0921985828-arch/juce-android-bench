@@ -128,7 +128,10 @@ def afinacion (x):
 
 
 def caida (x, db):
-    """Segundos hasta que la envolvente baja `db` desde su maximo."""
+    """Segundos hasta que la envolvente baja `db` desde su maximo y no vuelve.
+
+    La ULTIMA ventana por encima y no la primera por debajo: SCRAPE son granos
+    con silencio entre medias y la primera decia 5 ms de un roce de 3 s."""
     win = int (0.005 * SR)
     env, i = [], 0
     while i + win <= len (x):
@@ -139,10 +142,8 @@ def caida (x, db):
     if top <= 1e-9: return 0.0
     umbral = top * (10.0 ** (-db / 20.0))
     pico = env.index (top)
-    for j in range (pico, len (env)):
-        if env[j] < umbral:
-            return (j - pico) * win / SR
-    return len (env) * win / SR
+    ultima = max (j for j in range (pico, len (env)) if env[j] >= umbral)
+    return (ultima + 1 - pico) * win / SR
 
 
 def centroide_y_ruido (x):
@@ -188,9 +189,11 @@ def main():
 
     print ("%-9s %-6s %8s %8s   %7s %7s   %8s %7s %6s" %
            ("sonido", "forma", "hz dice", "hz ES", "dec dice", "dec ES", "centroide", "-20dB", "ruido"))
+    fallos = []
     for slot in sorted (t):
-        if slot >= len (son): continue
         r = t[slot]
+        if slot >= len (son):
+            fallos.append ("%s: la app no lo entrega" % r["nombre"]); continue
         if filtro and not any (f in r["nombre"].lower() for f in filtro): continue
         x = son[slot]
         hz = afinacion (x)
@@ -199,7 +202,15 @@ def main():
         cen, plana = centroide_y_ruido (x)
         print ("%-9s %-6s %8.1f %8.1f   %7.3f %7.3f   %8.0f %7.3f %6.2f" %
                (r["nombre"], r["forma"], r["hz"], hz, r["decay"], d60, cen, d20, plana))
-    return 0
+        #  LO QUE SI SE JUZGA: que cada sonido dure lo que su fila dice. `render`
+        #  lo corta a cinco veces `decay` con tope en 3 s; un golpe mudo, uno
+        #  apagado antes de la mitad o uno que no cae salen por aqui.
+        dura = min (3.0, 5.0 * r["decay"])
+        if not 0.5 * dura <= d60 <= 1.05 * dura + 0.02:
+            fallos.append ("%s: su fila pide %.3f s y suena %.3f" % (r["nombre"], dura, d60))
+    for f in fallos: print ("FALLA  " + f)
+    print ("VEREDICTO: %s" % ("OK" if not fallos else "%d FALLA" % len (fallos)))
+    return 1 if fallos else 0
 
 
 if __name__ == "__main__":

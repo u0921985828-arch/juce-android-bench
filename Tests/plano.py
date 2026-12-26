@@ -322,7 +322,7 @@ def main():
                 avisos.append ("salvo: la sesion esta escrita y la banda no dice «%s»"
                                % quiere)
 
-        #  LAS SEIS SECCIONES DEL MENU DE EFECTOS, PINTADAS Y EN ORDEN.
+        #  LAS OCHO SECCIONES DEL MENU DE EFECTOS, PINTADAS Y EN ORDEN.
         #
         #  `Tests/ranuras.py` ya mide las BANDAS: que haya seis, que cada una
         #  caiga sobre su fila y que no quede ninguna al cerrar el menu. Eso es
@@ -331,8 +331,8 @@ def main():
         #  abria con seis huecos en blanco y treinta tapas sin agrupar: *medir
         #  el hueco no es medir el rotulo*. Aqui se pregunta por el rotulo.
         #
-        #  Y EN ORDEN, que es la mitad que importa: seis nombres presentes en
-        #  cualquier orden serian seis cabeceras puestas sobre la familia
+        #  Y EN ORDEN, que es la mitad que importa: ocho nombres presentes en
+        #  cualquier orden serian ocho cabeceras puestas sobre la familia
         #  equivocada, que es peor que no ponerlas -un nombre mal puesto se cree-.
         #
         #  Los nombres se piden en ESPANOL porque `plano.py` corre en los cuatro
@@ -341,7 +341,8 @@ def main():
         #  `salvo` pide la palabra traducida: una pantalla, un estado, una
         #  pregunta.
         if sheet == "ranura" and lang == "es":
-            QUIERE = ["FILTRO", "SATURACIÓN", "MODULACIÓN", "ESPACIO", "DINÁMICA", "TIEMPO"]
+            QUIERE = ["FILTRO", "SATURACIÓN", "MODULACIÓN", "ESPACIO", "DINÁMICA", "TIEMPO",
+                      "SAMPLING", "ANALÓGICO"]
             secc = [r["rotulo"] for r in rot if r["tipo"] == "seccion"]
             print ("  las secciones del menu: %s" % (", ".join (secc) or "(ninguna)"))
             if secc != QUIERE:

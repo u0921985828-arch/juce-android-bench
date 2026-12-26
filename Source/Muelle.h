@@ -175,8 +175,8 @@ private:
         void pon (double fs, double hz, bool alto) noexcept
         {
             const double w = 2.0 * 3.14159265358979 * std::min (hz, 0.45 * fs) / fs, c = std::cos (w), al = std::sin (w) * std::sqrt (0.5);
-            const double a0 = 1.0 + al, p = alto ? 1.0 + c : 1.0 - c;
-            b0 = b2 = (float) (0.5 * p / a0); b1 = (float) ((alto ? -p : p) / a0);
+            const double a0 = 1.0 + al, pt = alto ? 1.0 + c : 1.0 - c;
+            b0 = b2 = (float) (0.5 * pt / a0); b1 = (float) ((alto ? -pt : pt) / a0);
             a1 = (float) (-2.0 * c / a0); a2 = (float) ((1.0 - al) / a0);
         }
         inline float paso (float x) noexcept

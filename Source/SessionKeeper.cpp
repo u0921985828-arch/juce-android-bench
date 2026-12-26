@@ -133,6 +133,7 @@ void SessionKeeper::sync (const SampleBuffer::Ptr* live, int numPads,
                 //  Dueno, o vacio: se escribe (o se borra) su fichero.
                 queued[(size_t) i] = live[i];
                 dirty[(size_t) i]  = true;
+                fallado[(size_t) i] = false;
                 anything = true;
             }
             else
@@ -142,6 +143,7 @@ void SessionKeeper::sync (const SampleBuffer::Ptr* live, int numPads,
                 //  tocar el disco.
                 queued[(size_t) i] = nullptr;
                 dirty[(size_t) i]  = true;
+                fallado[(size_t) i] = false;
                 anything = true;
             }
         }
@@ -160,6 +162,7 @@ void SessionKeeper::adopt (const SampleBuffer::Ptr* live, int numPads)
         seen[(size_t) i]   = live[i];
         queued[(size_t) i] = nullptr;
         dirty[(size_t) i]  = false;
+        fallado[(size_t) i] = false;
 
         //  Y el dueno tambien, o el primer sync tras recuperar veria que
         //  "cambio" y reescribiria los sesenta y cuatro ficheros que acaba de
@@ -324,6 +327,7 @@ void SessionKeeper::clear()
             seen[(size_t) i]    = nullptr;
             queued[(size_t) i]  = nullptr;
             dirty[(size_t) i]   = false;
+            fallado[(size_t) i] = false;
             ownedBy[(size_t) i] = -1;
         }
     }
@@ -392,7 +396,23 @@ void SessionKeeper::run()
 
         if (pad < 0)
         {
-            wait (-1);          // nothing to do: sleep until sync() pokes us
+            //  Nothing to do: sleep until sync() pokes us. Y si algo no cupo en
+            //  el disco, se vuelve a mirar: ese pad solo se escribia otra vez
+            //  si CAMBIABA, o sea que liberar espacio no lo salvaba
+            //  (auditoria 2026-10, persistencia#19).
+            const bool pendiente = [this]
+            {
+                const juce::ScopedLock sl (lock);
+                return std::any_of (fallado.begin(), fallado.end(), [] (bool b) { return b; });
+            }();
+            if (pendiente && ! wait (kReintentoMs))
+            {
+                const juce::ScopedLock sl (lock);
+                for (int i = 0; i < kMaxPads; ++i)
+                    if (fallado[(size_t) i]) { fallado[(size_t) i] = false; dirty[(size_t) i] = true; }
+            }
+            else if (! pendiente)
+                wait (-1);
             continue;
         }
 
@@ -427,9 +447,20 @@ void SessionKeeper::run()
             quedo = dest.deleteFile();      // the pad was emptied
         }
 
-        sb = nullptr;               // release it here, off the message thread
+        const bool vieja = generacion.load (std::memory_order_acquire) != gen;
+        if (vieja) { dest.deleteFile(); quedo = false; }   // estabilidad#23
 
-        if (generacion.load (std::memory_order_acquire) != gen) { dest.deleteFile(); quedo = false; }   // estabilidad#23
+        if (! quedo && ! vieja)
+        {
+            const juce::ScopedLock sl (lock);
+            if (! dirty[(size_t) pad] && generacion.load (std::memory_order_acquire) == gen)
+            {
+                queued[(size_t) pad]  = sb;
+                fallado[(size_t) pad] = true;
+            }
+        }
+
+        sb = nullptr;               // release it here, off the message thread
 
         //  Un pad escrito tambien es trabajo a salvo. Ver ultimaEscrituraMs().
         //  SOLO SI QUEDO: con el disco lleno writeSample devuelve false y esto

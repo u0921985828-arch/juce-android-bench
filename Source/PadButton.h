@@ -362,7 +362,7 @@ public:
             //  old 0.55 cut put red and violet on white at 3.6:1 and 3.9:1
             //  when ink beats white on all eight fragment colours — the
             //  threshold was simply the wrong test.
-            idxCol = ZatiColours::bestOn (frag, ZatiColours::ink, juce::Colours::white);
+            idxCol = ZatiColours::textOn (frag);
             nmCol  = idxCol.withAlpha (0.9f);
             sparkCol = idxCol.withAlpha (0.85f);
         }

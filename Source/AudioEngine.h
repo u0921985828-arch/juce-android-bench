@@ -1346,6 +1346,16 @@ public:
     //  unico que sabe el instante exacto.
     int getCompasGrabado() const noexcept { return compasGrabado.load (std::memory_order_relaxed); }
     void setStep (int patternIdx, int step, int pad, bool on) noexcept;
+    //  «Este paso ya lo ha tocado la persona»: su primera vuelta no lo repite.
+    void yaTocado (int bank, int step, int pad) noexcept
+    {
+        const int clave = (bank << 16) | (step << 6) | pad;
+        for (auto& t : tocados)
+        {
+            int libre = -1;
+            if (t.compare_exchange_strong (libre, clave, std::memory_order_relaxed)) return;
+        }
+    }
     void clearPattern (int patternIdx) noexcept;
     int  getPlayStep() const noexcept { return playStep.load (std::memory_order_relaxed); }
     // How far through the current step we are, 0..1. The UI needs it to
@@ -1539,7 +1549,7 @@ public:
     void setStepRoll  (int patternIdx, int step, int pad, int hits) noexcept;
     //  EL EMPUJON DE CADA PASO, en centesimas de paso y con signo.
     //
-    //  El swing mueve las corcheas pares y nada mas: es una regla, y una regla
+    //  El swing retrasa la segunda semicorchea de cada corchea y nada mas: es una regla, y una regla
     //  aplicada a los dieciseis pasos suena a maquina por definicion. Un
     //  humano no llega tarde SIEMPRE lo mismo. Esto guarda cuanto se aparta
     //  CADA paso de su sitio, que es lo que HUMANIZAR escribe y lo que se
@@ -2102,7 +2112,7 @@ public:
         float env  = 0.0f;      // el seguidor que le da dinamica al cuadrado
         float dc   = 0.0f;      // el bloqueo de continua del rectificador
         //  efectos#oct: potencia lenta que normaliza el cuadrado, y la fase de la octava baja.
-        float ms = 0.0f, cMs = -1.0f, msFs = 0.0f;
+        float ms = 0.0f, cMs = -1.0f, msFs = 0.0f, cDc = 0.0008f;
         double n = 0.0, ultimo = -1.0;
         float periodo = 0.0f, fase = 0.0f, meta = 0.0f, paso = 0.0f;
     };
@@ -2123,10 +2133,10 @@ public:
         //  ARRIBA: la octava de encima sale de x*x, que de un seno da el doble
         //  de frecuencia y nada mas.
         //  efectos#oct: x*x sobre la potencia lenta y no |x|; la esquina del valor absoluto plegaba hasta 19.8 kHz.
-        if (! juce::exactlyEqual (st.msFs, fs)) { st.msFs = fs; st.cMs = 1.0f - std::exp (-1.0f / (0.020f * fs)); }
+        if (! juce::exactlyEqual (st.msFs, fs)) { st.msFs = fs; st.cMs = 1.0f - std::exp (-1.0f / (0.020f * fs)); st.cDc = 38.4f / fs; }
         st.ms += st.cMs * (x * x - st.ms);
         const float cuad = x * x / juce::jmax (1.0e-4f, std::sqrt (st.ms));
-        st.dc += 0.0008f * (cuad - st.dc);
+        st.dc += st.cDc * (cuad - st.dc);   // la esquina en Hz y no por muestra (audio-dsp#28)
         const float up = (cuad - st.dc) * 1.41421356f;
 
         //  ABAJO: medio ciclo de salida por cada ciclo de entrada, o sea la
@@ -3105,6 +3115,7 @@ private:
     std::atomic<float> duckAmt { 0.55f };     // cuanto se agacha, 0..1
     std::atomic<float> duckRel { 180.0f };    // ms de recuperacion
     float duckEnv = 0.0f;                     // solo hilo de audio
+    bool  duckSube = false;                   // y esta: bajando, antes de recuperar
     //  Muestras por PASO GUARDADO al tempo actual -que es 1/16 mientras nadie
     //  afine la rejilla, y no siempre-. Se necesita en la seccion 3 - la
     //  cuantizacion del disparo en directo - y alli todavia no se ha calculado
@@ -3350,7 +3361,7 @@ private:
     //  del pad como siempre, y las que la acompanan no, o se matarian entre
     //  ellas antes de sonar. Ver triggerPad.
     struct PendingHit { int countdown; int pad; int semis; float vel; bool corta = true; int gate = -1;
-                        std::uint32_t plock = 0; bool glide = false; };
+                        std::uint32_t plock = 0; bool glide = false; int cierre = 0; };
     //  DIMENSIONADA A LOS SESENTA Y CUATRO PADS, no a los dieciseis de antes.
     //
     //  Eran 96 huecos "para los dieciseis pads", y hay 64: un paso con los 64
@@ -3367,6 +3378,18 @@ private:
     static constexpr int kMaxPending = 512;
     std::array<PendingHit, kMaxPending> pending {};
     int numPending = 0;
+    //  LO QUE YA SONO ANTES DE SU RAYA (secuenciador#5). Un paso con empujon
+    //  negativo se anota en el borde del paso ANTERIOR, que es el unico sitio
+    //  desde el que se puede llegar pronto; aqui queda quien ya fue, para que su
+    //  propio borde no lo repita.
+    struct Adelanto { int bank = -1, paso = -1; std::uint64_t pads = 0; };
+    std::array<Adelanto, 64> adelantos {}, adelantosAhora {};
+    int numAdelantos = 0, numAdelantosAhora = 0;
+    //  LO QUE EL DEDO ACABA DE TOCAR con REC, en un paso que aun no ha sonado.
+    //  La clave lleva el pad dentro -un golpe cada vez basta: dos dedos del
+    //  mismo milisegundo van a la segunda casilla-.
+    std::array<std::atomic<int>, 8> tocados { -1, -1, -1, -1, -1, -1, -1, -1 };
+    int pasosRodados = 0;      // bordes de paso desde PLAY
     std::array<std::atomic<std::uint8_t>, kNumPads> padArp {};   // LS5
     struct ArpVivo { int quedan = 0, pos = 0, n = 0, div = 1, gate = 32, modo = 0, semilla = 0;
                      float vel = 1.0f; std::uint32_t plock = 0; std::int64_t desde = -1;
@@ -3393,7 +3416,7 @@ private:
     std::atomic<bool>           marcadoresEnVivo { true };   // LS4
     std::atomic<bool>           pausaMarcador    { false };
     int                         reanudaEn = -1;              // solo el hilo de audio
-    int  aplicaMarcadores (int previo, int paso, int total, int pc, bool& pausa) noexcept;
+    int  aplicaMarcadores (int previo, int paso, int total, int pc, bool& pausa, bool soloMira = false) noexcept;
     int  pasosTocados (int fin, int pc) const noexcept;
     //  LS2 copia de mensajes de la ultima tabla de clips, para el rebote.
     TablaClips                  clipsCara;

@@ -1065,10 +1065,14 @@ namespace Kits
 
         SampleBuffer::Ptr sb = new SampleBuffer();
         sb->sourceSampleRate = kRate;
-        sb->buffer.setSize (estereo ? 2 : 1, len);
+        //  Y LO QUE NACE MONO SE GUARDA EN UN CANAL. Se copiaba L en R para
+        //  oirse igual en los dos lados, y eso ya lo hace la voz con un buffer
+        //  de uno: 3.8 MB de RAM y la mitad del WAV de sesion (rendimiento#10).
+        const bool dos = estereo && ! monoDeVerdad (r.shape);
+        sb->buffer.setSize (dos ? 2 : 1, len);
         sb->buffer.clear();
         float* dL = sb->buffer.getWritePointer (0);
-        float* dR = estereo ? sb->buffer.getWritePointer (1) : dL;
+        float* dR = dos ? sb->buffer.getWritePointer (1) : dL;
 
         const int mitad    = Diezmador::mitadDe (Diezmador::kOs);
         const int crudoLen = Diezmador::largoDeRender (len);
@@ -1080,17 +1084,7 @@ namespace Kits
                      kRate * (double) Diezmador::kOs, 0);
         Diezmador::diezma (crudo.data(), dL, len);
 
-        if (! estereo)
-        {
-            //  Nada que hacer: la gama baja rinde un canal. Ver `DeviceTier`.
-        }
-        else if (monoDeVerdad (r.shape))
-        {
-            //  Se COPIA y no se vuelve a generar: es lo unico que garantiza
-            //  `L == R` bit a bit el dia que alguien meta un sorteo mas.
-            std::memcpy (dR, dL, sizeof (float) * (size_t) len);
-        }
-        else
+        if (dos)   // si no, o la forma es mono o la gama del aparato rinde un canal: ver `DeviceTier`
         {
             std::fill (crudo.begin(), crudo.end(), 0.0f);
             renderCrudo (crudo.data() + mitad, crudoLen - mitad, r, index,
@@ -1098,12 +1092,26 @@ namespace Kits
             Diezmador::diezma (crudo.data(), dR, len);
         }
 
+        //  LO QUE NO CABE EN TRES SEGUNDOS SE APAGA, no se corta: diecisiete
+        //  colas acababan a mitad de sonido (producto#5). Medio segundo de
+        //  coseno al final, y solo en las que el tope recorta.
+        if (r.decay * 5.0f > 3.0f)
+        {
+            const int cola = juce::jmin (len, (int) (kRate * 0.5));
+            for (int n = 0; n < cola; ++n)
+            {
+                const float w = 0.5f + 0.5f * (float) std::cos (juce::MathConstants<double>::pi * (n + 1) / cola);
+                dL[len - cola + n] *= w;
+                if (dos) dR[len - cola + n] *= w;
+            }
+        }
+
         //  Y LA MISMA GANANCIA A LOS DOS, medida sumando energias como manda
         //  BS.1770. Ver `gananciaSonoridad` de dos canales.
         const float g = estereo ? gananciaSonoridad (dL, dR, len)
                                 : gananciaSonoridad (dL, len);
         aplicaGanancia (dL, len, g);
-        if (estereo) aplicaGanancia (dR, len, g);
+        if (dos) aplicaGanancia (dR, len, g);
 
         return sb;
     }

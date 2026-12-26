@@ -118,7 +118,7 @@ public:
     bool isHeld() const noexcept { return held; }
 
 private:
-    Listener& listener;
+    [[maybe_unused]] Listener& listener;   // solo lo llama la rama de Android
     bool held = false;
 
    #if JUCE_ANDROID

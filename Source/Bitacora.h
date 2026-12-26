@@ -206,7 +206,10 @@ namespace Bitacora
         {
             while (! threadShouldExit())
             {
-                wait (100);
+                //  Diez veces por segundo con la cara viva; una con la app al fondo
+                //  -no late- o con el atasco ya apuntado (rendimiento#19).
+                wait (latido.load (std::memory_order_acquire) == 0
+                      || avisado.load (std::memory_order_acquire) ? 1000 : 100);
 
                 const auto ultimoLatido = latido.load (std::memory_order_acquire);
                 if (ultimoLatido == 0) continue;          // el hilo de mensajes no ha latido aun

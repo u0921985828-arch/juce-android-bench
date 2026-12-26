@@ -62,9 +62,9 @@ public:
     {
         infoName = name;
         infoRight = (sampleRate > 0.0)
-                      ? juce::String (sampleRate / 1000.0, 1) + "k " + juce::String (juce::CharPointer_UTF8 ("\xc2\xb7"))
-                        + (channels > 1 ? " STEREO " : " MONO ") + juce::String (juce::CharPointer_UTF8 ("\xc2\xb7")) + " "
-                        + juce::String (seconds, 2) + "s"
+                      ? juce::String (sampleRate / 1000.0, 1) + " kHz " + juce::String (juce::CharPointer_UTF8 ("\xc2\xb7"))
+                        + " " + T (channels > 1 ? "STEREO" : "MONO") + " " + juce::String (juce::CharPointer_UTF8 ("\xc2\xb7")) + " "
+                        + juce::String (seconds, 2) + " s"
                       : juce::String();
         repaint();
     }
@@ -777,7 +777,7 @@ public:
         {
             auto rightRow = nameRow.removeFromRight (juce::GlyphArrangement::getStringWidth (infoFont, infoRight) + 8.0f);
             g.setColour (lcdDim);
-            g.drawText (infoRight, rightRow, juce::Justification::topRight);
+            g.drawText (Lang::ltr (infoRight), rightRow, juce::Justification::topRight);
         }
 
         g.setColour (lcdFg);

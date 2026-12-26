@@ -20,7 +20,8 @@
 #
 #      python3 Tests/modos.py
 # ============================================================================
-import json, os, subprocess, sys, tempfile
+import json, os, subprocess, sys
+from _casa import casaTmp
 
 ROOT = os.path.dirname (os.path.dirname (os.path.abspath (__file__)))
 APP  = os.path.join (ROOT, "build", "Zati_artefacts", "Release", "Zati")
@@ -32,7 +33,7 @@ from expo import PANTALLA, display_alive                                    # no
 def corre (tam="412x915"):
     """Con HOME propio: con el de verdad la app restaura la sesion que hubiera
     y los solos no serian los que esta prueba pone."""
-    casa = tempfile.mkdtemp (prefix="zati-modos-")
+    casa = casaTmp ("zati-modos-")
     #  DISPLAY va PUESTA y sale de `PANTALLA`: `display_alive` cae a ":99"
     #  cuando el entorno no la trae, asi que sin esta linea la comprobacion dice
     #  que si contra una pantalla y la app arranca sin ninguna. Ver `kits.py`.

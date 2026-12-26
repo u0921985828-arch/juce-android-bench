@@ -122,7 +122,9 @@ def main():
         print ("no hay DISPLAY vivo: arranca Xvfb antes -esto no mide nada sin "
                "pantalla, y sin decirlo saldria como un fallo de la app-");   return 1
 
-    with cf.ProcessPoolExecutor (max_workers=4) as ex:
+    #  HILOS Y NO PROCESOS: el trabajo ya es un proceso aparte -la app-, y con
+    #  Python 3.14 el arranque por defecto de los procesos se caia en el CI.
+    with cf.ThreadPoolExecutor (max_workers=4) as ex:
         res = [r for r in ex.map (mide, SHEETS) if r]
     if len (res) != len (SHEETS):
         print ("FALLA  %d de %d pantallas no contestaron" % (len (SHEETS) - len (res), len (SHEETS)))

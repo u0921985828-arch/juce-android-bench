@@ -88,9 +88,11 @@ def main():
     regla ("xy", r["xy_sigue"] == 1 and r["xy_entra"] == 1 and r["xy_sale"] == 1,
            "encendido por la persona sigue %d; el toque enciende %d y al soltar apaga %d"
            % (r["xy_sigue"], r["xy_entra"], r["xy_sale"]))
-    regla ("deshacer", r["undo_con"] == r["undo_sin"],
+    #  Dos cajas vacias tambien son iguales (codigo#7): se pide que haya caja.
+    hayCaja = lambda b: all (int (float (n)) > 0 for n in re.findall (r"-?[\d.]+", str (b))[2:4]) and str (b) != ""
+    regla ("deshacer", r["undo_con"] == r["undo_sin"] and hayCaja (r["undo_con"]),
            "DESHACER %s con REHACER, %s sin" % (r["undo_con"], r["undo_sin"]))
-    regla ("rejilla", r["grid_con"] == r["grid_sin"],
+    regla ("rejilla", r["grid_con"] == r["grid_sin"] and hayCaja (r["grid_con"]),
            "rejilla %s sin paso elegido, %s con" % (r["grid_sin"], r["grid_con"]))
     # Un compas puede estrecharse hasta un 25 % para entrar entero sin barra (secuenciador#16); nunca crecer.
     regla ("celda", r["celda_1c"] <= r["celda_4c"] + 0.01 and r["celda_1c"] >= 0.75 * r["celda_4c"]

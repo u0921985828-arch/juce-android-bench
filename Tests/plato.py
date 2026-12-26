@@ -16,7 +16,8 @@
 #
 #      python3 Tests/plato.py
 # ============================================================================
-import json, os, subprocess, sys, tempfile
+import json, os, subprocess, sys
+from _casa import casaTmp
 
 from kits import PANTALLA                                          # noqa: E402
 
@@ -29,7 +30,7 @@ APP  = (sys.argv[1] if len (sys.argv) > 1
 
 
 def corre():
-    casa = tempfile.mkdtemp (prefix="zati-plato-")
+    casa = casaTmp ("zati-plato-")
     env = dict (os.environ, DISPLAY=PANTALLA, HOME=casa,
                 XDG_DATA_HOME=os.path.join (casa, ".local", "share"),
                 ZATI_AUDIT="1", ZATI_SIZE="412x915", ZATI_LANG="es", ZATI_PLATO="1")

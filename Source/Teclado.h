@@ -33,7 +33,7 @@ public:
     std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
     {
         acc.cuantas = [] { return kTeclas; };
-        acc.dice = [this] (int i)
+        acc.dice = [] (int i)
         {
             static const char* nombres[12] = { "DO", "DO#", "RE", "RE#", "MI", "FA", "FA#", "SOL", "SOL#", "LA", "LA#", "SI" };
             return T ("Tecla %1", T (nombres[i % 12]) + juce::String (i == 12 ? " +1" : ""));

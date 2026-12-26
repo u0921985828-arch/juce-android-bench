@@ -224,9 +224,11 @@ void SampleLoader::loadAsync (const juce::URL& url, int slot,
                                     engine.publishSample (slot, sb);
                                     loaded  = sb;
                                     success = true;
-                                    detail  = juce::String ((int) reader->numChannels)
-                                            + (numChannels < (int) reader->numChannels ? ">2ch " : "ch ")
-                                            + juce::String ((int) rate) + "Hz";
+                                    //  Mas de dos canales entran como dos, y se dice cuantos traia.
+                                    const auto kHz = juce::String (rate / 1000.0, 1) + " kHz";
+                                    const int  can = (int) reader->numChannels;
+                                    detail  = can > numChannels ? T ("%1 canales a 2 · %2", juce::String (can), kHz)
+                                                                : T (can > 1 ? "STEREO" : "MONO") + juce::String::fromUTF8 (" · ") + kHz;
                                 }
                             }
                             catch (const std::bad_alloc&)

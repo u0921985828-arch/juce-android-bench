@@ -105,3 +105,35 @@ private:
     juce::AbstractFifo          fifo { kCapacity };
     std::array<Command, kCapacity> storage {};
 };
+
+//  LA MISMA FORMA PARA UN DATO SUELTO: un productor, un consumidor, sin
+//  reservas. Llena, tira. Por ella va lo que se toca por MIDI con REC armado,
+//  del hilo que entrega el MIDI al de mensajes.
+template <typename Dato, int kHuecos>
+class ColaSimple
+{
+public:
+    bool push (const Dato& d) noexcept
+    {
+        int s1, z1, s2, z2;
+        fifo.prepareToWrite (1, s1, z1, s2, z2);
+        if (z1 + z2 < 1) return false;
+        store[(size_t) (z1 > 0 ? s1 : s2)] = d;
+        fifo.finishedWrite (1);
+        return true;
+    }
+
+    template <typename Fn>
+    void drain (Fn&& fn)
+    {
+        int s1, z1, s2, z2;
+        fifo.prepareToRead (fifo.getNumReady(), s1, z1, s2, z2);
+        for (int i = 0; i < z1; ++i) fn (store[(size_t) (s1 + i)]);
+        for (int i = 0; i < z2; ++i) fn (store[(size_t) (s2 + i)]);
+        fifo.finishedRead (z1 + z2);
+    }
+
+private:
+    juce::AbstractFifo fifo { kHuecos };
+    std::array<Dato, (size_t) kHuecos> store {};
+};

@@ -54,7 +54,8 @@
 #
 #      python3 Tests/costuras.py
 # ============================================================================
-import json, os, subprocess, sys, tempfile, zlib, struct
+import json, os, subprocess, sys, zlib, struct
+from _casa import casaTmp
 
 #  LA PANTALLA QUE SE COMPRUEBA ES LA QUE SE USA: `PANTALLA` vive en
 #  `kits.py`, al lado de `display_alive`, y quien arranca la app la escribe
@@ -137,9 +138,12 @@ def lee_png (ruta):
 
 
 def corre (size, shot, abre=None):
-    casa = tempfile.mkdtemp (prefix="zati-costura-")
+    casa = casaTmp ("zati-costura-")
     env = dict (os.environ, HOME=casa, ZATI_AUDIT="1", ZATI_SIZE=size, ZATI_LANG="es",
-                DISPLAY=PANTALLA)
+                DISPLAY=PANTALLA, ZATI_SKIN="1")
+    #  LA CARCASA LISA (GRAFITO): la de por defecto lleva una onda grabada de
+    #  5 niveles cada 4 px, por encima de TOL, y la sonda la tomaba por el
+    #  borde del hueco. Se maqueta igual en las cuatro; aqui se mide el sitio.
     if shot: env["ZATI_SHOT"] = shot
     if abre: env["ZATI_OPEN"] = abre
     out = subprocess.run ([APP], env=env, capture_output=True, timeout=300)
@@ -206,7 +210,7 @@ def espectro (size):
        misma, que es el fallo de `caraLista`: un booleano decia «tapada» con la
        cara entera a la vista."""
     def corrida (sonando):
-        env = dict (os.environ, HOME=tempfile.mkdtemp (prefix="zati-esp-"),
+        env = dict (os.environ, HOME=casaTmp ("zati-esp-"),
                     ZATI_AUDIT="1", ZATI_SIZE=size, ZATI_LANG="es", ZATI_DEMO="1",
                     ZATI_SPIN="3", DISPLAY=PANTALLA)
         if sonando: env["ZATI_SONANDO"] = "1"
@@ -311,7 +315,7 @@ def main():
                     print ("%-9s FALLA  la fila %s del medidor va de %d a %d y el cristal"
                            " mide %d: se sale %d px"
                            % (size, v["que"], v["y"], v["y"] + v["h"], cris["h"], fuera))
-        png  = os.path.join (tempfile.mkdtemp (prefix="zati-shot-"), "cara.png")
+        png  = os.path.join (casaTmp ("zati-shot-"), "cara.png")
         corre (size, png)
         if not os.path.exists (png):
             print ("%-9s no salio la foto" % size); malas += 1; continue

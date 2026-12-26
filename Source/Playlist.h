@@ -59,7 +59,17 @@ public:
     int celdasAlto()  const override { return kLanes; }
     int canalIzq()    const override { return kGutter; }
     float celdaAnchoPx() const override { return (float) juce::jmax (0, getWidth() - kGutter) / (float) juce::jmax (1, barsView); }
-    float celdaAltoPx()  const override { return (float) getHeight() / (float) kLanes; }
+    float celdaAltoPx()  const override { return (float) lienzo().getHeight() / (float) kLanes; }
+
+    //  LOS NUMEROS DE COMPAS VAN EN SU REGLA, encima del carril 1, como en el
+    //  piano. Escritos dentro de los carriles caian debajo del rotulo del
+    //  bloque: texto encima de texto en cada compas impar ocupado (visual#11).
+    //  Todo lo demas -pintar y tocar- mide sobre `lienzo`, que es una sola
+    //  cuenta: lo que se dibuja y lo que se toca no pueden separarse. En una
+    //  rejilla sin alto no hay regla: los carriles mandan.
+    static constexpr int kReglaPx = Metrics::banda (Metrics::fTiny);
+    int regla() const noexcept { return getHeight() >= kLanes * 3 * kReglaPx ? kReglaPx : 0; }
+    juce::Rectangle<int> lienzo() const noexcept { return getLocalBounds().withTrimmedTop (regla()); }
 
     //  La columna de los nombres de pista. Misma razon que en StepGrid: se
     //  escribia dos veces, y el pintado y el toque tienen que coincidir.
@@ -300,7 +310,7 @@ public:
     //  asas; quien quiera el sitio donde se suelta pide `pasoPegado`.
     int pasoDeX (int x) const noexcept
     {
-        auto r = getLocalBounds();
+        auto r = lienzo();
         const int   pc   = juce::jmax (1, pasosCompas);
         const float pasoW = (float) (r.getWidth() - kGutter)
                           / (float) juce::jmax (1, barsView) / (float) pc;
@@ -502,7 +512,7 @@ public:
     void paint (juce::Graphics& g) override
     {
         if (! visto) { marcoDelModo (g); return; }
-        auto r = getLocalBounds();
+        auto r = lienzo();
         const int gutter = kGutter;
         const float laneH = (float) r.getHeight() / (float) kLanes;
         const float barW  = (float) (r.getWidth() - gutter) / (float) barsView;
@@ -529,7 +539,7 @@ public:
             g.setColour (mudo ? ZatiColours::red.withAlpha (0.85f)
                               : ZatiColours::markOn (ZatiColours::chassisTop, 0.18f));
             g.fillRect (gut);
-            g.setColour (mudo ? ZatiColours::bestOn (ZatiColours::red, ZatiColours::ink, juce::Colours::white)
+            g.setColour (mudo ? ZatiColours::textOn (ZatiColours::red)
                               : ZatiColours::inkDim);
             g.setFont (ZatiColours::monoFont (Metrics::fMeta, true));
             g.drawText (juce::String (lane + 1), gut, juce::Justification::centred);
@@ -611,14 +621,14 @@ public:
                 //  bloque mide tres compases o mas, como un clip.
                 if ((b.hastaPaso - b.desdePaso) >= kCompasesConAsa * pc && ! mudoB)
                 {
-                    g.setColour (ZatiColours::bestOn (col, ZatiColours::ink, juce::Colours::white)
+                    g.setColour (ZatiColours::textOn (col)
                                      .withAlpha (0.55f));
                     g.fillRect (cell.getX() + 2.0f, cell.getY() + 3.0f, 2.0f, cell.getHeight() - 6.0f);
                     g.fillRect (cell.getRight() - 4.0f, cell.getY() + 3.0f, 2.0f, cell.getHeight() - 6.0f);
                 }
 
                 g.setColour (mudoB ? col.withAlpha (0.85f)
-                                   : ZatiColours::bestOn (col, ZatiColours::ink, juce::Colours::white));
+                                   : ZatiColours::textOn (col));
                 g.setFont (ZatiColours::monoFont (Metrics::fMeta, true));
                 g.drawText (b.bank >= 0 ? "P" + juce::String (b.bank + 1)
                                         : juce::String (-b.bank).paddedLeft ('0', 2),
@@ -752,19 +762,16 @@ public:
             g.drawRect (juce::Rectangle<float> (x0, (float) r.getY(), x1 - x0, (float) r.getHeight()), Metrics::filo);
         }
 
-        // Bar numbers along the top edge of the first lane.
-        g.setColour (ZatiColours::inkDim.withAlpha (0.7f));
-        g.setFont (ZatiColours::monoFont (Metrics::fTiny, true));
-        for (int c = 0; c < barsView; c += 2)
-            g.drawText (juce::String (base + c + 1),
-                        //  LA BANDA SALE DE LA LETRA y no de un 9 escrito a
-                        //  mano: con `fTiny` a 8 colaba de milagro, y al subir
-                        //  la escala a 11 los numeros de compas se habrian
-                        //  quedado sin descendente dentro de una banda que ya
-                        //  no les llega. Ver Metrics::banda.
-                        (int) ((float) r.getX() + gutter + barW * (float) c) + 2, r.getY(),
-                        (int) barW, Metrics::banda (Metrics::fTiny),
-                        juce::Justification::topLeft);
+        //  Sin regla no se numeran: dentro del carril se pisaban con el rotulo.
+        if (regla() > 0)
+        {
+            g.setColour (ZatiColours::inkDim);
+            g.setFont (ZatiColours::monoFont (Metrics::fTiny, true));
+            for (int c = 0; c < barsView; c += (barsView > 8 ? 2 : 1))
+                g.drawText (juce::String (base + c + 1),
+                            (int) ((float) r.getX() + gutter + barW * (float) c) + 2, 0,
+                            juce::jmax (1, (int) barW), regla(), juce::Justification::centredLeft, false);
+        }
     }
 
     //  Un marco alrededor del LIENZO y no de la ficha, por lo mismo que en el
@@ -773,7 +780,7 @@ public:
     void marcoDelModo (juce::Graphics& g)
     {
         if (modoTinte.isTransparent()) return;
-        auto marco = getLocalBounds().toFloat().reduced (0.75f);
+        auto marco = lienzo().toFloat().reduced (0.75f);
         marco.setLeft (marco.getX() + (float) kGutter);
         g.setColour (modoTinte.withAlpha (0.9f));
         g.drawRect (marco, Metrics::filo);
@@ -813,7 +820,7 @@ public:
     //  que nada lo impidiera.
     bool clipBajoElDedo (const juce::MouseEvent& e) const
     {
-        auto r = getLocalBounds();
+        auto r = lienzo();
         if (e.x < r.getX() + kGutter) return false;
         const float pistaH = (float) r.getHeight() / (float) kAudioLanes;
         const float barW   = (float) (r.getWidth() - kGutter) / (float) barsView;
@@ -836,7 +843,7 @@ public:
 
     int tomaApilada (const juce::MouseEvent& e) const
     {
-        auto r = getLocalBounds();
+        auto r = lienzo();
         if (e.x < r.getX() + kGutter) return -1;
         const float pistaH = (float) r.getHeight() / (float) kAudioLanes;
         if (pistaH <= 0.0f) return -1;
@@ -847,7 +854,7 @@ public:
 
     void lapiz (const juce::MouseEvent& e, bool primero)   // PP3
     {
-        const auto r = getLocalBounds().toFloat().reduced (0.0f, 3.0f);
+        const auto r = lienzo().toFloat().reduced (0.0f, 3.0f);
         if (e.x < kGutter || r.getHeight() <= 0.0f) return;
         const float v = juce::jlimit (0.0f, 1.0f, (r.getBottom() - (float) e.y) / r.getHeight());
         onLapizAuto (pasoDeX (e.x), v, primero);
@@ -914,7 +921,7 @@ public:
     void mouseDoubleClick (const juce::MouseEvent& e) override
     {
         if (! clipBajoElDedo (e)) return;
-        auto r = getLocalBounds();
+        auto r = lienzo();
         const float pistaH = (float) r.getHeight() / (float) kAudioLanes;
         if (pistaH <= 0.0f) return;
         const int pista = juce::jlimit (0, kAudioLanes - 1, (int) ((float) (e.y - r.getY()) / pistaH));
@@ -925,7 +932,7 @@ public:
     void toca (const juce::MouseEvent& e, bool arrastrando)
     {
         if (! visto) return;
-        auto r = getLocalBounds();
+        auto r = lienzo();
         const int gutter = kGutter;
         const float laneH0 = (float) r.getHeight() / (float) kLanes;
 
@@ -1119,7 +1126,7 @@ public:
     //  hacen la cuenta cada uno por su lado, un dia dejan de coincidir.
     juce::Rectangle<float> cajaPaso (int pista, int desdePaso, int hastaPaso) const
     {
-        auto r = getLocalBounds();
+        auto r = lienzo();
         const int   pc     = juce::jmax (1, pasosCompas);
         const float pistaH = (float) r.getHeight() / (float) kAudioLanes;
         const float barW   = (float) (r.getWidth() - kGutter) / (float) barsView;
@@ -1136,7 +1143,6 @@ public:
     //  gratis porque el clip ya sabe donde acaba.
     void pintaClips (juce::Graphics& g)
     {
-        auto r = getLocalBounds();
         const int pc   = juce::jmax (1, pasosCompas);
         const int base = primerCompas * pc;
         const int tope = base + barsView * pc;
@@ -1186,7 +1192,7 @@ public:
             //  -en un clip corto- es peor.
             if ((c.hastaPaso - c.desdePaso) >= kCompasesConAsa * pc)
             {
-                g.setColour (ZatiColours::bestOn (col, ZatiColours::ink, juce::Colours::white)
+                g.setColour (ZatiColours::textOn (col)
                                  .withAlpha (0.55f));
                 g.fillRect (caja.getX() + 2.0f, caja.getY() + 3.0f, 2.0f, caja.getHeight() - 6.0f);
                 g.fillRect (caja.getRight() - 4.0f, caja.getY() + 3.0f, 2.0f, caja.getHeight() - 6.0f);
@@ -1207,8 +1213,7 @@ public:
                 {
                     const float medio = caja.getCentreY();
                     const float alto  = caja.getHeight() * 0.5f - 2.0f;
-                    g.setColour ((mudo ? col : ZatiColours::bestOn (col, ZatiColours::ink,
-                                                                   juce::Colours::white))
+                    g.setColour ((mudo ? col : ZatiColours::textOn (col))
                                      .withAlpha (0.55f));
                     for (int k = 0; k < c.columnas; ++k)
                     {
@@ -1224,11 +1229,21 @@ public:
             }
 
             g.setColour (mudo ? col.withAlpha (0.85f)
-                              : ZatiColours::bestOn (col, ZatiColours::ink, juce::Colours::white));
+                              : ZatiColours::textOn (col));
             g.setFont (ZatiColours::monoFont (Metrics::fMeta, true));
-            g.drawText (c.toma >= 0 ? "T" + juce::String (c.toma + 1) + (c.capas > 1 ? " x" + juce::String (c.capas) : juce::String())
-                                    : juce::String (c.pad + 1).paddedLeft ('0', 2),
-                        caja, juce::Justification::centred);
+            const auto rot = c.toma >= 0 ? "T" + juce::String (c.toma + 1) + (c.capas > 1 ? " x" + juce::String (c.capas) : juce::String())
+                                         : juce::String (c.pad + 1).paddedLeft ('0', 2);
+            //  Y SOBRE SU PROPIO COLOR: la onda va de la misma tinta que la
+            //  letra y en un clip corto el numero desaparecia dentro de ella.
+            const float anchoRot = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), rot) + 4.0f;
+            if (! mudo && c.onda != nullptr && anchoRot <= caja.getWidth())
+            {
+                const auto tinta = ZatiColours::textOn (col);
+                g.setColour (col);
+                g.fillRect (caja.withSizeKeepingCentre (anchoRot, (float) Metrics::banda (Metrics::fMeta)).getIntersection (caja));
+                g.setColour (tinta);
+            }
+            g.drawText (rot, caja, juce::Justification::centred);
         }
 
         //  LS1 la X del fundido donde dos clips de la pista se pisan.
@@ -1291,7 +1306,7 @@ public:
     //  PP3 para la sonda: donde cae (paso, valor) en pantalla, con la cuenta inversa de `lapiz`.
     juce::Point<float> puntoAuto (int paso, float v01) const
     {
-        const auto r = getLocalBounds().toFloat().reduced (0.0f, 3.0f);
+        const auto r = lienzo().toFloat().reduced (0.0f, 3.0f);
         return { cajaPaso (0, paso, paso + 1).getCentreX(), r.getBottom() - r.getHeight() * v01 };
     }
     //  PP3 LAPIZ: con el puesto, el dedo escribe la automatizacion en vez de tocar la rejilla.
@@ -1304,7 +1319,7 @@ public:
         if (autos.empty()) return;
         const int pc = juce::jmax (1, pasosCompas);
         const int base = primerCompas * pc, tope = base + barsView * pc;
-        const auto r = getLocalBounds().toFloat().reduced (0.0f, 3.0f);
+        const auto r = lienzo().toFloat().reduced (0.0f, 3.0f);
         int serie = -1; juce::Path p; bool abierto = false;
         auto viva = [this] (int s) { return serieViva < 0 || s == serieViva; };
         auto cierra = [&]
@@ -1335,7 +1350,7 @@ public:
         marcadoresVistos = 0;
         const int pc = juce::jmax (1, pasosCompas);
         const int base = primerCompas * pc, tope = base + barsView * pc;
-        const auto r = getLocalBounds().toFloat();
+        const auto r = lienzo().toFloat();
         for (const auto& m : marcadores)
         {
             if (m.paso < base || m.paso >= tope) continue;
@@ -1346,7 +1361,7 @@ public:
             const juce::Rectangle<float> f (x, r.getY(), 14.0f, 14.0f);
             g.setColour (col);
             g.fillRect (f);
-            g.setColour (ZatiColours::bestOn (col, ZatiColours::ink, juce::Colours::white));
+            g.setColour (ZatiColours::textOn (col));
             const auto d = f.reduced (3.5f);
             juce::Path p;
             switch (m.tipo)
@@ -1403,7 +1418,7 @@ public:
 
     void tocaAudio (const juce::MouseEvent& e, bool arrastrando)
     {
-        auto r = getLocalBounds();
+        auto r = lienzo();
         const float pistaH = (float) r.getHeight() / (float) kAudioLanes;
         const float barW   = (float) (r.getWidth() - kGutter) / (float) barsView;
         if (barW <= 0.0f || pistaH <= 0.0f) return;

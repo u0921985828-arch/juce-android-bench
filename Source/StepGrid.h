@@ -177,6 +177,7 @@ public:
     //  desandar UN dedo. La rejilla ya lo sabe -lo usa para no repintar la
     //  misma celda- y nadie mas puede saberlo.
     std::function<void (int pad, int step, bool arrastrando)> onCell;
+    std::function<void()> onFueraLargo;
 
     //  LA BANDA DE LA REJILLA: pads x pasos.
     //
@@ -186,6 +187,7 @@ public:
     //  con SEL armada y un toque fuera la vacia, igual que en el piano y en la
     //  linea de tiempo: un solo modelo de seleccion en las tres pantallas.
     std::function<void (int pad0, int paso0, int pad1, int paso1)> onBanda;
+    std::function<void()> onSuelta;   // el dedo se levanta
     std::function<void()> onVaciaSel;
 
     struct Sel
@@ -424,7 +426,7 @@ public:
             g.setColour (has ? frag.withMultipliedAlpha (pad == selPad ? 0.95f : 0.55f)
                              : ZatiColours::markOn (ZatiColours::chassisTop, 0.18f));
             g.fillRect (gut);
-            g.setColour (has ? ZatiColours::bestOn (frag, ZatiColours::ink, juce::Colours::white)
+            g.setColour (has ? ZatiColours::textOn (frag)
                              : ZatiColours::inkDim.withAlpha (0.6f));
             g.setFont (ZatiColours::monoFont (Metrics::fMeta, true));
             g.drawText (juce::String (laneBase + pad + 1).paddedLeft ('0', 2), gut, juce::Justification::centred);
@@ -491,8 +493,7 @@ public:
                     {
                         const float t = 0.5f - juce::jlimit (-1.0f, 1.0f, (float) semis / 12.0f) * 0.42f;
                         const float yNota = cell.getY() + cell.getHeight() * t;
-                        g.setColour (ZatiColours::bestOn (has ? frag : ZatiColours::ink,
-                                                          ZatiColours::ink, juce::Colours::white));
+                        g.setColour (ZatiColours::textOn (has ? frag : ZatiColours::ink));
                         g.fillRect (cell.getX() + 1.5f, yNota - 1.0f, cell.getWidth() - 3.0f, 2.0f);
                     }
                 }
@@ -583,6 +584,7 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override { hit (e); }
     void mouseDrag (const juce::MouseEvent& e) override { hit (e, true); }
+    void mouseUp   (const juce::MouseEvent&)   override { if (onSuelta) onSuelta(); }
 
 private:
     Accesible::Cursor acc;   // accesibilidad#0
@@ -603,7 +605,9 @@ private:
         const int lane = medio + fila;
         const int col  = juce::jlimit (0, numCols(), (int) ((float) (e.x - r.getX() - gutter) / cellW));
         const int step = primerPaso + col;
-        if (step >= patLen) return;
+        //  Fuera del patron no hay casilla, y se dice: el toque se perdia sin
+        //  que nada explicara que lo que falta es LARGO (ux-flujos#10).
+        if (step >= patLen) { if (! dragging && onFueraLargo) onFueraLargo(); return; }
 
         //  CON SEL ARMADA EL DEDO MARCA, no escribe. Un toque sin arrastre
         //  VACIA: la banda se quita con el mismo gesto con el que se pone en

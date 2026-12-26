@@ -470,7 +470,10 @@ namespace MidiIo
                 if (anyOpen || didSomething || corriendo || (src != nullptr && src->numReady() > 0))
                     juce::Thread::sleep (1);
                 else
-                    wait (50);      // nada abierto y nada que mandar: a dormir
+                    //  Con una salida elegida no se duerme cincuenta: el hilo
+                    //  de audio no puede avisar, y la primera nota tras un
+                    //  silencio salia hasta 50 ms tarde (secuenciador#27).
+                    wait (out != nullptr ? 2 : 50);
             }
         }
 

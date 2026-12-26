@@ -14,7 +14,8 @@
 #
 #      python3 Tests/clips.py
 # ============================================================================
-import json, os, subprocess, sys, tempfile
+import json, os, subprocess, sys
+from _casa import casaTmp
 
 #  LA PANTALLA QUE SE COMPRUEBA ES LA QUE SE USA: `PANTALLA` vive en
 #  `kits.py`, al lado de `display_alive`, y quien arranca la app la escribe
@@ -42,7 +43,7 @@ def display_alive():
 
 
 def corre (size="412x915"):
-    casa = tempfile.mkdtemp (prefix="zati-clips-")
+    casa = casaTmp ("zati-clips-")
     env = dict (os.environ, HOME=casa, ZATI_AUDIT="1", ZATI_SIZE=size,
                 ZATI_LANG="es", ZATI_CLIPS="1",
                 DISPLAY=PANTALLA)

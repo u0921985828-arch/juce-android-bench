@@ -58,19 +58,21 @@ namespace MidiArchivo
 
     //  Lo que una importacion deja sin poner, contado y dicho. Un fichero de
     //  fuera no tiene por que caber: notas a tres octavas del pad, compases
-    //  de mas alla del patron, o mas de cuatro voces en la misma columna.
+    //  de mas alla del patron, o mas de ocho voces en la misma columna.
     //  Devolver solo las que caben seria decir que si a medias.
     struct Parte
     {
         int puestas   = 0;
         int fuera     = 0;   // el semitono no cabe en ±24
         int tarde     = 0;   // el paso cae mas alla de kNumSteps
-        int apiladas  = 0;   // mas de cuatro a la vez en la misma columna
+        int apiladas  = 0;   // mas de `kVocesPaso` a la vez en la misma columna
         int pasos     = 0;   // cuantos pasos ocupa lo que entro, para el largo
         bool leido    = false;   // el fichero es un MIDI que se pudo leer (estabilidad#22)
     };
 
     static constexpr int kRaizMidi  = 60;    // do central = semitono 0
+    static constexpr int kVocesPaso = 8;     // las del motor: la raiz y siete (kExtraNotes)
+    static constexpr int kLargoMax  = 768;   // el tope del motor (kLenMax)
     static constexpr int kPasoNegra = 4;     // cuatro pasos por negra
     static constexpr int kPpq       = 96;    // divisible por 4 y por 3: tresillos
     static constexpr int kTicksPaso = kPpq / kPasoNegra;
@@ -187,7 +189,7 @@ namespace MidiArchivo
             //  noventa se contaria dos veces.
             if (paso < 0 || paso >= maxPasos) { ++parte.tarde; continue; }
             if (semis < -24 || semis > 24)    { ++parte.fuera; continue; }
-            if (enPaso[(size_t) paso] >= 4)   { ++parte.apiladas; continue; }
+            if (enPaso[(size_t) paso] >= kVocesPaso) { ++parte.apiladas; continue; }
 
             //  EL LARGO SALE DE SU PAREJA y no de la nota siguiente: un acorde
             //  tiene cuatro noteOn seguidos y cada uno se apaga cuando le toca.
@@ -201,11 +203,11 @@ namespace MidiArchivo
             n.paso  = paso;
             n.semis = semis;
             n.vel   = juce::jlimit (1, 127, (int) ev->message.getVelocity());
-            //  En CUARTOS de paso, y `kLenMax` es el tope del motor. Una redonda
-            //  de cuatro compases no cabe en un paso de esta maquina y se acota
-            //  en vez de envolverse: una nota que da la vuelta suena en el sitio
+            //  En CUARTOS de paso, y `kLargoMax` es el tope del motor: era 63, de
+            //  cuando el motor no llegaba a mas, y una redonda volvia de 15 pasos
+            //  y pico (secuenciador#8). Lo que no cabe se acota: una nota que da la vuelta suena en el sitio
             //  equivocado, que es peor que una corta.
-            n.largo = juce::jlimit (0, 63,
+            n.largo = juce::jlimit (0, kLargoMax,
                         (int) std::lround (dur / ppq * pasosNegra * 4.0));
 
             //  Y UN PASO TIENE UNA SOLA ORTOGRAFIA: el CERO.
@@ -229,7 +231,7 @@ namespace MidiArchivo
         }
 
         //  Por paso y por orden de llegada: la primera de cada columna es la
-        //  RAIZ -la que `setStepNote` recibe- y las otras tres van aparte. Sin
+        //  RAIZ -la que `setStepNote` recibe- y las otras siete van aparte. Sin
         //  ordenar, cual es la raiz dependeria del orden de las pistas del
         //  fichero, que no significa nada.
         std::stable_sort (salida.begin(), salida.end(),

@@ -64,6 +64,7 @@
 #      python3 Tests/instr.py
 # ============================================================================
 import json, math, os, re, shutil, subprocess, sys, tempfile
+import concurrent.futures as cf
 
 #  Lo que puede pasar el hilo de mensajes soltando un mando: el de pedir una
 #  apertura en atasco.py. Rendir en ese hilo eran 473 ms de mediana.
@@ -245,6 +246,8 @@ CENTS_ABS = 5.0
 #  nueva -sonoridad de banda ancha, no maximo por bandas-, que es lo que manda
 #  esta casa. Ver el bloque de la regla.
 DERIVA_DB = 1.0
+#  Y la mitad para la mediana por parcial, que confirma y no acusa sola.
+DERIVA_PARCIAL_DB = 0.5
 
 #  LAS QUE NO SE JUZGAN CON EL LISTON DE AFINACION, Y YA NO POR SU NOMBRE.
 #
@@ -291,6 +294,10 @@ INARM_CENTS = 50.0
 #  que: siete grados de la raiz son un salto de FASE y siete grados de un LFO
 #  son un salto de TIMBRE.
 LFO_SOBRA = 0.005
+
+#  Lo que caen los impares al subir una octava de verdad. Doce es cuatro veces
+#  menos energia de la que deja pasar el ruido de WHISPER, el peor caso.
+PEINE_DB  = 12.0
 
 #  COSTE, en proporcion y no en milisegundos: la doctrina de `Cpu.cpp` citada,
 #  *el valor absoluto no dice si va a ir; la proporcion si viaja*.
@@ -360,7 +367,8 @@ def goertzel (x, f, sr=48000.0):
 
 
 def afina (x, esperada, n=4096):
-    """LA FRECUENCIA DEL FUNDAMENTAL, en Hz, con rejilla de un cent.
+    """LA FRECUENCIA DEL FUNDAMENTAL, en Hz, con rejilla de un cent, y cuanto se
+    abren entre si sus tres primeros parciales (medio ancho, en cents).
 
     DEL FUNDAMENTAL Y NO DEL PARCIAL MAS FUERTE, que es lo que media la primera
     version y lo que la hizo mentir: en CUERDAS -siete sierras desafinadas a
@@ -374,17 +382,25 @@ def afina (x, esperada, n=4096):
     fundamental de verdad gana en los tres a la vez. Es la cuenta de un
     detector de tono de toda la vida, y aqui ademas es barata porque el barrido
     es de solo 161 puntos."""
-    if len (x) < n: return 0.0
+    if len (x) < n: return 0.0, 0.0
     #  Desde un cuarto del cuerpo, que es donde el ataque ya no manda.
     ini = len (x) // 4
 
     def pico (seg, centro, radio):
+        #  Y donde gana CADA UNO de los tres por su cuenta: si no coinciden, lo
+        #  que suena no es una nota sino un conjunto, y su dispersion lo dice.
         mejor, mejorP = centro, -1.0
+        solo = [(-1.0, 0)] * 3
         for c in range (-radio, radio + 1):
             f = centro * (2.0 ** (c / 1200.0))
-            p = goertzel (seg, f) + goertzel (seg, 2.0 * f) + goertzel (seg, 3.0 * f)
+            tres = [goertzel (seg, k * f) for k in (1.0, 2.0, 3.0)]
+            for k in range (3):
+                if tres[k] > solo[k][0]: solo[k] = (tres[k], c)
+            p = sum (tres)
             if p > mejorP: mejorP, mejor = p, f
-        return mejor
+        tope = max (v for v, _ in solo)
+        vivos = [c for v, c in solo if v > tope * 1e-3]     # -30 dB: lo que pesa en la suma
+        return mejor, (max (vivos) - min (vivos)) / 2.0
 
     #  DOS PASADAS, Y LA SEGUNDA CON VENTANA LARGA. AQUI ESTABAN 53 FALLOS.
     #
@@ -413,7 +429,7 @@ def afina (x, esperada, n=4096):
     corto = x[ini:ini + n] if disp >= n else x[:n]
     fino  = min (65536, disp)
     largo = x[ini:ini + fino] if fino >= n else corto
-    return pico (largo, pico (corto, esperada, 80), 20)
+    return pico (largo, pico (corto, esperada, 80)[0], 20)
 
 
 def cents (a, b):
@@ -460,6 +476,55 @@ def inarmonico (x, f0, n=2048):
             if p > mejorP: mejorP, mejor = p, float (c)
         desv.append (abs (mejor))
     return (sum (desv) / len (desv)) if desv else 0.0
+
+
+def espectro (x, n):
+    """Potencia de `x`, con Hann, en n puntos (potencia de dos)."""
+    y = list (x[:n]); y += [0.0] * (n - len (y))
+    re = [y[i] * (0.5 - 0.5 * math.cos (2.0 * math.pi * i / (n - 1))) for i in range (n)]
+    im = [0.0] * n
+    fft (re, im)
+    return [re[k] * re[k] + im[k] * im[k] for k in range (n // 2)]
+
+
+def impares (izq, der, z, n=32768):
+    """Energia de los armonicos impares de DO3 contra los pares, en dB, 1..16 y
+    a +-45 cents, con los dos canales. Ver la regla de las octavas."""
+    e = [1e-20, 1e-20]
+    for y in (izq, der):
+        c = y[z[2]:z[3]]
+        p = espectro (c[len (c) // 4:], n)
+        for k in range (1, 17):
+            a = int (k * RAIZ_HZ * 2.0 ** (-45.0 / 1200.0) * n / SR)
+            b = int (k * RAIZ_HZ * 2.0 ** (45.0 / 1200.0) * n / SR) + 1
+            e[k % 2] += sum (p[a:b])
+    return 10.0 * math.log10 (e[1] / e[0])
+
+
+def derivaParciales (izq, der, zonas, n=8192):
+    """La MEDIANA de lo que sube o baja cada parcial dentro del bucle, en dB de
+    punta a punta: raices x canales x parciales. Ver la regla de la deriva."""
+    tend = []
+    for z in zonas:
+        f0 = RAIZ_HZ * 2.0 ** (z[0] / 12.0)
+        for y in (izq, der):
+            c  = y[z[4]:z[5]]
+            ps = [espectro (c[a:], n) for a in range (int (0.150 * SR), len (c) - n + 1, n // 2)]
+            if len (ps) < 3: continue
+            m   = (len (ps) - 1) / 2.0
+            sxx = sum ((i - m) ** 2 for i in range (len (ps)))
+            parc = []
+            for k in range (1, 25):
+                if k * f0 * 1.03 > 20000.0: break
+                a = int (k * f0 * 0.97 * n / SR); b = max (a + 2, int (k * f0 * 1.03 * n / SR) + 2)
+                parc.append ([sum (p[a:b]) + 1e-20 for p in ps])
+            tope = max (sum (v) for v in parc)
+            for v in parc:
+                if sum (v) > tope * 1e-4:
+                    db = [10.0 * math.log10 (q) for q in v]
+                    tend.append (sum ((i - m) * q for i, q in enumerate (db)) / sxx * (len (db) - 1))
+    tend.sort()
+    return tend[len (tend) // 2] if tend else 0.0
 
 
 def ancho (izq, der):
@@ -599,7 +664,7 @@ def pendiente_local (x, i, radio):
 def corre (dirtemp, fam=None):
     """Una corrida del binario. Con `fam` puesta rinde SOLO esa familia y
     vuelca los dieciseis buffers enteros; sin ella hace la pasada de siempre -las
-    384 zonas de referencia y los gestos de interfaz-. Ver `Volcado`."""
+    384 zonas de referencia y los gestos de interfaz-. Ver `estructura`."""
     casa = tempfile.mkdtemp (prefix="zati-instr-")
     try:
         env = dict (os.environ)
@@ -644,44 +709,478 @@ def corre (dirtemp, fam=None):
     return filas, extra
 
 
-class Volcado:
-    """El audio ENTERO de un preset, familia a familia y borrando detras.
+def estructura (dirtemp, fam, inarmMedida):
+    """LAS REGLAS DE ESTRUCTURA DE UNA FAMILIA, las dieciseis: capas, reparto,
+    afinacion, deriva, octavas, la octava desplazada y el click de la costura.
 
-    LAS REGLAS DE ESTRUCTURA JUZGABAN 24 DE 384. El bucle de abajo empezaba con
-    `if d["pre"] != 0: continue`, y no por decision: el binario solo escribia el
-    buffer entero del preset 0 de cada familia. O sea que capas, reparto,
-    afinacion, deriva, octavas, la octava desplazada y el click de la costura
-    miraban **24 presets**, y los otros **360** pasaban solo por mapa, mudo, DC,
-    ancho y pares. Un preset 7 con la octava mal rendida no lo veia nadie.
+    Juzgaban 24 de 384 -solo el preset 0 de cada familia- hasta que el binario
+    aprendio a volcar una familia entera (`ZATI_INSTR_FAM`). Las 384 de golpe
+    son 4.4 GB; una familia, 184 MB, y se borra al acabar."""
+    filas, _ = corre (dirtemp, fam)
+    filas = [d for d in filas if d["fam"] == fam]
+    fallos, dichos, juzgados = [], [], 0
+    for d in filas:
+        etiq = "%s %s" % (d["familia"], d["nombre"])
+        di = dichos.append if d["pre"] == 0 else (lambda *a, **k: None)
+        #  LOS DOS CANALES, y `x` es el izquierdo para lo que mide altura
+        #  y forma de onda -afinacion, la octava desplazada, el salto de la
+        #  costura-, donde sumar dos canales desfasados solo borraria lo
+        #  que se busca. Lo que mide ENERGIA -las tres reglas de capa y la
+        #  de octavas- va con los dos, porque es lo que el motor corrige.
+        izq, der = carga2 (os.path.join (dirtemp, "todo-%02d-%02d.wav" % (d["fam"], d["pre"])))
+        x = izq
+        if not x:
+            fallos.append ("%s: no escribio el preset entero" % etiq); continue
+        juzgados += 1
+        mapa = d["mapa"]
 
-    NO SE ARREGLA PIDIENDO LOS 384 DE GOLPE: son ~11 MB por preset -quince zonas
-    por dos canales, cuerpo de 0.6 a 1.6 s- o sea **4.4 GB** en la carpeta
-    temporal. Una familia son 184 MB, que si caben, asi que esta clase pide una
-    familia, deja que se juzguen sus dieciseis y la borra antes de la siguiente.
+        #  LAS DOS CAPAS DE LA RAIZ CENTRAL, en dos numeros.
+        zs = [z for z in mapa if z[0] == 0]
+        suave = [z for z in zs if z[1] == 0][0]
+        duro  = [z for z in zs if z[1] == CAPAS - 1][0]
+        la = loudness2 (izq[suave[2]:suave[3]], der[suave[2]:suave[3]])
+        lb = loudness2 (izq[duro[2]:duro[3]],  der[duro[2]:duro[3]])
+        ca = agudos2   (izq[suave[2]:suave[3]], der[suave[2]:suave[3]])
+        cb = agudos2   (izq[duro[2]:duro[3]],  der[duro[2]:duro[3]])
+        db = 20.0 * math.log10 (lb / la) if la > 1e-9 and lb > 1e-9 else 0.0
+        raz = cb / ca if ca > 1e-6 else 1.0
+        di ("%-22s capas: %+5.1f dB   agudos x%.2f  (%.4f -> %.4f)"
+               % (etiq, db, raz, ca, cb))
+        if db < CAPA_DB:
+            fallos.append ("%s: la capa fuerte solo sube %.1f dB" % (etiq, db))
+        if raz < CAPA_HZ:
+            fallos.append ("%s: las dos capas suenan igual de brillantes (x%.2f): "
+                           "es un fader, no una capa" % (etiq, raz))
 
-    Y LA FAMILIA LA ELIGE EL BINARIO (`ZATI_INSTR_FAM`) y no este bucle: sin eso
-    las veinticuatro pasadas rendirian las 384 cada una -24 x 3 min = 72 min-.
-    Rindiendo solo la que se pide son unos 15 s por pasada, **~6 min las 24**."""
+        #  LA AFINACION, EN CENTS Y NO EN BANDAS.
+        #
+        #  La regla de octavas compara bandas logaritmicas y CATORCE CENTS
+        #  CABEN DENTRO DE UNA: el desafine del Karplus-Strong -que valia
+        #  -14.4 cents en toda la octava alta de CUERDA PULS- paso por
+        #  delante de ella sin que se moviera. Se mide la frecuencia del
+        #  parcial dominante con rejilla de un cent.
+        #
+        #  El RELATIVO es el que manda -el sesgo del estimador se cancela al
+        #  dividir- y el ABSOLUTO solo se juzga donde el pico cae cerca del
+        #  fundamental: en CAMPANAS, MAZOS y ARPAS el parcial que mas suena
+        #  no es la nota a proposito, y exigirselo seria inventarse una regla
+        #  que la tabla no dice.
+        zc = [z for z in mapa if z[1] == CAPAS - 1]
+        z0  = [z for z in zc if z[0] == 0]
+        z12 = [z for z in zc if z[0] == 12]
+        if z0 and z12:
+            #  LOS DOS CANALES. Con el izquierdo solo salian cinco falsos: el
+            #  ancho de CUERDAS y COLCHONES es un desafine en ESPEJO -COLCHONES
+            #  DRIFT, -9 a un lado y +9 al otro- y medir un lado es medir el
+            #  estereo. La nota es la media de los dos; y la media de un
+            #  conjunto se conoce con la mitad de lo que se abre, que es lo que
+            #  se suma al liston. Con los dos lados iguales no se suma nada.
+            #
+            #  Y LAS CUERDAS DE UN MISMO LADO TAMBIEN SON UN CONJUNTO. HONKY, OLD
+            #  y HALL P llevan sus unisonos desafinados -eso es un piano de
+            #  taberna- y cantaban +3 y +4 cents de octava: medidos uno a uno,
+            #  el fundamental de la raiz cae en 0.0 y los parciales van de -2 a
+            #  +11, o sea que la suma de los tres elige cuerda y no nota. Un
+            #  sonido limpio (GRAND) los tiene a 1.5 cents y no gana holgura; un
+            #  desafine de verdad los mueve a los tres juntos y tampoco.
+            m0  = [afina (y[z0[0][2]:z0[0][3]],  RAIZ_HZ) for y in (izq, der)]
+            m12 = [afina (y[z12[0][2]:z12[0][3]], RAIZ_HZ * 2.0) for y in (izq, der)]
+            c0  = [cents (f, RAIZ_HZ) for f, _ in m0]
+            c12 = [cents (f, RAIZ_HZ * 2.0) for f, _ in m12]
+            suelto = max (a for _, a in m0 + m12)
+            abs0, abs12 = sum (c0) / 2.0, sum (c12) / 2.0
+            rel  = abs12 - abs0
+            abre = max (abs (c0[0] - c0[1]), abs (c12[0] - c12[1])) / 2.0
+            #  La holgura del conjunto tiene techo: mas de CENTS_ABS no es un unisono.
+            abre += min (max (0.0, suelto - 1.0), CENTS_ABS)
+            #  EL RELATIVO TAMBIEN NECESITA EL GUARDIA, y esa fue la segunda
+            #  correccion. El sesgo del estimador se cancela al dividir SOLO
+            #  si las dos octavas se han enganchado a la misma cosa; en un
+            #  conjunto desafinado -siete sierras- o en un inarmonico a
+            #  proposito -CAMPANAS- cada una se engancha a un parcial
+            #  distinto, y entonces la resta no mide afinacion sino cual de
+            #  los dos parciales gano. Salieron -32 cents en CUERDAS con la
+            #  sintesis intacta.
+            #  DIEZ CENTS Y NO VEINTICINCO: con veinticinco, CAMPANAS
+            #  -inarmonica a proposito- colaba el guardia y la regla juzgaba
+            #  la resta de dos parciales distintos, +6 cents con la sintesis
+            #  intacta. Si el pico esta a mas de diez cents del fundamental es
+            #  que el pico NO es el fundamental.
+            cerca = max (map (abs, c0 + c12)) < 10.0
+            di ("%-22s afina: raiz 0 %+.1f cents   la octava %+.1f cents%s"
+                   % (etiq, abs0, rel, "" if cerca else "  (el pico no es el fundamental)"))
+            #  YA JUZGA, y lo que faltaba para poder hacerlo no era un
+            #  metodo mejor sino DECIR QUIEN NO CUENTA. La regla llevaba tres
+            #  tandas imprimiendo sin veredicto porque dos familias la hacian
+            #  cantar y ninguna de las dos es un fallo:
+            #
+            #    · **CAMPANAS +6.0 cents** en la octava, con la raiz clavada
+            #      en -4.0. Una campana es INARMONICA A PROPOSITO: su
+            #      segundo parcial no esta en el doble, esta por encima. El
+            #      numero es correcto y describe una campana.
+            #    · **ACORDEON -12.0 cents**, con la raiz en +5.0. Es un
+            #      conjunto desafinado de dos lengüetas por nota -eso es un
+            #      acordeon- y en la octava el estimador se engancha a la
+            #      otra de la pareja.
+            #
+            #  Escribirlas por su nombre no es aflojar la regla: es lo unico
+            #  que la convierte en regla para las OTRAS VEINTIDOS. Y se
+            #  escriben con su cifra medida para que si alguna se mueve de
+            #  verdad -CAMPANAS a +30 cents- la lista no la tape: por eso el
+            #  perdon tiene tope propio.
+            #
+            #  ROTURA A PROPOSITO, HECHA: `hz * 1.004f` en la llamada a
+            #  `rinde` de `Sintes.cpp` -+6.9 cents a todo-. Salen **CUATRO
+            #  FALLA de afinacion** -BAJOS +6, SUBS +8, PIANO ELEC +8,
+            #  ORGANOS +8 cents de raiz contra el tope de 5- y la octava se
+            #  queda en +-1, que es lo que tiene que pasar: un desafinado
+            #  global mueve las dos octavas por igual, asi que lo coge el
+            #  liston ABSOLUTO y no el relativo. Las que no cantan son las
+            #  que el guardia `cerca` deja fuera por no tener el pico en el
+            #  fundamental, y eso es la regla funcionando y no un agujero.
+            if not cerca:
+                pass
+            elif d["familia"] in inarmMedida:
+                if abs (rel) > CENTS_INARM or abs (abs0) > CENTS_INARM:
+                    fallos.append ("%s: afinacion %+.0f/%+.0f cents, y mide por encima "
+                                   "de los %.0f cents de inarmonicidad pero se pasa "
+                                   "hasta de su tope propio de %.0f"
+                                   % (etiq, abs0, rel, INARM_CENTS, CENTS_INARM))
+            elif abs (rel) > CENTS_REL + abre or abs (abs0) > CENTS_ABS + abre:
+                fallos.append ("%s: afinacion fuera de liston, raiz %+.0f cents "
+                               "(tope %.0f) y octava %+.0f cents (tope %.0f)"
+                               % (etiq, abs0, CENTS_ABS + abre, rel, CENTS_REL + abre))
 
-    def __init__ (self, dirtemp):
-        self.dir = dirtemp
-        self.fam = -1
+        #  LA DERIVA DENTRO DEL CUERPO: primer cuarto contra ultimo cuarto.
+        #
+        #  Lo que se congela en el punto de bucle son las envolventes, y esta
+        #  es la regla que lo comprueba desde fuera: si algo sigue cayendo
+        #  ahi dentro, cada vuelta lo reinicia y eso es un «wah» a la
+        #  velocidad del bucle.
+        #  Y SE MIDEN LAS CINCO RAICES, NO SOLO LA CENTRAL. Ver el bloque
+        #  de abajo: el SIGNO por raiz es lo unico que separa una envolvente
+        #  que cae de un batido lento, y con una sola raiz no hay signos que
+        #  comparar.
+        tendencias = []
+        for zr in (zc if d["sostiene"] else []):
+            cb = x[zr[4]:zr[5]]
+            #  LA VENTANA ES UNA VUELTA ENTERA DEL LFO, no un cuarto del
+            #  cuerpo. Con el cuarto, ORGANOS salia a **1.00 dB clavado en
+            #  el liston** y no era deriva: su leslie cuadra en seis vueltas
+            #  por bucle, asi que un cuarto contiene 1.5 y el primero y el
+            #  ultimo ven el LFO en fases distintas. Lo que esta regla busca
+            #  es una TENDENCIA -una envolvente que sigue cayendo dentro del
+            #  bucle- y un LFO no es una tendencia, es una oscilacion: con
+            #  una vuelta entera a cada lado se cancela sola.
+            q = len (cb) // 4
+            if len (zr) >= 8 and zr[6] > 0.0 and zr[7] > 0.0:
+                vueltas = max (1, int (round (zr[6] * zr[7])))
+                q = len (cb) // vueltas
+            #  Y LA PRIMERA VENTANA NO EMPIEZA EN EL PRINCIPIO DEL CUERPO,
+            #  que es donde vive el FUNDIDO CRUZADO: hasta 150 ms en las
+            #  cuatro familias de conjunto desafinado, y ahi la señal es la
+            #  suma de dos trozos y no el regimen. Con la ventana corta de
+            #  una vuelta de LFO caia casi entera dentro y la regla acusaba
+            #  de **11 a 20 dB de deriva** a CUERDAS, COLCHONES, METALES,
+            #  LEADS, COROS y VIENTOS, que es justo el grupo que lleva
+            #  fundido largo. Medía el fundido, no la deriva.
+            #  Y LAS DOS VENTANAS SON UNA VUELTA ENTERA CADA UNA, colocadas
+            #  en un MULTIPLO de la vuelta. Recortar «un poco despues» no
+            #  vale: si las ventanas no caen en fase con el LFO, lo que se
+            #  mide es el LFO -salieron de 8 a 18 dB en las seis familias que
+            #  lo llevan, con la sintesis intacta-.
+            #  Y LAS DOS VENTANAS ALINEADAS AL MISMO MULTIPLO de la vuelta:
+            #  con la ultima pegada al final del cuerpo, el resto de la
+            #  division la dejaba en otra fase del LFO y la regla volvia a
+            #  medir el LFO -de 8 a 15 dB en las seis familias que lo llevan-.
+            salta = q * max (1, int (math.ceil (0.150 * SR / q)))
+            fin   = (len (cb) // q) * q
+            if q > 2048 and fin - salta >= 2 * q:
+                ba, bb = bandas (cb[salta:salta + q]), bandas (cb[fin - q:fin])
+                #  Y SOLO LAS BANDAS QUE SUENAN. `bandas` devuelve dB
+                #  relativos al pico y con suelo en FLOOR, asi que una banda
+                #  cuarenta decibelios por debajo es un hueco entre parciales:
+                #  ahi la razon entre dos ventanas es enorme y no significa
+                #  nada. Sin este suelo la regla acusaba de 8 a 15 dB a las
+                #  familias con LFO, que son las que mueven un filtro y por lo
+                #  tanto las que tienen huecos que se mueven.
+                #  EL MAXIMO POR BANDAS SE RETIRA, y no por afinarlo mal.
+                #
+                #  Era `max` sobre las bandas que suenan, y daba nueve de
+                #  veinticuatro familias por encima del liston -ACORDEON
+                #  13.48, LEADS 12.55, CUERDAS 12.46, METALES 10.15,
+                #  COLCHONES 8.08, COROS 7.53, VIENTOS 3.78, CANAS 2.15,
+                #  CELLOS 1.56- con la sintesis INTACTA y ninguna de las
+                #  nueve es un fallo. El diagnostico que estaba escrito aqui
+                #  -«bandas trunca a 8192 y las dos ventanas ven fases
+                #  distintas del LFO»- ES FALSO: `salta` y `fin - q` son los
+                #  dos multiplos de `q`, o sea que las dos ventanas empiezan
+                #  en la MISMA fase del LFO, y el truncado les quita el mismo
+                #  trozo a las dos.
+                #
+                #  Lo que de verdad mueve esas cifras es el BATIMIENTO: las
+                #  nueve son familias de conjunto desafinado, sus parciales
+                #  laten con periodo de segundos -que no es multiplo de la
+                #  vuelta del LFO- y un valle de batido hunde UNA banda
+                #  treinta decibelios sin que el sonido cambie de nivel. O
+                #  sea que es la regla del MAXIMO otra vez, la misma que
+                #  `paneles.py` retiro con 124 hallazgos y ninguno real.
+                #
+                #  Y LO QUE LA REGLA QUERIA PREGUNTAR se puede preguntar sin
+                #  el maximo: «una envolvente que sigue cayendo dentro del
+                #  bucle» es una caida de NIVEL, no de una banda. La
+                #  sonoridad de banda ancha es inmune al valle de batido
+                #  -mueve el reparto entre bandas, no la suma- y es
+                #  exactamente la magnitud que el oido llama «se apaga».
+                #  Y NO DOS VENTANAS SINO TODAS, POR MINIMOS CUADRADOS.
+                #
+                #  Con las dos puntas la regla bajo de nueve hallazgos a dos
+                #  -CUERDAS 2.05 dB y COLCHONES 1.61-, y esos dos seguian sin
+                #  ser un fallo: siete sierras desafinadas BATEN tambien en
+                #  potencia total -es lo que hace que un colchon respire- con
+                #  periodo de segundos, o sea que dos puntas cualesquiera del
+                #  cuerpo caen en fases distintas del batido y su diferencia
+                #  es el batido, no la caida.
+                #
+                #  Una TENDENCIA se separa de una OSCILACION con la recta de
+                #  minimos cuadrados sobre TODAS las vueltas: el batido, que
+                #  da varias vueltas enteras dentro del cuerpo, se promedia a
+                #  cero en el ajuste, y lo que queda en la pendiente es lo
+                #  unico que de verdad «sigue cayendo». Se imprimen las dos
+                #  cifras -la pendiente y el VAIVEN, que es el recorrido
+                #  entre la vuelta mas fuerte y la mas floja- porque la
+                #  segunda es la que explica la primera cuando alguien mire
+                #  esto dentro de seis meses.
+                #  LA VENTANA CORRE DE OCTAVO EN OCTAVO Y NO DE VUELTA EN
+                #  VUELTA. Sigue durando una vuelta entera -que es lo que
+                #  cancela el LFO, y eso no se toca- pero se solapa: con el
+                #  salto de una vuelta salian TRES puntos en un cuerpo de un
+                #  segundo, y una recta por tres puntos no promedia nada. Con
+                #  el octavo salen del orden de treinta, y entonces el ajuste
+                #  tiene con que separar la tendencia del vaiven.
+                ls = []
+                for a in range (salta, fin - q + 1, max (1, q // 8)):
+                    v = loudness (cb[a:a + q])
+                    if v > 1e-9: ls.append (20.0 * math.log10 (v))
+                if len (ls) < 3: continue
+                m  = (len (ls) - 1) / 2.0
+                sxx = sum ((i - m) ** 2 for i in range (len (ls)))
+                my  = sum (ls) / len (ls)
+                sxy = sum ((i - m) * (v - my) for i, v in enumerate (ls))
+                #  La pendiente se dice en dB DE PUNTA A PUNTA del cuerpo, que
+                #  es la magnitud que alguien puede oir, y no en dB por vuelta.
+                tendencias.append (((sxy / sxx if sxx > 0 else 0.0) * (len (ls) - 1),
+                                    max (ls) - min (ls), zr[0]))
 
-    def dame (self, f, p):
-        if f != self.fam:
-            self.suelta()
-            corre (self.dir, f)
-            self.fam = f
-        return carga2 (os.path.join (self.dir, "todo-%02d-%02d.wav" % (f, p)))
+        #  EL VEREDICTO ES EL SIGNO, Y ESO ES LO QUE HACIA FALTA.
+        #
+        #  Llegado aqui la medida ya va por su tercera forma. Las dos
+        #  primeras se retiraron con su cifra:
+        #
+        #    1. MAXIMO POR BANDAS: nueve de veinticuatro familias por encima
+        #       del liston con la sintesis intacta -ACORDEON 13.48, LEADS
+        #       12.55, CUERDAS 12.46, METALES 10.15...- y ninguna un fallo.
+        #       Un valle de batido hunde UNA banda treinta decibelios sin
+        #       mover el nivel. Es la regla del maximo de `paneles.py`, que
+        #       se retiro con 124 hallazgos y ninguno real.
+        #    2. SONORIDAD DE BANDA ANCHA ENTRE DOS PUNTAS: bajo a dos
+        #       -CUERDAS 2.05, COLCHONES 1.61- pero dos puntas cualesquiera
+        #       caen en fases distintas del batido lento, asi que su resta
+        #       sigue siendo el batido.
+        #    3. RECTA DE MINIMOS CUADRADOS sobre una ventana de una vuelta
+        #       de LFO corriendo de octavo en octavo: **veintidos familias
+        #       por debajo de 0.38 dB** y dos arriba, CUERDAS 2.63 y
+        #       COLCHONES 2.32. Un orden de magnitud de separacion, que es
+        #       justo lo que `limites.py` NO encontro y por lo que alli no
+        #       hay veredicto.
+        #
+        #  Pero una recta sobre un cuerpo de un segundo tampoco distingue una
+        #  envolvente que cae de MEDIO PERIODO de un batido de dos segundos
+        #  -siete sierras a cinco cents de 220 Hz baten a 0.6 Hz-. Lo que si
+        #  los distingue es el SIGNO EN LAS CINCO RAICES: el batido va con la
+        #  frecuencia, asi que cada raiz lo coge en una fase distinta y los
+        #  signos salen mezclados; una envolvente que no se congelo cae en
+        #  las cinco, siempre hacia abajo. Por eso la regla pide las dos
+        #  cosas -tamaño Y unanimidad- y no solo el tamaño.
+        if tendencias:
+            peor = max (abs (t) for t, _, _ in tendencias)
+            vv   = max (v for _, v, _ in tendencias)
+            baja = all (t < 0.0 for t, _, _ in tendencias)
+            sube = all (t > 0.0 for t, _, _ in tendencias)
+            di ("%-22s deriva: %.2f dB de tendencia (vaiven %.2f) en %d raices, "
+                   "signos %s" % (etiq, peor, vv, len (tendencias),
+                                  "".join ("-" if t < 0 else "+" for t, _, _ in tendencias)))
+            #  ROTURA A PROPOSITO, HECHA, y con DOS intentos que se cuentan
+            #  porque el primero enseña algo:
+            #
+            #    · Quitar la congelacion -pasarle `-1.0f` a `rinde` en vez
+            #      del punto de bucle- NO la hace cantar: cero FALLA. No es
+            #      que la regla no sirva, es que en el punto de bucle las
+            #      envolventes YA estan asentadas, asi que congelarlas o no
+            #      da casi la misma cola. Buen dato: dice que la congelacion
+            #      no es lo unico que sostiene ese contrato.
+            #    · La rampa explicita -bajar el cuerpo 3 dB de principio a
+            #      fin- que ES el fenomeno que la regla busca: canta en
+            #      **DOCE familias**, todas las que sostienen, con **1.33 a
+            #      2.09 dB** y los cinco signos unanimes en todas. Sale por
+            #      debajo de los 3 porque las ventanas no cubren el cuerpo
+            #      entero -se salta el fundido de delante-, y lo que prueba
+            #      la rotura no es el tamaño sino la UNANIMIDAD: con la
+            #      sintesis intacta no hay una sola familia con los cinco
+            #      signos iguales.
+            #
+            #  Y QUE BAJEN LOS PARCIALES, que es lo que el signo no aseguraba:
+            #  con 384 presets y cinco raices, cinco signos iguales por azar
+            #  salen uno de cada dieciseis. CUERDAS CELLO ENS lo hacia con 2.26
+            #  dB de batido lento. Una envolvente mueve TODOS los parciales a la
+            #  vez; un batido, cada uno por su lado. Mediana de la tendencia por
+            #  parcial: CELLO ENS -0.02 dB, y -1.84 con una rampa de -3 encima.
+            if (peor > DERIVA_DB and (baja or sube)
+                and abs (derivaParciales (izq, der, zc)) > DERIVA_PARCIAL_DB):
+                fallos.append ("%s: el cuerpo deriva %.2f dB de sonoridad dentro del "
+                               "bucle en las %d raices y SIEMPRE en el mismo sentido "
+                               "(liston %.1f): algo sigue moviendose ahi dentro y cada "
+                               "vuelta lo reinicia"
+                               % (etiq, peor, len (tendencias), DERIVA_DB))
 
-    def suelta (self):
-        if self.fam >= 0:
-            pre = "todo-%02d-" % self.fam
-            for fn in os.listdir (self.dir):
-                if fn.startswith (pre):
-                    try: os.remove (os.path.join (self.dir, fn))
-                    except OSError: pass
-        self.fam = -1
+        #  Y EL TERCER NUMERO: NINGUN ESCALON ENTRE CAPAS CONTIGUAS.
+        #
+        #  Los dos de arriba miden el RECORRIDO entero y saldrian iguales
+        #  con dos capas que con tres: lo que la tercera capa arregla no es
+        #  cuanto se abre el instrumento, es que no se abra de golpe.
+        sons = []
+        for c in range (CAPAS):
+            zc = [z for z in zs if z[1] == c]
+            if not zc: continue
+            sons.append (loudness2 (izq[zc[0][2]:zc[0][3]], der[zc[0][2]:zc[0][3]]))
+        pasos = []
+        for i in range (1, len (sons)):
+            if sons[i - 1] > 1e-9 and sons[i] > 1e-9:
+                pasos.append (20.0 * math.log10 (sons[i] / sons[i - 1]))
+        if pasos:
+            total = sum (pasos)
+            peor  = max (abs (v) for v in pasos)
+            cuota = (peor / total) if total > 1e-6 else 1.0
+            di ("%-22s escalones: %s dB   (recorrido %.1f, el mayor se lleva %.0f%%)"
+                   % (etiq, " ".join ("%+.2f" % v for v in pasos), total, 100.0 * cuota))
+            if cuota > CAPA_REPARTO:
+                fallos.append ("%s: un escalon se lleva el %.0f%% del recorrido de fuerza "
+                               "(liston %.0f%%): las capas no estan repartidas"
+                               % (etiq, 100.0 * cuota, 100.0 * CAPA_REPARTO))
+
+        #  Y EL CUARTO: EL ESCALON DE TIMBRE TAMPOCO.
+        #
+        #  `CAPA_HZ` EXIGE que las capas suenen distinto de brillo -si no,
+        #  es un fader con pasos- y `CAPA_REPARTO` exige que el salto de
+        #  NIVEL este repartido. Que el salto de BRILLO lo este no lo pedia
+        #  nadie: se exigia el escalon y no se medía su continuidad, que es
+        #  media regla. Y el timbre es justo lo que NO se deshace al
+        #  disparar -`Zona::fuerza` devuelve el volumen, y el filtro mas
+        #  abierto se queda (`SampleBuffer.h:70-73`)-, asi que si hay un
+        #  escalon audible al cruzar de capa, hoy sale por aqui y no por la
+        #  regla de nivel.
+        #
+        #  MISMO NUMERO Y MISMA DERIVACION QUE SU HERMANA, y por la misma
+        #  razon: un techo absoluto en «razon de agudos» confundiria una
+        #  familia con mucho recorrido de timbre -que es lo que se quiere-
+        #  con una que da un salto. Lo que se mide es el REPARTO.
+        brillos = []
+        for c in range (CAPAS):
+            zc2 = [z for z in zs if z[1] == c]
+            if not zc2: continue
+            brillos.append (agudos2 (izq[zc2[0][2]:zc2[0][3]], der[zc2[0][2]:zc2[0][3]]))
+        pasosHz = []
+        for i in range (1, len (brillos)):
+            if brillos[i - 1] > 1e-6 and brillos[i] > 1e-6:
+                pasosHz.append (20.0 * math.log10 (brillos[i] / brillos[i - 1]))
+        if pasosHz:
+            totalHz = sum (pasosHz)
+            peorHz  = max (abs (v) for v in pasosHz)
+            cuotaHz = (peorHz / totalHz) if abs (totalHz) > 1e-6 else 1.0
+            di ("%-22s timbre:    %s dB   (recorrido %.1f, el mayor se lleva %.0f%%)"
+                % (etiq, " ".join ("%+.2f" % v for v in pasosHz), totalHz,
+                   100.0 * cuotaHz))
+            #  Y CON SUELO, que es lo que la hermana de nivel no necesita
+            #  y esta si. El recorrido de NIVEL va de 5.4 a 11.0 dB en las
+            #  24 familias: ahi un escalon desigual siempre es audible. El
+            #  de TIMBRE va de **1.3 dB en TUBOS BOURDON a 7.4 en PIANO
+            #  ELEC**, y con 1.3 de recorrido el peor escalon posible son
+            #  **0.86 dB**: la regla acusaba a TUBOS de llevarse el 67 %
+            #  del recorrido y lo que describia era un cambio de brillo que
+            #  no se oye. Un porcentaje de una cantidad inaudible no es un
+            #  defecto.
+            #
+            #  El suelo NO es un numero nuevo: son los **0.98 dB** que ya
+            #  vale `CAPA_HZ = 1.12`, el liston con el que esta casa
+            #  declara que dos capas «suenan distinto de brillo». Por
+            #  debajo de eso la propia regla de al lado dice que no hay
+            #  diferencia; por encima, el reparto manda.
+            if peorHz > 20.0 * math.log10 (CAPA_HZ) and cuotaHz > CAPA_REPARTO_HZ:
+                fallos.append ("%s: un escalon de %.2f dB se lleva el %.0f%% del "
+                               "recorrido de TIMBRE (liston %.0f%%, suelo %.2f dB): el "
+                               "brillo cambia de golpe al cruzar de capa"
+                               % (etiq, peorHz, 100.0 * cuotaHz, 100.0 * CAPA_REPARTO_HZ,
+                                  20.0 * math.log10 (CAPA_HZ)))
+
+        #  LAS CINCO OCTAVAS, EN SONORIDAD. La ganancia sale de una sola
+        #  zona, asi que esto SI puede desmadrarse - y es lo que la linea de
+        #  arriba no puede ver, porque los 384 salen clavados por
+        #  construccion.
+        porOctava = []
+        #  LA CAPA DE LA QUE SALE LA GANANCIA, y no la numero 1.
+        #
+        #  Con dos capas eran la misma cosa; con tres, `q[1] == 1` es la del
+        #  MEDIO y la ganancia se mide en la de arriba. La regla acusaba a
+        #  CUERDA PULS de **12.4 dB entre sus octavas** y lo que comparaba era
+        #  una capa que nadie habia igualado: medidas las de arriba, las cinco
+        #  raices caen dentro de 1.4 dB. Que el escalon de una capa a otra sea
+        #  parejo ya lo mira `CAPA_REPARTO`, que es su sitio.
+        for z in [q for q in mapa if q[1] == CAPAS - 1]:
+            porOctava.append ((z[0], loudness2 (izq[z[2]:z[3]], der[z[2]:z[3]])))
+        vivos = [v for _, v in porOctava if v > 1e-9]
+        if len (vivos) == len (porOctava) and vivos:
+            salto = 20.0 * math.log10 (max (vivos) / min (vivos))
+            di ("%-22s octavas: baila %.1f dB   (%s)"
+                   % ("", salto, "  ".join ("%+d:%.3f" % (r, v) for r, v in porOctava)))
+            if salto > OCTAVA_DB:
+                fallos.append ("%s: la sonoridad baila %.1f dB entre sus octavas"
+                               % (etiq, salto))
+        else:
+            fallos.append ("%s: alguna octava esta muda (%s)"
+                           % (etiq, ["%.4f" % v for _, v in porOctava]))
+
+        #  LAS OCTAVAS: +12 tiene que ser 0 DESPLAZADA.
+        #  Una octava son BANDAS*ln2/ln(20000/30) bandas exactas.
+        paso = int (round (BANDS * math.log (2.0) / math.log (20000.0 / 30.0)))
+        z0 = [z for z in mapa if z[0] == 0  and z[1] == 1][0]
+        z1 = [z for z in mapa if z[0] == 12 and z[1] == 1][0]
+        s0 = bandas (x[z0[2]:z0[3]])
+        s1 = bandas (x[z1[2]:z1[3]])
+        #  Solo donde las dos tienen banda que comparar.
+        recto  = sum ((s0[k] - s1[k]) ** 2 for k in range (BANDS - paso))
+        movido = sum ((s0[k] - s1[k + paso]) ** 2 for k in range (BANDS - paso))
+        #  Y SI LAS BANDAS DICEN QUE NO, DECIDE EL PEINE. Una vocal tiene los
+        #  formantes QUIETOS -COROS BOYS, SOPRANO, WHISPER, E, I-: al subir una
+        #  octava la nota sube y el espectro no, y comparar bandas acusa a la
+        #  voz de ser una voz. La octava de arriba no tiene los armonicos
+        #  impares de la de abajo: caen 19 dB en WHISPER y mas de 28 en las
+        #  otras cuatro; la misma zona contra si misma, cero.
+        if movido >= recto and (impares (izq, der, z0) - impares (izq, der, z1)) < PEINE_DB:
+            fallos.append ("%s: la octava de arriba no es la de abajo desplazada "
+                           "(desplazada %.0f, sin desplazar %.0f)" % (etiq, movido, recto))
+
+        #  LA COSTURA DEL BUCLE.
+        if d["sostiene"]:
+            for z in mapa:
+                salto = abs (x[z[4]] - x[z[5] - 1])
+                cerca = max (pendiente_local (x, z[4], 240),
+                             pendiente_local (x, z[5] - 1, 240))
+                if cerca > 1e-6 and salto > SALTO_MAX * cerca:
+                    fallos.append ("%s: la vuelta del bucle de la raiz %+d capa %d salta "
+                                   "%.4f contra %.4f de al lado: CLICK"
+                                   % (etiq, z[0], z[1], salto, cerca))
+                    break
+    return {"di": dichos, "fallos": fallos, "juzgados": juzgados}
 
 
 def main():
@@ -856,7 +1355,7 @@ def main():
             #  `Tests/` — la misma figura que `cuerpoLetra` en la tanda 33. Se
             #  lee aqui porque es lo que permite ver de un vistazo si la que se
             #  sale es una TECNICA entera y no un preset suelto.
-            ia = inarmonico (x, afina (x, RAIZ_HZ))
+            ia = inarmonico (x, afina (x, RAIZ_HZ)[0])
             inarms.setdefault (d["familia"], []).append ((ia, d.get ("forma", -1)))
 
         print ("continua: la peor %.1f dBFS (%s)" % (peorDC[0], peorDC[1]))
@@ -999,444 +1498,36 @@ def main():
 
         # ---- ESTRUCTURA: capas, octavas y bucle --------------------------
         #
-        #  LAS 384 Y NO LAS 24. Ver `Volcado` para el porque y para el troceado.
+        #  LAS 384 Y NO LAS 24. Ver `estructura` para el porque y para el troceado.
         #  Lo que se imprime sigue siendo el preset 0 de cada familia -la misma
         #  tabla de veinticuatro filas que se lleva mirando desde la tanda 10- y
         #  lo que se JUZGA son las 384. Imprimir las 384 serian dos mil renglones
         #  por corrida y la tabla dejaria de leerse; un fallo se imprime siempre,
         #  venga del preset que venga, porque `fallos` no pasa por este filtro.
-        volc = Volcado (dirtemp)
+        #
+        #  Y CADA FAMILIA EN SU PROCESO (`--estructura`), tantas a la vez como
+        #  nucleos: render y juicio van juntos y no comparten nada. En serie
+        #  eran quince minutos.
         juzgados = 0
-        for d in filas:
-            etiq = "%s %s" % (d["familia"], d["nombre"])
-            di = print if d["pre"] == 0 else (lambda *a, **k: None)
-            #  LOS DOS CANALES, y `x` es el izquierdo para lo que mide altura
-            #  y forma de onda -afinacion, la octava desplazada, el salto de la
-            #  costura-, donde sumar dos canales desfasados solo borraria lo
-            #  que se busca. Lo que mide ENERGIA -las tres reglas de capa y la
-            #  de octavas- va con los dos, porque es lo que el motor corrige.
-            izq, der = volc.dame (d["fam"], d["pre"])
-            x = izq
-            if not x:
-                fallos.append ("%s: no escribio el preset entero" % etiq); continue
-            juzgados += 1
-            mapa = d["mapa"]
+        fams = sorted (set (d["fam"] for d in filas))
+        def una (f):
+            dd = os.path.join (dirtemp, "fam-%02d" % f)
+            os.mkdir (dd)
+            try:
+                r = subprocess.run ([sys.executable, os.path.abspath (__file__),
+                                     "--estructura", str (f), dd] + sorted (inarmMedida),
+                                    capture_output=True, text=True, timeout=1800)
+                try:    return json.loads (r.stdout)
+                except Exception:
+                    return {"di": [], "juzgados": 0,
+                            "fallos": ["familia %d: el juez se cayo: %s" % (f, r.stderr[-300:])]}
+            finally: shutil.rmtree (dd, ignore_errors=True)
+        with cf.ThreadPoolExecutor (max_workers=os.cpu_count() or 2) as ex:
+            for r in ex.map (una, fams):
+                for l in r["di"]: print (l)
+                fallos += r["fallos"]
+                juzgados += r["juzgados"]
 
-            #  LAS DOS CAPAS DE LA RAIZ CENTRAL, en dos numeros.
-            zs = [z for z in mapa if z[0] == 0]
-            suave = [z for z in zs if z[1] == 0][0]
-            duro  = [z for z in zs if z[1] == CAPAS - 1][0]
-            la = loudness2 (izq[suave[2]:suave[3]], der[suave[2]:suave[3]])
-            lb = loudness2 (izq[duro[2]:duro[3]],  der[duro[2]:duro[3]])
-            ca = agudos2   (izq[suave[2]:suave[3]], der[suave[2]:suave[3]])
-            cb = agudos2   (izq[duro[2]:duro[3]],  der[duro[2]:duro[3]])
-            db = 20.0 * math.log10 (lb / la) if la > 1e-9 and lb > 1e-9 else 0.0
-            raz = cb / ca if ca > 1e-6 else 1.0
-            di ("%-22s capas: %+5.1f dB   agudos x%.2f  (%.4f -> %.4f)"
-                   % (etiq, db, raz, ca, cb))
-            if db < CAPA_DB:
-                fallos.append ("%s: la capa fuerte solo sube %.1f dB" % (etiq, db))
-            if raz < CAPA_HZ:
-                fallos.append ("%s: las dos capas suenan igual de brillantes (x%.2f): "
-                               "es un fader, no una capa" % (etiq, raz))
-
-            #  LA AFINACION, EN CENTS Y NO EN BANDAS.
-            #
-            #  La regla de octavas compara bandas logaritmicas y CATORCE CENTS
-            #  CABEN DENTRO DE UNA: el desafine del Karplus-Strong -que valia
-            #  -14.4 cents en toda la octava alta de CUERDA PULS- paso por
-            #  delante de ella sin que se moviera. Se mide la frecuencia del
-            #  parcial dominante con rejilla de un cent.
-            #
-            #  El RELATIVO es el que manda -el sesgo del estimador se cancela al
-            #  dividir- y el ABSOLUTO solo se juzga donde el pico cae cerca del
-            #  fundamental: en CAMPANAS, MAZOS y ARPAS el parcial que mas suena
-            #  no es la nota a proposito, y exigirselo seria inventarse una regla
-            #  que la tabla no dice.
-            zc = [z for z in mapa if z[1] == CAPAS - 1]
-            z0  = [z for z in zc if z[0] == 0]
-            z12 = [z for z in zc if z[0] == 12]
-            if z0 and z12:
-                f0  = afina (x[z0[0][2]:z0[0][3]],  RAIZ_HZ)
-                f12 = afina (x[z12[0][2]:z12[0][3]], RAIZ_HZ * 2.0)
-                rel = cents (f12 / 2.0, f0)
-                abs0 = cents (f0, RAIZ_HZ)
-                abs12 = cents (f12, RAIZ_HZ * 2.0)
-                #  EL RELATIVO TAMBIEN NECESITA EL GUARDIA, y esa fue la segunda
-                #  correccion. El sesgo del estimador se cancela al dividir SOLO
-                #  si las dos octavas se han enganchado a la misma cosa; en un
-                #  conjunto desafinado -siete sierras- o en un inarmonico a
-                #  proposito -CAMPANAS- cada una se engancha a un parcial
-                #  distinto, y entonces la resta no mide afinacion sino cual de
-                #  los dos parciales gano. Salieron -32 cents en CUERDAS con la
-                #  sintesis intacta.
-                #  DIEZ CENTS Y NO VEINTICINCO: con veinticinco, CAMPANAS
-                #  -inarmonica a proposito- colaba el guardia y la regla juzgaba
-                #  la resta de dos parciales distintos, +6 cents con la sintesis
-                #  intacta. Si el pico esta a mas de diez cents del fundamental es
-                #  que el pico NO es el fundamental.
-                cerca = abs (abs0) < 10.0 and abs (abs12) < 10.0
-                di ("%-22s afina: raiz 0 %+.1f cents   la octava %+.1f cents%s"
-                       % (etiq, abs0, rel, "" if cerca else "  (el pico no es el fundamental)"))
-                #  YA JUZGA, y lo que faltaba para poder hacerlo no era un
-                #  metodo mejor sino DECIR QUIEN NO CUENTA. La regla llevaba tres
-                #  tandas imprimiendo sin veredicto porque dos familias la hacian
-                #  cantar y ninguna de las dos es un fallo:
-                #
-                #    · **CAMPANAS +6.0 cents** en la octava, con la raiz clavada
-                #      en -4.0. Una campana es INARMONICA A PROPOSITO: su
-                #      segundo parcial no esta en el doble, esta por encima. El
-                #      numero es correcto y describe una campana.
-                #    · **ACORDEON -12.0 cents**, con la raiz en +5.0. Es un
-                #      conjunto desafinado de dos lengüetas por nota -eso es un
-                #      acordeon- y en la octava el estimador se engancha a la
-                #      otra de la pareja.
-                #
-                #  Escribirlas por su nombre no es aflojar la regla: es lo unico
-                #  que la convierte en regla para las OTRAS VEINTIDOS. Y se
-                #  escriben con su cifra medida para que si alguna se mueve de
-                #  verdad -CAMPANAS a +30 cents- la lista no la tape: por eso el
-                #  perdon tiene tope propio.
-                #
-                #  ROTURA A PROPOSITO, HECHA: `hz * 1.004f` en la llamada a
-                #  `rinde` de `Sintes.cpp` -+6.9 cents a todo-. Salen **CUATRO
-                #  FALLA de afinacion** -BAJOS +6, SUBS +8, PIANO ELEC +8,
-                #  ORGANOS +8 cents de raiz contra el tope de 5- y la octava se
-                #  queda en +-1, que es lo que tiene que pasar: un desafinado
-                #  global mueve las dos octavas por igual, asi que lo coge el
-                #  liston ABSOLUTO y no el relativo. Las que no cantan son las
-                #  que el guardia `cerca` deja fuera por no tener el pico en el
-                #  fundamental, y eso es la regla funcionando y no un agujero.
-                if not cerca:
-                    pass
-                elif d["familia"] in inarmMedida:
-                    if abs (rel) > CENTS_INARM or abs (abs0) > CENTS_INARM:
-                        fallos.append ("%s: afinacion %+.0f/%+.0f cents, y mide por encima "
-                                       "de los %.0f cents de inarmonicidad pero se pasa "
-                                       "hasta de su tope propio de %.0f"
-                                       % (etiq, abs0, rel, INARM_CENTS, CENTS_INARM))
-                elif abs (rel) > CENTS_REL or abs (abs0) > CENTS_ABS:
-                    fallos.append ("%s: afinacion fuera de liston, raiz %+.0f cents "
-                                   "(tope %.0f) y octava %+.0f cents (tope %.0f)"
-                                   % (etiq, abs0, CENTS_ABS, rel, CENTS_REL))
-
-            #  LA DERIVA DENTRO DEL CUERPO: primer cuarto contra ultimo cuarto.
-            #
-            #  Lo que se congela en el punto de bucle son las envolventes, y esta
-            #  es la regla que lo comprueba desde fuera: si algo sigue cayendo
-            #  ahi dentro, cada vuelta lo reinicia y eso es un «wah» a la
-            #  velocidad del bucle.
-            #  Y SE MIDEN LAS CINCO RAICES, NO SOLO LA CENTRAL. Ver el bloque
-            #  de abajo: el SIGNO por raiz es lo unico que separa una envolvente
-            #  que cae de un batido lento, y con una sola raiz no hay signos que
-            #  comparar.
-            tendencias = []
-            for zr in (zc if d["sostiene"] else []):
-                cb = x[zr[4]:zr[5]]
-                #  LA VENTANA ES UNA VUELTA ENTERA DEL LFO, no un cuarto del
-                #  cuerpo. Con el cuarto, ORGANOS salia a **1.00 dB clavado en
-                #  el liston** y no era deriva: su leslie cuadra en seis vueltas
-                #  por bucle, asi que un cuarto contiene 1.5 y el primero y el
-                #  ultimo ven el LFO en fases distintas. Lo que esta regla busca
-                #  es una TENDENCIA -una envolvente que sigue cayendo dentro del
-                #  bucle- y un LFO no es una tendencia, es una oscilacion: con
-                #  una vuelta entera a cada lado se cancela sola.
-                q = len (cb) // 4
-                if len (zr) >= 8 and zr[6] > 0.0 and zr[7] > 0.0:
-                    vueltas = max (1, int (round (zr[6] * zr[7])))
-                    q = len (cb) // vueltas
-                #  Y LA PRIMERA VENTANA NO EMPIEZA EN EL PRINCIPIO DEL CUERPO,
-                #  que es donde vive el FUNDIDO CRUZADO: hasta 150 ms en las
-                #  cuatro familias de conjunto desafinado, y ahi la señal es la
-                #  suma de dos trozos y no el regimen. Con la ventana corta de
-                #  una vuelta de LFO caia casi entera dentro y la regla acusaba
-                #  de **11 a 20 dB de deriva** a CUERDAS, COLCHONES, METALES,
-                #  LEADS, COROS y VIENTOS, que es justo el grupo que lleva
-                #  fundido largo. Medía el fundido, no la deriva.
-                #  Y LAS DOS VENTANAS SON UNA VUELTA ENTERA CADA UNA, colocadas
-                #  en un MULTIPLO de la vuelta. Recortar «un poco despues» no
-                #  vale: si las ventanas no caen en fase con el LFO, lo que se
-                #  mide es el LFO -salieron de 8 a 18 dB en las seis familias que
-                #  lo llevan, con la sintesis intacta-.
-                #  Y LAS DOS VENTANAS ALINEADAS AL MISMO MULTIPLO de la vuelta:
-                #  con la ultima pegada al final del cuerpo, el resto de la
-                #  division la dejaba en otra fase del LFO y la regla volvia a
-                #  medir el LFO -de 8 a 15 dB en las seis familias que lo llevan-.
-                salta = q * max (1, int (math.ceil (0.150 * SR / q)))
-                fin   = (len (cb) // q) * q
-                if q > 2048 and fin - salta >= 2 * q:
-                    ba, bb = bandas (cb[salta:salta + q]), bandas (cb[fin - q:fin])
-                    #  Y SOLO LAS BANDAS QUE SUENAN. `bandas` devuelve dB
-                    #  relativos al pico y con suelo en FLOOR, asi que una banda
-                    #  cuarenta decibelios por debajo es un hueco entre parciales:
-                    #  ahi la razon entre dos ventanas es enorme y no significa
-                    #  nada. Sin este suelo la regla acusaba de 8 a 15 dB a las
-                    #  familias con LFO, que son las que mueven un filtro y por lo
-                    #  tanto las que tienen huecos que se mueven.
-                    #  EL MAXIMO POR BANDAS SE RETIRA, y no por afinarlo mal.
-                    #
-                    #  Era `max` sobre las bandas que suenan, y daba nueve de
-                    #  veinticuatro familias por encima del liston -ACORDEON
-                    #  13.48, LEADS 12.55, CUERDAS 12.46, METALES 10.15,
-                    #  COLCHONES 8.08, COROS 7.53, VIENTOS 3.78, CANAS 2.15,
-                    #  CELLOS 1.56- con la sintesis INTACTA y ninguna de las
-                    #  nueve es un fallo. El diagnostico que estaba escrito aqui
-                    #  -«bandas trunca a 8192 y las dos ventanas ven fases
-                    #  distintas del LFO»- ES FALSO: `salta` y `fin - q` son los
-                    #  dos multiplos de `q`, o sea que las dos ventanas empiezan
-                    #  en la MISMA fase del LFO, y el truncado les quita el mismo
-                    #  trozo a las dos.
-                    #
-                    #  Lo que de verdad mueve esas cifras es el BATIMIENTO: las
-                    #  nueve son familias de conjunto desafinado, sus parciales
-                    #  laten con periodo de segundos -que no es multiplo de la
-                    #  vuelta del LFO- y un valle de batido hunde UNA banda
-                    #  treinta decibelios sin que el sonido cambie de nivel. O
-                    #  sea que es la regla del MAXIMO otra vez, la misma que
-                    #  `paneles.py` retiro con 124 hallazgos y ninguno real.
-                    #
-                    #  Y LO QUE LA REGLA QUERIA PREGUNTAR se puede preguntar sin
-                    #  el maximo: «una envolvente que sigue cayendo dentro del
-                    #  bucle» es una caida de NIVEL, no de una banda. La
-                    #  sonoridad de banda ancha es inmune al valle de batido
-                    #  -mueve el reparto entre bandas, no la suma- y es
-                    #  exactamente la magnitud que el oido llama «se apaga».
-                    #  Y NO DOS VENTANAS SINO TODAS, POR MINIMOS CUADRADOS.
-                    #
-                    #  Con las dos puntas la regla bajo de nueve hallazgos a dos
-                    #  -CUERDAS 2.05 dB y COLCHONES 1.61-, y esos dos seguian sin
-                    #  ser un fallo: siete sierras desafinadas BATEN tambien en
-                    #  potencia total -es lo que hace que un colchon respire- con
-                    #  periodo de segundos, o sea que dos puntas cualesquiera del
-                    #  cuerpo caen en fases distintas del batido y su diferencia
-                    #  es el batido, no la caida.
-                    #
-                    #  Una TENDENCIA se separa de una OSCILACION con la recta de
-                    #  minimos cuadrados sobre TODAS las vueltas: el batido, que
-                    #  da varias vueltas enteras dentro del cuerpo, se promedia a
-                    #  cero en el ajuste, y lo que queda en la pendiente es lo
-                    #  unico que de verdad «sigue cayendo». Se imprimen las dos
-                    #  cifras -la pendiente y el VAIVEN, que es el recorrido
-                    #  entre la vuelta mas fuerte y la mas floja- porque la
-                    #  segunda es la que explica la primera cuando alguien mire
-                    #  esto dentro de seis meses.
-                    #  LA VENTANA CORRE DE OCTAVO EN OCTAVO Y NO DE VUELTA EN
-                    #  VUELTA. Sigue durando una vuelta entera -que es lo que
-                    #  cancela el LFO, y eso no se toca- pero se solapa: con el
-                    #  salto de una vuelta salian TRES puntos en un cuerpo de un
-                    #  segundo, y una recta por tres puntos no promedia nada. Con
-                    #  el octavo salen del orden de treinta, y entonces el ajuste
-                    #  tiene con que separar la tendencia del vaiven.
-                    ls = []
-                    for a in range (salta, fin - q + 1, max (1, q // 8)):
-                        v = loudness (cb[a:a + q])
-                        if v > 1e-9: ls.append (20.0 * math.log10 (v))
-                    if len (ls) < 3: continue
-                    m  = (len (ls) - 1) / 2.0
-                    sxx = sum ((i - m) ** 2 for i in range (len (ls)))
-                    my  = sum (ls) / len (ls)
-                    sxy = sum ((i - m) * (v - my) for i, v in enumerate (ls))
-                    #  La pendiente se dice en dB DE PUNTA A PUNTA del cuerpo, que
-                    #  es la magnitud que alguien puede oir, y no en dB por vuelta.
-                    tendencias.append (((sxy / sxx if sxx > 0 else 0.0) * (len (ls) - 1),
-                                        max (ls) - min (ls), zr[0]))
-
-            #  EL VEREDICTO ES EL SIGNO, Y ESO ES LO QUE HACIA FALTA.
-            #
-            #  Llegado aqui la medida ya va por su tercera forma. Las dos
-            #  primeras se retiraron con su cifra:
-            #
-            #    1. MAXIMO POR BANDAS: nueve de veinticuatro familias por encima
-            #       del liston con la sintesis intacta -ACORDEON 13.48, LEADS
-            #       12.55, CUERDAS 12.46, METALES 10.15...- y ninguna un fallo.
-            #       Un valle de batido hunde UNA banda treinta decibelios sin
-            #       mover el nivel. Es la regla del maximo de `paneles.py`, que
-            #       se retiro con 124 hallazgos y ninguno real.
-            #    2. SONORIDAD DE BANDA ANCHA ENTRE DOS PUNTAS: bajo a dos
-            #       -CUERDAS 2.05, COLCHONES 1.61- pero dos puntas cualesquiera
-            #       caen en fases distintas del batido lento, asi que su resta
-            #       sigue siendo el batido.
-            #    3. RECTA DE MINIMOS CUADRADOS sobre una ventana de una vuelta
-            #       de LFO corriendo de octavo en octavo: **veintidos familias
-            #       por debajo de 0.38 dB** y dos arriba, CUERDAS 2.63 y
-            #       COLCHONES 2.32. Un orden de magnitud de separacion, que es
-            #       justo lo que `limites.py` NO encontro y por lo que alli no
-            #       hay veredicto.
-            #
-            #  Pero una recta sobre un cuerpo de un segundo tampoco distingue una
-            #  envolvente que cae de MEDIO PERIODO de un batido de dos segundos
-            #  -siete sierras a cinco cents de 220 Hz baten a 0.6 Hz-. Lo que si
-            #  los distingue es el SIGNO EN LAS CINCO RAICES: el batido va con la
-            #  frecuencia, asi que cada raiz lo coge en una fase distinta y los
-            #  signos salen mezclados; una envolvente que no se congelo cae en
-            #  las cinco, siempre hacia abajo. Por eso la regla pide las dos
-            #  cosas -tamaño Y unanimidad- y no solo el tamaño.
-            if tendencias:
-                peor = max (abs (t) for t, _, _ in tendencias)
-                vv   = max (v for _, v, _ in tendencias)
-                baja = all (t < 0.0 for t, _, _ in tendencias)
-                sube = all (t > 0.0 for t, _, _ in tendencias)
-                di ("%-22s deriva: %.2f dB de tendencia (vaiven %.2f) en %d raices, "
-                       "signos %s" % (etiq, peor, vv, len (tendencias),
-                                      "".join ("-" if t < 0 else "+" for t, _, _ in tendencias)))
-                #  ROTURA A PROPOSITO, HECHA, y con DOS intentos que se cuentan
-                #  porque el primero enseña algo:
-                #
-                #    · Quitar la congelacion -pasarle `-1.0f` a `rinde` en vez
-                #      del punto de bucle- NO la hace cantar: cero FALLA. No es
-                #      que la regla no sirva, es que en el punto de bucle las
-                #      envolventes YA estan asentadas, asi que congelarlas o no
-                #      da casi la misma cola. Buen dato: dice que la congelacion
-                #      no es lo unico que sostiene ese contrato.
-                #    · La rampa explicita -bajar el cuerpo 3 dB de principio a
-                #      fin- que ES el fenomeno que la regla busca: canta en
-                #      **DOCE familias**, todas las que sostienen, con **1.33 a
-                #      2.09 dB** y los cinco signos unanimes en todas. Sale por
-                #      debajo de los 3 porque las ventanas no cubren el cuerpo
-                #      entero -se salta el fundido de delante-, y lo que prueba
-                #      la rotura no es el tamaño sino la UNANIMIDAD: con la
-                #      sintesis intacta no hay una sola familia con los cinco
-                #      signos iguales.
-                if peor > DERIVA_DB and (baja or sube):
-                    fallos.append ("%s: el cuerpo deriva %.2f dB de sonoridad dentro del "
-                                   "bucle en las %d raices y SIEMPRE en el mismo sentido "
-                                   "(liston %.1f): algo sigue moviendose ahi dentro y cada "
-                                   "vuelta lo reinicia"
-                                   % (etiq, peor, len (tendencias), DERIVA_DB))
-
-            #  Y EL TERCER NUMERO: NINGUN ESCALON ENTRE CAPAS CONTIGUAS.
-            #
-            #  Los dos de arriba miden el RECORRIDO entero y saldrian iguales
-            #  con dos capas que con tres: lo que la tercera capa arregla no es
-            #  cuanto se abre el instrumento, es que no se abra de golpe.
-            sons = []
-            for c in range (CAPAS):
-                zc = [z for z in zs if z[1] == c]
-                if not zc: continue
-                sons.append (loudness2 (izq[zc[0][2]:zc[0][3]], der[zc[0][2]:zc[0][3]]))
-            pasos = []
-            for i in range (1, len (sons)):
-                if sons[i - 1] > 1e-9 and sons[i] > 1e-9:
-                    pasos.append (20.0 * math.log10 (sons[i] / sons[i - 1]))
-            if pasos:
-                total = sum (pasos)
-                peor  = max (abs (v) for v in pasos)
-                cuota = (peor / total) if total > 1e-6 else 1.0
-                di ("%-22s escalones: %s dB   (recorrido %.1f, el mayor se lleva %.0f%%)"
-                       % (etiq, " ".join ("%+.2f" % v for v in pasos), total, 100.0 * cuota))
-                if cuota > CAPA_REPARTO:
-                    fallos.append ("%s: un escalon se lleva el %.0f%% del recorrido de fuerza "
-                                   "(liston %.0f%%): las capas no estan repartidas"
-                                   % (etiq, 100.0 * cuota, 100.0 * CAPA_REPARTO))
-
-            #  Y EL CUARTO: EL ESCALON DE TIMBRE TAMPOCO.
-            #
-            #  `CAPA_HZ` EXIGE que las capas suenen distinto de brillo -si no,
-            #  es un fader con pasos- y `CAPA_REPARTO` exige que el salto de
-            #  NIVEL este repartido. Que el salto de BRILLO lo este no lo pedia
-            #  nadie: se exigia el escalon y no se medía su continuidad, que es
-            #  media regla. Y el timbre es justo lo que NO se deshace al
-            #  disparar -`Zona::fuerza` devuelve el volumen, y el filtro mas
-            #  abierto se queda (`SampleBuffer.h:70-73`)-, asi que si hay un
-            #  escalon audible al cruzar de capa, hoy sale por aqui y no por la
-            #  regla de nivel.
-            #
-            #  MISMO NUMERO Y MISMA DERIVACION QUE SU HERMANA, y por la misma
-            #  razon: un techo absoluto en «razon de agudos» confundiria una
-            #  familia con mucho recorrido de timbre -que es lo que se quiere-
-            #  con una que da un salto. Lo que se mide es el REPARTO.
-            brillos = []
-            for c in range (CAPAS):
-                zc2 = [z for z in zs if z[1] == c]
-                if not zc2: continue
-                brillos.append (agudos2 (izq[zc2[0][2]:zc2[0][3]], der[zc2[0][2]:zc2[0][3]]))
-            pasosHz = []
-            for i in range (1, len (brillos)):
-                if brillos[i - 1] > 1e-6 and brillos[i] > 1e-6:
-                    pasosHz.append (20.0 * math.log10 (brillos[i] / brillos[i - 1]))
-            if pasosHz:
-                totalHz = sum (pasosHz)
-                peorHz  = max (abs (v) for v in pasosHz)
-                cuotaHz = (peorHz / totalHz) if abs (totalHz) > 1e-6 else 1.0
-                di ("%-22s timbre:    %s dB   (recorrido %.1f, el mayor se lleva %.0f%%)"
-                    % (etiq, " ".join ("%+.2f" % v for v in pasosHz), totalHz,
-                       100.0 * cuotaHz))
-                #  Y CON SUELO, que es lo que la hermana de nivel no necesita
-                #  y esta si. El recorrido de NIVEL va de 5.4 a 11.0 dB en las
-                #  24 familias: ahi un escalon desigual siempre es audible. El
-                #  de TIMBRE va de **1.3 dB en TUBOS BOURDON a 7.4 en PIANO
-                #  ELEC**, y con 1.3 de recorrido el peor escalon posible son
-                #  **0.86 dB**: la regla acusaba a TUBOS de llevarse el 67 %
-                #  del recorrido y lo que describia era un cambio de brillo que
-                #  no se oye. Un porcentaje de una cantidad inaudible no es un
-                #  defecto.
-                #
-                #  El suelo NO es un numero nuevo: son los **0.98 dB** que ya
-                #  vale `CAPA_HZ = 1.12`, el liston con el que esta casa
-                #  declara que dos capas «suenan distinto de brillo». Por
-                #  debajo de eso la propia regla de al lado dice que no hay
-                #  diferencia; por encima, el reparto manda.
-                if peorHz > 20.0 * math.log10 (CAPA_HZ) and cuotaHz > CAPA_REPARTO_HZ:
-                    fallos.append ("%s: un escalon de %.2f dB se lleva el %.0f%% del "
-                                   "recorrido de TIMBRE (liston %.0f%%, suelo %.2f dB): el "
-                                   "brillo cambia de golpe al cruzar de capa"
-                                   % (etiq, peorHz, 100.0 * cuotaHz, 100.0 * CAPA_REPARTO_HZ,
-                                      20.0 * math.log10 (CAPA_HZ)))
-
-            #  LAS CINCO OCTAVAS, EN SONORIDAD. La ganancia sale de una sola
-            #  zona, asi que esto SI puede desmadrarse - y es lo que la linea de
-            #  arriba no puede ver, porque los 384 salen clavados por
-            #  construccion.
-            porOctava = []
-            #  LA CAPA DE LA QUE SALE LA GANANCIA, y no la numero 1.
-            #
-            #  Con dos capas eran la misma cosa; con tres, `q[1] == 1` es la del
-            #  MEDIO y la ganancia se mide en la de arriba. La regla acusaba a
-            #  CUERDA PULS de **12.4 dB entre sus octavas** y lo que comparaba era
-            #  una capa que nadie habia igualado: medidas las de arriba, las cinco
-            #  raices caen dentro de 1.4 dB. Que el escalon de una capa a otra sea
-            #  parejo ya lo mira `CAPA_REPARTO`, que es su sitio.
-            for z in [q for q in mapa if q[1] == CAPAS - 1]:
-                porOctava.append ((z[0], loudness2 (izq[z[2]:z[3]], der[z[2]:z[3]])))
-            vivos = [v for _, v in porOctava if v > 1e-9]
-            if len (vivos) == len (porOctava) and vivos:
-                salto = 20.0 * math.log10 (max (vivos) / min (vivos))
-                di ("%-22s octavas: baila %.1f dB   (%s)"
-                       % ("", salto, "  ".join ("%+d:%.3f" % (r, v) for r, v in porOctava)))
-                if salto > OCTAVA_DB:
-                    fallos.append ("%s: la sonoridad baila %.1f dB entre sus octavas"
-                                   % (etiq, salto))
-            else:
-                fallos.append ("%s: alguna octava esta muda (%s)"
-                               % (etiq, ["%.4f" % v for _, v in porOctava]))
-
-            #  LAS OCTAVAS: +12 tiene que ser 0 DESPLAZADA.
-            #  Una octava son BANDAS*ln2/ln(20000/30) bandas exactas.
-            paso = int (round (BANDS * math.log (2.0) / math.log (20000.0 / 30.0)))
-            z0 = [z for z in mapa if z[0] == 0  and z[1] == 1][0]
-            z1 = [z for z in mapa if z[0] == 12 and z[1] == 1][0]
-            s0 = bandas (x[z0[2]:z0[3]])
-            s1 = bandas (x[z1[2]:z1[3]])
-            #  Solo donde las dos tienen banda que comparar.
-            recto  = sum ((s0[k] - s1[k]) ** 2 for k in range (BANDS - paso))
-            movido = sum ((s0[k] - s1[k + paso]) ** 2 for k in range (BANDS - paso))
-            if movido >= recto:
-                fallos.append ("%s: la octava de arriba no es la de abajo desplazada "
-                               "(desplazada %.0f, sin desplazar %.0f)" % (etiq, movido, recto))
-
-            #  LA COSTURA DEL BUCLE.
-            if d["sostiene"]:
-                for z in mapa:
-                    salto = abs (x[z[4]] - x[z[5] - 1])
-                    cerca = max (pendiente_local (x, z[4], 240),
-                                 pendiente_local (x, z[5] - 1, 240))
-                    if cerca > 1e-6 and salto > SALTO_MAX * cerca:
-                        fallos.append ("%s: la vuelta del bucle de la raiz %+d capa %d salta "
-                                       "%.4f contra %.4f de al lado: CLICK"
-                                       % (etiq, z[0], z[1], salto, cerca))
-                        break
-
-        volc.suelta()
         #  LA COBERTURA SE IMPRIME, que es lo que permite que una rotura la
         #  mueva. Reponer el `if d["pre"] != 0: continue` deja este numero en 24
         #  y la prueba sigue diciendo OK: sin el renglon, esa rotura no la ve
@@ -1919,4 +2010,7 @@ def main():
 
 
 if __name__ == "__main__":
+    if len (sys.argv) > 3 and sys.argv[1] == "--estructura":
+        print (json.dumps (estructura (sys.argv[3], int (sys.argv[2]), set (sys.argv[4:]))))
+        sys.exit (0)
     sys.exit (main())

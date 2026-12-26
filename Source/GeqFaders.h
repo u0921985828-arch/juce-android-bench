@@ -28,7 +28,7 @@ public:
     std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
     {
         acc.cuantas = [] { return kBandas * 25; };
-        acc.dice = [this] (int i)
+        acc.dice = [] (int i)
         {
             const int b = i / 25;
             return T ("Banda %1, %2 Hz: %3 dB", juce::String (b + 1),
@@ -90,7 +90,7 @@ public:
             g.fillRect (col.getX() + 2.0f, yDe (b, 0.0f) - 0.5f, col.getWidth() - 4.0f, 1.0f);
             const float x = col.getCentreX();
             g.setColour (ZatiColours::lcdFg.withAlpha (0.30f));
-            g.fillRoundedRectangle (x - 2.0f, ca.getY(), 4.0f, ca.getHeight(), 2.0f);
+            g.fillRoundedRectangle (x - 2.0f, ca.getY(), 4.0f, ca.getHeight(), Metrics::radioChip);
 
             //  Lo que sube o baja, del cero al pomo, y el pomo.
             const float y = yDe (b, dB), y0 = yDe (b, 0.0f);
@@ -98,7 +98,7 @@ public:
             g.fillRect (x - 2.0f, juce::jmin (y, y0), 4.0f, std::abs (y - y0));
             const float pw = juce::jmin (col.getWidth() - 8.0f, 30.0f), ph = 12.0f;
             g.setColour (b == tocada ? ZatiColours::amber : ZatiColours::lcdFg);
-            g.fillRoundedRectangle (x - pw * 0.5f, y - ph * 0.5f, pw, ph, 3.0f);
+            g.fillRoundedRectangle (x - pw * 0.5f, y - ph * 0.5f, pw, ph, Metrics::radio);
             g.setColour (ZatiColours::screenBg);
             g.fillRect (x - pw * 0.5f + 4.0f, y - 0.5f, pw - 8.0f, 1.0f);
 

@@ -27,7 +27,9 @@
 //    place in the codebase that may allocate freely.
 //
 //  Two products:
-//    MASTER  one stereo file, exactly what you hear.
+//    MASTER  one stereo file: the session at unity gain. The MASTER fader is
+//            the listening volume -it shares the knob with ducking- and does
+//            not print (audio-dsp#13).
 //    PISTAS  the master plus one file per pad that has a sample — the same
 //            render with everything else muted, so the stems sum back to the
 //            master. That is what a mixing engineer asks for.
@@ -87,6 +89,88 @@ static inline juce::AudioFormatWriterOptions opcionesDeEscritor (double sampleRa
 //  estante de +4 dB arriba y un paso alto en 38 Hz, coeficientes sacados de
 //  la frecuencia de muestreo y no los de 48 kHz a pelo-, bloques de 400 ms
 //  que avanzan 100, puerta absoluta en -70 y relativa a -10 de la media.
+//  EL PICO DE VERDAD, el que hay ENTRE las muestras (audio-dsp#14).
+//
+//  El techo se media sobre las muestras, y lo que reconstruye el DAC o el
+//  codificador de una tienda pasa por encima: con -1 dBFS de muestra el master
+//  salia a -0.6 dBTP. Se interpola x4, como pide el anexo 2 de BS.1770-4. Un
+//  trozo que no llega a la mitad del pico que ya hay no se mira: el
+//  interpolador no dobla.
+struct PicoReal
+{
+    //  Tres fases intermedias (1/4, 1/2 y 3/4) de una sinc con ventana de Kaiser.
+    //  LARGA Y NO LA TABLA DE LA NORMA: los doce coeficientes de BS.1770-4 caen
+    //  antes de Nyquist y leian -1.0 dBTP donde ffmpeg lee -0.8.
+    static constexpr int kTaps = 32;
+
+    void mete (const juce::AudioBuffer<float>& b, int n)
+    {
+        const auto& f = fases();
+        for (int ch = 0; ch < juce::jmin (2, b.getNumChannels()); ++ch)
+        {
+            const float* d = b.getReadPointer (ch);
+            auto& h = cola[ch];
+            const float mag = b.getMagnitude (ch, 0, n);
+            pico = juce::jmax (pico, mag);
+            //  Entre muestras no se sube mas del doble: por debajo de la mitad
+            //  del pico que ya hay no puede salir uno nuevo.
+            const bool mira = juce::jmax (magAnt[ch], mag) * 2.0f > pico;
+            magAnt[ch] = mag;
+            for (int i = 0; i < n; ++i)
+            {
+                //  Anillo doble: la ventana siempre esta seguida en memoria.
+                h[pos[ch]] = h[pos[ch] + kTaps] = d[i];
+                pos[ch] = (pos[ch] + 1) % kTaps;
+                if (! mira) continue;
+                const float* v = h + pos[ch];
+                for (int p = 0; p < 3; ++p)
+                {
+                    float s = 0.0f;
+                    for (int k = 0; k < kTaps; ++k) s += f[(size_t) p][(size_t) k] * v[k];
+                    pico = juce::jmax (pico, std::abs (s));
+                }
+            }
+        }
+    }
+
+    float pico = 0.0f;
+private:
+    using Fases = std::array<std::array<float, kTaps>, 3>;
+    static const Fases& fases()
+    {
+        static const Fases t = []
+        {
+            const auto bessel = [] (double x)
+            {
+                double s = 1.0, term = 1.0;
+                for (int k = 1; k < 30; ++k) { term *= juce::square (x / (2.0 * k)); s += term; }
+                return s;
+            };
+            Fases f {};
+            for (int p = 0; p < 3; ++p)
+            {
+                double suma = 0.0;
+                std::array<double, kTaps> c {};
+                for (int k = 0; k < kTaps; ++k)
+                {
+                    const double x = k - (kTaps / 2 - 1) - 0.25 * (p + 1);
+                    const double u = x / (kTaps / 2);
+                    const double w = std::abs (u) < 1.0 ? bessel (6.0 * std::sqrt (1.0 - u * u)) / bessel (6.0) : 0.0;
+                    const double px = juce::MathConstants<double>::pi * x;
+                    suma += c[(size_t) k] = w * std::sin (px) / px;
+                }
+                for (int k = 0; k < kTaps; ++k) f[(size_t) p][(size_t) k] = (float) (c[(size_t) k] / suma);
+            }
+            return f;
+        }();
+        return t;
+    }
+
+    float cola[2][kTaps * 2] {};
+    int   pos[2] {};
+    float magAnt[2] {};
+};
+
 struct Sonoridad
 {
     void prepara (double fs)
@@ -285,8 +369,9 @@ public:
         //  EL TECHO ES -1 dBFS Y NO 0. Con 0.999 el pico de muestra cabia y el
         //  de verdad -entre muestras, el que reconstruye el DAC o un MP3- llegaba
         //  a 0,0 dBTP (feria, J2). Un decibelio es el margen que piden las
-        //  tiendas, y se baja a el lo que haga falta y se dice cuanto.
-        constexpr float kTecho = 0.8912509f;      // -1 dBFS
+        //  tiendas, y se baja a el lo que haga falta y se dice cuanto. Y lo que
+        //  se mide es el pico real, no el de muestra. Ver `PicoReal`.
+        constexpr float kTecho = 0.8912509f;      // -1 dBTP
         const float gain = (peak > kTecho) ? (kTecho / peak) : 1.0f;
         passDone.store (1, std::memory_order_relaxed);
 
@@ -488,6 +573,7 @@ private:
 
         off.setPlaying (true);
         bool parado = false;
+        PicoReal picoReal;
         if (writer != nullptr && soloPad < 0) sonoridad.prepara (sampleRate);
 
         //  EL UNICO buffer del rebote, y mide un bloque. Ver la cabecera: el
@@ -533,8 +619,12 @@ private:
                 }
 
             if (peakOut != nullptr)
-                for (int ch = 0; ch < 2; ++ch)
-                    *peakOut = juce::jmax (*peakOut, trozo.getMagnitude (ch, 0, n));
+            {
+                if (writer == nullptr) { picoReal.mete (trozo, n); *peakOut = picoReal.pico; }
+                else
+                    for (int ch = 0; ch < 2; ++ch)
+                        *peakOut = juce::jmax (*peakOut, trozo.getMagnitude (ch, 0, n));
+            }
 
             if (writer != nullptr)
             {

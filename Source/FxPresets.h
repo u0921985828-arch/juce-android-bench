@@ -101,20 +101,22 @@ namespace FxPresets
         return kTabla[f][k - 1].p[pi];
     }
 
-    //  LAS CINCO BANDAS, y solo del EQ. Devuelve `nullptr` en los otros
-    //  veintidos y en DEFECTO, que es «deja las bandas donde estan»: el cero
-    //  vuelve a la fila de `kFxDef`, y la fila de `kFxDef` no habla de bandas.
+    //  LAS CINCO BANDAS, y solo del EQ; `nullptr` en los demas. DEFECTO es la
+    //  curva plana de fabrica, como en el GEQ: dejaba las bandas donde estaban,
+    //  o sea que tocarlo no cambiaba nada de lo que se oia.
     inline const char* bandas (int f, int k) noexcept
     {
-        if (f != AudioEngine::kFxEq || esDefecto (k)) return nullptr;
+        if (f != AudioEngine::kFxEq) return nullptr;
+        if (esDefecto (k)) return "80:0:0:0.70;250:0:1:0.70;1000:0:1:0.70;3500:0:1:0.70;10000:0:2:0.70";
         if (! juce::isPositiveAndBelow (k - 1, kEscritos)) return nullptr;
         return kBandasEq[k - 1];
     }
 
-    //  analogico#: los siete faders del grafico; `nullptr` en los demas y en DEFECTO (que los deja a cero).
+    //  analogico#: los siete faders del grafico; `nullptr` en los demas.
     inline const char* bandasGeq (int f, int k) noexcept
     {
-        if (f != AudioEngine::kFxGeq || esDefecto (k)) return nullptr;
+        if (f != AudioEngine::kFxGeq) return nullptr;
+        if (esDefecto (k)) return "0;0;0;0;0;0;0";
         if (! juce::isPositiveAndBelow (k - 1, kEscritos)) return nullptr;
         return kBandasGeq[k - 1];
     }

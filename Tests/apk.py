@@ -187,6 +187,7 @@ for p in permisos:
 manifiesto_malo = []
 if not BUNDLE:
     attrs = {}
+    rasgos = {}          # uses-feature: nombre -> required
     pos = 8
     while pos + 8 <= len(ax):
         tipo, hsz, tam = struct.unpack_from('<HHI', ax, pos)
@@ -194,11 +195,15 @@ if not BUNDLE:
         if tipo == 0x0102:
             nombre = cadenas[struct.unpack_from('<I', ax, pos + 20)[0]]
             a0, asz, an = struct.unpack_from('<HHH', ax, pos + 24)
+            suyos = {}
             for k in range(an):
                 q = pos + 16 + a0 + k * asz
                 ni = struct.unpack_from('<I', ax, q + 4)[0]
                 dato = struct.unpack_from('<I', ax, q + 16)[0]
+                suyos[cadenas[ni] if ni < len(cadenas) else '?'] = dato
                 attrs[(nombre, cadenas[ni] if ni < len(cadenas) else '?')] = dato
+            if nombre == 'uses-feature' and 0 <= suyos.get('name', -1) < len(cadenas):
+                rasgos[cadenas[suyos['name']]] = suyos.get('required', 1)
         pos += tam
     #  density 0x1000, fontScale 0x40000000, locale 0x4, layoutDirection 0x2000, uiMode 0x200
     NECESARIAS = 0x1000 | 0x40000000 | 0x4 | 0x2000 | 0x200 | 0x400 | 0x800
@@ -209,6 +214,10 @@ if not BUNDLE:
     atras = [v for (e, n), v in attrs.items() if n == 'enableOnBackInvokedCallback' and e in ('activity', 'application')]
     if not atras or any(v != 0 for v in atras):
         manifiesto_malo.append("sin enableOnBackInvokedCallback=false: en Android 16 ATRAS no llega a la app")
+    #  android#19: pedir el micro sin decir que no hace falta esconde la app en Play.
+    for r in ('android.hardware.microphone', 'android.software.midi'):
+        if rasgos.get(r, 1) != 0:
+            manifiesto_malo.append(f"{r} sin required=false: Play esconde la app a quien no lo tiene")
 for m in manifiesto_malo:
     print("FALLA  " + m)
 

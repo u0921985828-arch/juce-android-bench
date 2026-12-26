@@ -159,15 +159,31 @@ void MainComponent::layoutModuleBar (juce::Rectangle<int> row, juce::TextButton*
     //  y la ultima llega al filo por construccion, que es lo que la regla FILA
     //  pide. Cuando no cabe, todas encogen a la vez y drawFittedText aprieta,
     //  que es lo que esta casa ya decidio que prefiere a un rotulo cortado.
+    //  EN ARABE LA FILA EMPIEZA POR LA DERECHA, como el resto de la ficha
+    //  (visual#43). Menos el par «-» «+» y las dos flechas: su orden es el del
+    //  eje que mueven y no el de lectura, asi que se cruzan antes de espejar.
+    const bool alReves = Lang::isRightToLeft (Lang::current());
+    int orden[12] {};
+    for (int i = 0; i < kMods; ++i) orden[i] = i;
+    if (alReves)
+        for (int i = 0; i + 1 < kMods; ++i)
+        {
+            auto icono = [&] (int k) { return (Iconos::Id) (int) mb[k]->getProperties().getWithDefault ("icono", 0); };
+            if ((mb[i]->getButtonText() == "-" && mb[i + 1]->getButtonText() == "+")
+                || (icono (i) == Iconos::Id::atras && icono (i + 1) == Iconos::Id::adelante))
+                std::swap (orden[i], orden[i + 1]);
+        }
+
     const int ancho = row.getWidth();
     int pedidoHasta = 0, x0 = 0;
-    for (int i = 0; i < kMods; ++i)
+    for (int n = 0; n < kMods; ++n)
     {
+        const int i = orden[n];
         pedidoHasta += need[i];
-        const int x1 = (i == kMods - 1)
+        const int x1 = (n == kMods - 1)
                          ? ancho
                          : (int) ((juce::int64) ancho * pedidoHasta / juce::jmax (1, total));
-        mb[i]->setBounds (row.withX (row.getX() + x0)
+        mb[i]->setBounds (row.withX (row.getX() + (alReves ? ancho - juce::jmax (x1, x0 + 1) : x0))
                              .withWidth (juce::jmax (1, x1 - x0))
                              .reduced (Metrics::aireTapa, vInset));
         x0 = x1;
@@ -308,6 +324,14 @@ void MainComponent::layoutPadGrid (juce::Rectangle<int> area, int cols, int rows
 
 void MainComponent::resized()
 {
+    //  GIRAR CAMBIA LOS MARGENES y Android los contesta un poco despues: se
+    //  vuelve a preguntar en cada tick y no a los dos segundos (android#6).
+    if (const auto apaisado = getWidth() > getHeight(); apaisado != estabaApaisado)
+    {
+        estabaApaisado = apaisado;
+        insetSettleMs  = 0.0;
+    }
+
     Cara c;   // codigo#20
     maquetaPresupuesto (c);
     maquetaCromo (c);
@@ -900,12 +924,12 @@ void MainComponent::maquetaCromo (Cara& c)
 
         const int n = 3 + (cabeSolo ? 1 : 0) + (cabeModo ? 1 : 0);
         const int u = row.getWidth() / n;
-        loadButton.setBounds (row.removeFromLeft (u).reduced (Metrics::aireTapa, 0));
-        recButton.setBounds  (row.removeFromLeft (u).reduced (Metrics::aireTapa, 0));
+        loadButton.setBounds (Lang::takeStart (row, u).reduced (Metrics::aireTapa, 0));
+        recButton.setBounds  (Lang::takeStart (row, u).reduced (Metrics::aireTapa, 0));
         if (cabeSolo)
-            soloButton.setBounds (row.removeFromLeft (u).reduced (Metrics::aireTapa, 0));
+            soloButton.setBounds (Lang::takeStart (row, u).reduced (Metrics::aireTapa, 0));
         if (cabeModo)
-            modoBtn.setBounds (row.removeFromLeft (u).reduced (Metrics::aireTapa, 0));
+            modoBtn.setBounds (Lang::takeStart (row, u).reduced (Metrics::aireTapa, 0));
         playButton.setBounds (row.reduced (Metrics::aireTapa, 0));
         UiAudit::fila (dada, loadButton.getBounds().getUnion (playButton.getBounds()));
     }
@@ -964,12 +988,12 @@ void MainComponent::maquetaCromo (Cara& c)
 
         const int n = 3 + (cabeSolo ? 1 : 0) + (cabeModo ? 1 : 0);
         const int u = row.getWidth() / n;
-        loadButton.setBounds (row.removeFromLeft (u).reduced (Metrics::aireTapa, 0));
-        recButton.setBounds  (row.removeFromLeft (u).reduced (Metrics::aireTapa, 0));
+        loadButton.setBounds (Lang::takeStart (row, u).reduced (Metrics::aireTapa, 0));
+        recButton.setBounds  (Lang::takeStart (row, u).reduced (Metrics::aireTapa, 0));
         if (cabeSolo)
-            soloButton.setBounds (row.removeFromLeft (u).reduced (Metrics::aireTapa, 0));
+            soloButton.setBounds (Lang::takeStart (row, u).reduced (Metrics::aireTapa, 0));
         if (cabeModo)
-            modoBtn.setBounds (row.removeFromLeft (u).reduced (Metrics::aireTapa, 0));
+            modoBtn.setBounds (Lang::takeStart (row, u).reduced (Metrics::aireTapa, 0));
         playButton.setBounds (row.reduced (Metrics::aireTapa, 0));
         UiAudit::fila (dada, loadButton.getBounds().getUnion (playButton.getBounds()));
     }
@@ -1172,7 +1196,7 @@ void MainComponent::maquetaMaquina (Cara& c)
             const int w = mrow.getWidth() / 3;
             for (int i = 0; i < 3; ++i)
             {
-                auto cell = (i < 2 ? mrow.removeFromLeft (w) : mrow);
+                auto cell = (i < 2 ? Lang::takeStart (mrow, w) : mrow);
                 //  The plate keeps its height and the two labels give theirs
                 //  up, so the knob inside grows by ten pixels without the section
                 //  taking one from the pads.
@@ -1253,7 +1277,7 @@ void MainComponent::maquetaMaquina (Cara& c)
             //  torcido por una tapa mas ancha que sus hermanas.
             const int sc = row.getWidth() / kNumRanuras;
             for (int f = 0; f < kNumRanuras; ++f)
-                fxButtons[f]->setBounds ((f < kNumRanuras - 1 ? row.removeFromLeft (sc) : row).reduced (aire, 0));
+                fxButtons[f]->setBounds ((f < kNumRanuras - 1 ? Lang::takeStart (row, sc) : row).reduced (aire, 0));
             UiAudit::fila (dada, fxButtons[0]->getBounds()
                                      .getUnion (fxButtons[kNumRanuras - 1]->getBounds()));
         }
@@ -3168,7 +3192,9 @@ void MainComponent::maquetaSet (juce::Rectangle<int> full)
         const bool onAsp   = (setPage == pageAspecto);
 
         const int listRowH = juce::jmax (22, projList.getRowHeight());
-        const int listH    = juce::jlimit (1, 8, projModel.names.size()) * listRowH;
+        //  FIJA y no la de la lista: con una fila por proyecto, GUARDAR y BORRAR
+        //  bajaban a cada guardado y el dedo caia en otra tapa (ux-flujos#15).
+        const int listH    = kFilasProyectos * listRowH;
 
         //  Y la altura de la tarjeta cuenta las DOS filas cuando hacen falta,
         //  o la ficha se queda corta y lo que se sale es lo que se maqueta al
@@ -5561,7 +5587,12 @@ void MainComponent::maquetaSong (juce::Rectangle<int> full)
                     //  dedo- y esta tira no pasa por ella porque se reparte por
                     //  el dedo y no por el texto.
                     const int porFila = (n + filasHerrAqui - 1) / filasHerrAqui;
-                    const int celda = juce::jmin (celdaHerr, fila.getWidth() / porFila);
+                    //  Y SI LO QUE SOBRA NO DA PARA OTRA TAPA, SE REPARTE: con siete
+                    //  a dedo clavado la tira se quedaba 27 px corta de sus dos
+                    //  hermanas de panel y se leia como un hueco (visual#22).
+                    const int anchoCelda = fila.getWidth() / porFila;
+                    const bool reparte = filasHerrAqui == 1 && anchoCelda < celdaHerr + Metrics::sm;
+                    const int celda = juce::jmin (celdaHerr, anchoCelda);
                     //  Por el borde de ENTRADA y no por la izquierda: en
                     //  arabe la fila empieza a la DERECHA, y leer siempre la
                     //  izquierda daba por bueno alli justo lo que se rechaza
@@ -5585,9 +5616,9 @@ void MainComponent::maquetaSong (juce::Rectangle<int> full)
                                                    panel.removeFromTop (Metrics::hit));
                         const int enEsta = juce::jmin (porFila, n - puestas);
                         auto ancha = renglon.expanded (Metrics::aireTapa, 0);
-                        auto zona  = Lang::takeStart (ancha, celda * enEsta);
+                        auto zona  = reparte ? ancha : Lang::takeStart (ancha, celda * enEsta);
                         for (int i = 0; i < enEsta; ++i)
-                            songToolBtns[puestas + i]->setBounds (zona.removeFromLeft (celda)
+                            songToolBtns[puestas + i]->setBounds (zona.removeFromLeft (reparte ? zona.getWidth() / (enEsta - i) : celda)
                                                                      .reduced (Metrics::aireTapa, 0));
                         puestas += enEsta;
                     }
@@ -6377,18 +6408,6 @@ void MainComponent::maquetaSeq (juce::Rectangle<int> full)
         const int anchoRejilla = wideFace
                                    ? anchoTarjetaInterior (full.getWidth()) - sideCol - Metrics::gap
                                    : anchoTarjetaInterior (safeArea().getWidth());
-        //  CUANTAS COLUMNAS ENTERAS CABEN con esa altura de carril. La celda es
-        //  CUADRADA -el lado sale del ALTO, que es lo que se pidio para que
-        //  entren los dieciseis pads lo mas altos posible- asi que el ancho de
-        //  una columna es el alto del carril por el zoom. La cuenta esta
-        //  escrita aqui y en StepGrid::numCols, y las dos tienen que decir lo
-        //  mismo: aqui se DECIDE si hace falta la barra y alli se DIBUJA.
-        auto colsCon = [&] (int lh)
-        {
-            const float cw = juce::jmax (1.0f, (float) lh * seqZoomW);
-            return juce::jlimit (1, StepGrid::kMaxCols,
-                                 (int) ((float) (anchoRejilla - StepGrid::kGutter) / cw));
-        };
         const int costeBarra = Metrics::hit + Metrics::halfGap;
 
         int laneH  = 0;
@@ -6799,16 +6818,6 @@ void MainComponent::maquetaSeq (juce::Rectangle<int> full)
             //  Todo lo que no es rejilla, que es contra lo que se mide lo que
             //  queda.
             //
-            //  Y ES `bandaSubtitulo` Y NO UN `14` A MANO, Y SIN EL `sm` QUE
-            //  NADIE COLOCA. La banda que dice que se esta mirando se aparta
-            //  quince lineas mas abajo con `removeFromTop (bandaSubtitulo)` y
-            //  nada mas: el `Metrics::sm` que esta cuenta le sumaba delante son
-            //  OCHO pixeles pedidos que no se colocan, que es exactamente la
-            //  familia que `Tests/maqueta.md` ya tiene apuntada -«la frontera
-            //  bajo la cabecera como md en el PRESUPUESTO donde la colocacion
-            //  pone sm: cuatro fichas pidiendo cuatro pixeles que no
-            //  colocan»-. Ocho pixeles de tarjeta que no hacian falta, y en
-            //  640x360 son media fila de nota.
             //  Y LA FILA DE TAPAS SE CUENTA CON LOS HUECOS QUE SE COLOCAN.
             //
             //  Pedia `halfGap` entre las dos filas y nada delante; abajo se
@@ -6819,7 +6828,7 @@ void MainComponent::maquetaSeq (juce::Rectangle<int> full)
             //  debajo del suelo de celdaNota-, que es lo que el banco canto
             //  como `CELDA 18x15` en veinte corridas. Pedir con una cuenta y
             //  colocar con otra, una vez mas.
-            const int sinLienzo = chrome + Metrics::bandaSubtitulo
+            const int sinLienzo = chrome
                                 + (filasTapas + filaAcciones) * Metrics::hit
                                 + (filasTapas > 0 ? Metrics::sm : 0)
                                 + juce::jmax (0, filasTapas - 1) * Metrics::xs
@@ -7077,7 +7086,7 @@ void MainComponent::maquetaSeq (juce::Rectangle<int> full)
         //  only the ones that were reserved this pass.
         seqLabelBands.clear();
         seqFootArea = {};
-        auto nameBand = [this, nameH] (juce::Rectangle<int>& col, const char* key)
+        auto nameBand = [this] (juce::Rectangle<int>& col, const char* key)
         {
             auto b = col.removeFromTop (nameH);
             seqLabelBands.add ({ b, juce::String (key) });
@@ -7146,7 +7155,9 @@ void MainComponent::maquetaSeq (juce::Rectangle<int> full)
                 //  faltaban.
                 layoutModuleBar (Lang::takeEnd (titleRow, anchoPad * 2), pn, 0, 2);
             }
-            inner.removeFromTop (Metrics::bandaSubtitulo);                 // pintado: que se esta mirando
+            //  AQUI NO SE APARTA NADA: la ayuda y la octava se pintan bajo el
+            //  TITULO, encima de las pestanas. La banda que se apartaba aqui para
+            //  ellas eran veinte pixeles de aire sobre la rejilla en toda pantalla.
 
             //  QUE TAPAS DE LA TIRA DE SELECCION EXISTEN, Y SE DECIDE UNA VEZ.
             //
@@ -7884,10 +7895,9 @@ void MainComponent::maquetaSeq (juce::Rectangle<int> full)
             //  than to the pattern.
             {
                 auto& fuente = wideFace ? tempoRes : col;
-                //  Sangria del panel mientras dura el grupo del TEMPO; en
-                //  apaisado `col` ya viene metida, asi que solo hace falta en el
-                //  rectangulo apartado. Ver Metrics::panelSangria.
-                if (wideFace) fuente.reduce (Metrics::panelSangria, 0);
+                //  Sin sangria aqui: `tempoRes` se aparta de `col`, que ya la
+                //  trae. Metida otra vez, el panel del TEMPO salia nueve
+                //  pixeles mas estrecho por lado que PATRON y LARGO encima.
                 auto row = fuente.removeFromBottom (Metrics::hit);
                 //  Cuatro en la fila del tempo: el deslizador, TAP a su lado
                 //  porque marcar y ver el numero es el mismo gesto, y luego
@@ -7942,7 +7952,20 @@ void MainComponent::maquetaSeq (juce::Rectangle<int> full)
                 //  y un rotulo cortado no se lee de ninguna manera.
                 auto celdaBpm = Lang::takeStart (row, row.getWidth() - paraTapas)
                                     .reduced (Metrics::aireTapa, 0);
+                Lang::takeEnd (celdaBpm, Metrics::halfGap);   // la cifra no toca la tapa de PLAY
                 bpmSlider.setTextValueSuffix (celdaBpm.getWidth() >= 150 ? " bpm" : juce::String());
+                //  Y SIN CARRIL ES LA BARRA DE LA MESA, con la cifra dentro. En
+                //  360x640 y girado, casilla y pomo se comian la celda y las 140
+                //  pulsaciones cabian en DIEZ pixeles de recorrido: el tempo solo
+                //  se podia poner tecleando o con TAP. Asi son los noventa, y el
+                //  arrastre es relativo.
+                {
+                    const bool barra = celdaBpm.getWidth() - kCajaBpm < 2 * Metrics::hit;
+                    bpmSlider.getProperties().set ("fader", barra);
+                    bpmSlider.setTextBoxStyle (barra ? juce::Slider::NoTextBox : juce::Slider::TextBoxRight,
+                                               false, kCajaBpm, Metrics::readout);
+                    bpmSlider.setSliderSnapsToMousePosition (! barra);
+                }
                 bpmSlider.setBounds (celdaBpm);
                 if      (cabeSeguir) layoutModuleBar (row, tb5, 0, 5);
                 else if (cabeModo)   layoutModuleBar (row, tb4, 0, 4);
@@ -7962,7 +7985,7 @@ void MainComponent::maquetaSeq (juce::Rectangle<int> full)
                 auto tira = inner.removeFromBottom (
                                 tiraFilas * (nameH + Metrics::hit)
                               + (tiraFilas - 1) * Metrics::halfGap)
-                                 .reduced (Metrics::panelSangria, 0);
+                                 .reduced (wideFace ? Metrics::panelSangria : 0, 0);   // de pie `inner` es `col` y ya la trae
                 inner.removeFromBottom (Metrics::sm);
 
                 //  showSeqPage las apaga al entrar en PASOS y solo resized
@@ -8105,6 +8128,10 @@ void MainComponent::maquetaSeq (juce::Rectangle<int> full)
             //  desplaza la ventana, asi que va pegada a lo que desplaza. Se
             //  aparta del fondo DESPUES de la tira, que es la que se decidio
             //  arriba con `costeBarra` dentro.
+            //  Y LA REJILLA NO ES UN GRUPO: se le devuelve la sangria. De pie
+            //  `inner` es `col`, que se metio para los paneles y nadie la sacaba:
+            //  dieciseis pixeles menos de casilla que en la pagina del PIANO.
+            if (! wideFace) inner.expand (Metrics::panelSangria, 0);
             seqBarra.setVisible (seqHayBarra);
             if (seqHayBarra)
             {
@@ -8438,7 +8465,15 @@ void MainComponent::maquetaSeq (juce::Rectangle<int> full)
             //  solo cabe en pantallas grandes no existe en las pequenas".
             if (seqLocksAqui)
             {
-                nameBand (second, "BLOQUEOS");
+                //  Y CADA UNO CON SU NOMBRE, como en la tira: con «BLOQUEOS»
+                //  encima eran cuatro diales iguales sin decir cual es cual
+                //  (secuenciador#20).
+                {
+                    static constexpr const char* nombres[4] = { "ATAQUE|x", "CAIDA|x", "INICIO|paso", "PAN" };
+                    auto banda = second.removeFromTop (nameH);
+                    for (int i = 0; i < 4; ++i)
+                        seqLabelBands.add ({ Lang::takeStart (banda, banda.getWidth() / (4 - i)), juce::String (nombres[i]), 1, 1 });
+                }
                 auto row = second.removeFromTop (Metrics::hit);
                 juce::Slider* cuatro[4] = { &atkPasoSlider, &relPasoSlider,
                                             &iniPasoSlider, &panPasoSlider };

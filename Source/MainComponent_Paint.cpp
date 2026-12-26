@@ -399,7 +399,7 @@ void MainComponent::paint (juce::Graphics& g)
     // 3. Recessed LCD bezel around the scope, with the screws that hold the
     //    window down. This is the one object on the face that should read as
     //    hardware rather than as a rectangle of dark paint.
-    if (! screenBezel.isEmpty() && ve (screenBezel.expanded (4)))
+    if (! screenBezel.isEmpty() && ve (screenBezel.expanded (Metrics::xs)))
     {
         auto r = screenBezel.toFloat();
         //  A thinner bezel, now that nothing is bolted through it. The five
@@ -427,7 +427,7 @@ void MainComponent::paint (juce::Graphics& g)
     //    Across the width it reads the way a printed stripe on a piece of
     //    studio gear reads: it tells you what the box is before it tells you
     //    anything else. No touch targets here - a readout, not a control.
-    if (! headerArea.isEmpty() && ve (headerArea.expanded (4, 12)))
+    if (! headerArea.isEmpty() && ve (headerArea.expanded (Metrics::xs, Metrics::md)))
     {
         auto h = headerArea;
         g.setColour (ZatiColours::ink);
@@ -603,12 +603,14 @@ void MainComponent::paint (juce::Graphics& g)
             //  cazaria como rotulo tapado. Un rotulo no puede sobrevivir al
             //  control que nombra.
             if (r.isEmpty() || ! ks[i]->isVisible()) continue;   // plato#paginas: un hueco no lleva rotulo ni casilla
-            if (! ve (r.expanded (16, ZatiLookAndFeel::kCtrlName + ZatiLookAndFeel::kCtrlChip))) continue;
+            if (! ve (r.expanded (Metrics::lg, ZatiLookAndFeel::kCtrlName + ZatiLookAndFeel::kCtrlChip))) continue;
             const bool touched = macroTouched[(size_t) i];
+            const bool vivo    = ks[i]->isEnabled();   // ux-flujos#29: sin efecto, ni nombre ni cifra
 
             // Label names, readout measures — never the other way round.
             g.setColour (touched ? ZatiColours::ink : ZatiColours::ink.withAlpha (Metrics::alfaSeccion));
             g.setFont (ZatiColours::labelFont (touched ? 10.5f : 10.0f, 0.16f));
+            if (vivo)
             g.drawText (touched ? macroParamLabel (i) : macroBaseLabel (i),
                         r.getX() - 8, r.getY() - ZatiLookAndFeel::kCtrlName + ZatiLookAndFeel::kTextPad,
                         r.getWidth() + 16, ZatiLookAndFeel::kCtrlName - 2 * ZatiLookAndFeel::kTextPad,
@@ -620,7 +622,8 @@ void MainComponent::paint (juce::Graphics& g)
             g.fillRoundedRectangle (chip.toFloat(), Metrics::radioChip);
             g.setColour (touched ? ZatiColours::lcdFg : ZatiColours::lcdFg.withAlpha (0.8f));
             g.setFont (ZatiColours::monoFont (Metrics::fLabel, true));
-            g.drawText (macroReadout (i), chip, juce::Justification::centred);
+            g.drawText (vivo ? macroReadout (i) : juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x94")),
+                        chip, juce::Justification::centred);
         }
 
     }
@@ -1320,7 +1323,10 @@ void MainComponent::paintExportSheetContent (juce::Graphics& g)
     const int steps = plan.pasos;
     const int compases = juce::jmax (1, (steps + plan.pasosCompas - 1) / plan.pasosCompas);
     int loaded = 0;
-    for (auto& s : uiSample) if (s != nullptr) ++loaded;
+    //  LOS QUE SUENAN EN ESA FUENTE y no los cargados: la fabrica llena los 64
+    //  y PISTAS escribe los que salen (ux-flujos#25, producto#15).
+    for (int p = 0; p < kNumPads; ++p)
+        if (uiSample[(size_t) p] != nullptr && padEnLaFuente (p)) ++loaded;
 
     auto line = [&g, &inner] (const juce::String& k, const juce::String& v, juce::Colour vc)
     {
@@ -1342,8 +1348,8 @@ void MainComponent::paintExportSheetContent (juce::Graphics& g)
                                                : T ("%1 compases", Lang::ltr (juce::String (compases))))
                                     : T ("vacio"),
           steps > 0 ? ZatiColours::ink : ZatiColours::red);
-    line (T ("pistas"), loaded == 1 ? T ("1 pad con muestra")
-                                   : T ("%1 pads con muestra", Lang::ltr (juce::String (loaded))),
+    line (T ("pistas"), loaded == 1 ? T ("1 pad que suena")
+                                   : T ("%1 pads que suenan", Lang::ltr (juce::String (loaded))),
           ZatiColours::ink);
     //  El destino DE VERDAD, no el de siempre escrito a mano. Decia
     //  "ZATI/Exports/..." pasara lo que pasara, asi que el dia que la carpeta
@@ -1406,8 +1412,8 @@ void MainComponent::paintExportSheetContent (juce::Graphics& g)
         //  `drawFittedText` era invisible para el banco -que es como seis
         //  pixeles de solape con la fila REBOTE/PROYECTOS llegaron a una foto
         //  sin que ninguna de las reglas dijera nada-.
-        const auto ayuda = T ("MASTER = un WAV con lo que oyes.  PISTAS = el master mas un WAV "
-                              "por pad, para mezclar fuera.");
+        const auto ayuda = T ("MASTER = un %1 con lo que oyes. PISTAS = el master mas un %1 por pad, para mezclar fuera.",
+                              exportOgg ? "OGG" : "WAV");
         auto caja = inner.removeFromTop (kExportAyuda);
         apunta (g, caja, ayuda, "ayuda", 0.0f, 2, 1.0f);
         g.drawFittedText (ayuda, caja, Lang::start (juce::Justification::top), 2);
@@ -1843,8 +1849,12 @@ void MainComponent::paintMidiPage (juce::Graphics& g, juce::Rectangle<int> area)
     auto label = [&g] (juce::Rectangle<int> ctrl, const juce::String& text)
     {
         if (ctrl.isEmpty()) return;
+        //  El ancho es el del TEXTO y no el de la tapa de debajo: a 360 la tapa
+        //  es mas corta y salia «RECIBIR NOTAS D» (visual#16).
+        const int pide = (int) std::ceil (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), text)) + 2;
         g.drawText (text, ctrl.withY (ctrl.getY() - Metrics::bandaSubtitulo)
-                              .withHeight (Metrics::bandaSubtitulo),
+                              .withHeight (Metrics::bandaSubtitulo)
+                              .withWidth (juce::jmax (ctrl.getWidth(), pide)),
                     juce::Justification::centredLeft, false);
     };
     label (midiOutBtn.getBounds(), T ("MANDAR NOTAS A"));
@@ -1878,7 +1888,7 @@ void MainComponent::pintaChipCanal (juce::Graphics& g, int c, juce::Rectangle<in
     const auto frag = Zati::colour (c);
     g.setColour (lleno ? frag : ZatiColours::markOn (ZatiColours::chassisTop, 0.20f));
     g.fillRect (chip);
-    const auto tinta = lleno ? ZatiColours::bestOn (frag, ZatiColours::ink, juce::Colours::white)
+    const auto tinta = lleno ? ZatiColours::textOn (frag)
                              : ZatiColours::inkDim;
     const int ico = canIcono[(size_t) c];
     const auto caja = chip.toFloat().reduced (2.0f);
@@ -2043,7 +2053,7 @@ void MainComponent::paintMixRows (juce::Graphics& g)
         //  que el fondo y hace que un canal vacio destaque mas que uno cargado.
         g.setColour (has ? frag : ZatiColours::markOn (ZatiColours::chassisTop, 0.20f));
         g.fillRect (chip);
-        g.setColour (has ? ZatiColours::bestOn (frag, ZatiColours::ink, juce::Colours::white)
+        g.setColour (has ? ZatiColours::textOn (frag)
                          : ZatiColours::inkDim);
         g.setFont (ZatiColours::monoFont (Metrics::fMeta, true));
         g.drawText (juce::String (i + 1).paddedLeft ('0', 2), chip, juce::Justification::centred);
@@ -3340,10 +3350,11 @@ void MainComponent::paintMidiSheetContent (juce::Graphics& g)
     //  EL TITULO DICE DE DONDE SALE Y A DONDE ENTRA, por campos y con la
     //  escalera de siempre: un fichero que se escribe con el patron equivocado
     //  no falla, se publica.
+    const juce::String dot = juce::String::charToString ((juce::juce_wchar) 0x00B7);
     pintaTitulo (g, midiTitleArea,
                  campoAcampo (g.getCurrentFont(), midiTitleArea.getWidth(), "MIDI",
-                              { T ("PATRON %1", Lang::ltr (juce::String (selectedPattern + 1))),
-                                T ("PAD %1", etiquetaPad (selectedPad)) }),
+                              { "  " + dot + "  " + T ("PATRON %1", Lang::ltr (juce::String (selectedPattern + 1))),
+                                "  " + dot + "  " + T ("PAD %1", etiquetaPad (selectedPad)) }),
                  "titulo", true);
 
     //  LA CONVENCION, escrita donde se actua: sin ella «do central» y «una
@@ -3634,10 +3645,17 @@ void MainComponent::paintXySheetContent (juce::Graphics& g)
         //  Lo que se dice es lo que hay que hacer, no un hueco: «PON UN EFECTO»
         //  contesta la unica pregunta que tiene sentido en ese estado.
         const bool hayQueTocar = fxEstaPuesto (xyFx);
+        //  Y ENCENDIDO SOBRE UN CANAL SIN PADS NO SUENA NADA: lo que se dice
+        //  es lo que falta, con la misma cifra que la cara (ux-flujos#12).
+        int entran = 0;
+        for (int i = 0; i < kNumPads; ++i)
+            if (padHasSample[(size_t) i] && engine.getPadCanal (i) == canalActual) ++entran;
         pintaTitulo (g, row,
                  hayQueTocar
                    ? T ("XY") + "  " + dot + "  " + juce::String (fxDefs[xyFx].name)
-                       + "  " + dot + "  " + (fxEncendido (xyFx) ? T ("SUENA") : T ("EN ESPERA"))
+                       + "  " + dot + "  " + (! fxEncendido (xyFx) ? T ("EN ESPERA")
+                                                   : entran > 0       ? T ("SUENA")
+                                                                      : T ("%1 PADS", "0"))
                    : T ("XY") + "  " + dot + "  " + T ("PON UN EFECTO"), "titulo", true);
     }
 

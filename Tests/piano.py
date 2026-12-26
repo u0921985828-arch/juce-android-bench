@@ -556,8 +556,9 @@ d = una ("marcas")
 if d is None:
     mide ("marcas de flam y glide", False, "no salio")
 else:
-    #  Una marca por paso: los tres pasos con glide (el 5 es un acorde y se marca una vez).
-    mide ("cada paso con glide lleva su marca", d["con"] == 3, "marcadas %d" % d["con"])
+    #  Una marca por NOTA a la vista: tres pasos y el 5 es un acorde de dos, cuatro.
+    #  Eran tres mientras la vista abria con la raiz arriba y la otra del acorde fuera.
+    mide ("cada nota con glide lleva su marca", d["con"] == 4, "marcadas %d" % d["con"])
     mide ("sin glide solo quedan las del flam", d["sin"] == d["flam"],
           "marcadas %d con flam en %d" % (d["sin"], d["flam"]))
     mide ("la marca se ve: con y sin glide pintan distinto", d["pixeles"] > 10, "pixeles distintos %d" % d["pixeles"])

@@ -7,8 +7,8 @@ description: Correr el banco de pruebas de ZATI y juzgar lo que sale. Usar SIEMP
 
 Nada se entrega sin medirlo. Este proyecto tiene banco propio y existe porque
 cada fallo serio que ha aparecido lo encontro una medida y no una captura de
-pantalla. `BITACORA.md` cuenta QUE encontro cada prueba; esto es
-como se corren y como se juzgan.
+pantalla. La cabecera de cada prueba cuenta QUE encontro; esto es como se
+corren y como se juzgan.
 
 ## Antes de nada
 
@@ -28,7 +28,7 @@ codigo.
 
 | Se toco | Se corre |
 |---|---|
-| cualquier cosa de interfaz | `Tests/expo.py` (2160 corridas, ~10 min) |
+| cualquier cosa de interfaz | `Tests/expo.py` (todas las pantallas por ficha e idioma; el total lo imprime ella) |
 | el PRESUPUESTO de una ficha -cuantas filas se piden- | `expo.py` en los CUATRO idiomas: la regla `CELDA` solo lo caza en el idioma cuyos rotulos parten la fila |
 | textos, rotulos, `T()` | `Tests/lang.py` **y** `expo.py` |
 | colores, tokens, pieles | `Tests/skins.py` |
@@ -57,6 +57,39 @@ codigo.
 | el arranque, la portada, los margenes del sistema, la caja negra | `Tests/arranque.py` |
 | iconos, la marca, la textura del chasis | `Tests/iconos.py` |
 | una APK | `Tests/apk.py <fichero>` |
+| el brillo del chasis, el fondo horneado | `Tests/acabado.py` |
+| un lienzo propio -rejilla, piano, cancion, XY, curva, teclado- y lo que dice al lector de pantalla | `Tests/accesible.py` |
+| donde vive la biblioteca y que sobreviva a desinstalar | `Tests/biblioteca.py` |
+| cuantas cosas pide una pantalla a la vez a quien la mira | `Tests/carga.py` |
+| el reparto del banco en CI, una prueba nueva | `Tests/cobertura.py` |
+| los rotulos grabados de la cara y sus rayados | `Tests/costuras.py` |
+| el tamano de lo que mas se toca: pestanas, transporte, M/S/ST | `Tests/dedo.py` |
+| el patron de fabrica del primer arranque | `Tests/demo.py` |
+| cualquier cosa que pise un pad: que apile deshacer | `Tests/deshacer.py` |
+| proyectos, atras, segundo plano, deshacer entre proyectos: los hallazgos de la feria | `Tests/feria.py` |
+| la ficha de instrumento al abrirse | `Tests/ficha.py` |
+| la clave con la que se firma | `Tests/firma.py` |
+| las flechas y las paginas del plato | `Tests/flechas.py` |
+| un fichero de `Source/` nuevo: las dos listas, CMake y Projucer | `Tests/fuentes.py` |
+| guardar: atomicidad, disco lleno, cierre a medias | `Tests/guardado.py` |
+| como se ve la tarjeta de la guia | `Tests/guia.py` |
+| leer un project.xml que no es de fiar | `Tests/hostil.py` |
+| el informe del plano (no da veredicto) | `Tests/informe.py` |
+| la tinta de una ficha contra el filo de su caja | `Tests/limites.py` |
+| importar y exportar MIDI, la entrada y la salida | `Tests/midi.py` |
+| SOLO, CICLO y los demas modos armados | `Tests/modos.py` |
+| los lectores de audio: ficheros hostiles | `Tests/muestras.py` |
+| 16 NIVELES | `Tests/niveles.py` |
+| los paneles que agrupan mandos | `Tests/paneles.py` |
+| el plano dibujado de cada pantalla | `Tests/planos.py` |
+| el plato de tres mandos | `Tests/plato.py` |
+| los presets de los efectos | `Tests/presets.py` |
+| cuantos toques cuesta llegar a cada ficha | `Tests/profundidad.py` |
+| NUEVO, ABRIR, BORRAR, SOBRESCRIBIR | `Tests/proyecto.py` |
+| pulsacion larga, animaciones, letra grande, gestos del sistema | `Tests/sistema.py` |
+| las acciones y paquetes que se trae el CI | `Tests/suministro.py` |
+| AL TEMPO | `Tests/tempo.py` |
+| REC: donde cae una toma | `Tests/tomas.py` |
 | cerrar una tanda, antes de la APK | `Tests/entrega.py` (donde acabo el empujon) |
 | repintados, coste de la cara | `Tests/cpu.py` **sola** (ver abajo) |
 | la tasa de refresco, cualquier constante de tiempo visual | `Tests/fps.py` |

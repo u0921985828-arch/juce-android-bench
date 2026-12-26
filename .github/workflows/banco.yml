@@ -1,22 +1,17 @@
 name: El banco
 
-#  NADA SE ENTREGA SIN MEDIRLO — Y HASTA HOY LO MEDIA UNA PERSONA ACORDANDOSE.
+#  NADA SE ENTREGA SIN MEDIRLO, y no puede depender de que alguien se acuerde.
 #
-#  Este proyecto tiene veintitantas pruebas propias y su regla de cabecera es
-#  que ninguna entrega sale sin ellas. Corrian todas a mano: el unico workflow
-#  que habia era el de la APK, manual, y de todo el banco solo ejecutaba
-#  `Tests/apk.py`. O sea que una regresion en expo.py, instr.py, kits.py o el
-#  motor llegaba a una APK con solo olvidarse de correr el banco una vez.
+#  Aqui corren las que devuelven codigo de salida y no dependen del reloj. Las
+#  que miden POR RELOJ -`cpu.py`, `atasco.py`, `Soak`, `Cpu`- viven en `medidas.yml`, con el
+#  runner para ellas solas y una vez al dia. (`fps.py` habla de milisegundos pero
+#  los pone ella: mueve el reloj de `pintaCuadro` a mano.)
 #
-#  Aqui corren las que devuelven codigo de salida y no dependen del reloj:
-#  `Tests/cpu.py` se queda fuera a proposito -mide por RELOJ y este fichero ya
-#  tiene escrito que con la maquina ocupada no es una medida- y `Tests/expo.py`
-#  entra en su modo paralelo, que son ~2 min y no cuarenta.
-#
-#  Y las tres que no caben aqui —`cpu.py`, `Soak` y `Cpu`— ya no dependen de
-#  que alguien se acuerde: viven en `medidas.yml`, con el runner para ellas
-#  solas y una vez al dia. La razon por la que estaban fuera se conserva; lo
-#  que se arregla es que no las mirara nadie.
+#  SE COMPILA UNA VEZ Y SE MIDE EN PARALELO. En un solo trabajo no cabia: 7 min
+#  de compilar, 45 de pruebas y `expo.py`, que son 2376 corridas, se cortaba
+#  siempre a los 70 y nadie habia visto nunca el banco entero en verde.
+#  `Tests/cobertura.py` comprueba que ninguna prueba ni ninguna pantalla se
+#  quede sin sitio en este reparto.
 on:
   push:
     branches: ["**"]
@@ -25,50 +20,27 @@ on:
 permissions:
   contents: read
 
+#  Un empujon nuevo jubila al anterior de su rama: medir un commit que ya no es
+#  la punta es gastar trece maquinas en una respuesta que nadie espera.
+concurrency:
+  group: banco-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   JUCE_TAG: "8.0.15"
 
 jobs:
-  banco:
+  compilar:
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+      - uses: ./.github/actions/preparar
+        with:
+          binarios: "false"
 
-      - name: Dependencias de JUCE en Linux
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            libasound2-dev libfreetype6-dev libfontconfig1-dev \
-            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev \
-            libxinerama-dev libxrandr-dev libxrender-dev \
-            libcurl4-openssl-dev libgl1-mesa-dev mesa-common-dev libglu1-mesa-dev \
-            libwebkit2gtk-4.1-dev ninja-build xvfb x11-utils imagemagick strace
-
-      #  LAS FUENTES, QUE NO SON UN ADORNO: este banco mide ANCHOS DE TEXTO
-      #  -TRUNC, SQUEEZE y CORTADO- asi que sin las mismas caras instaladas la
-      #  misma app da otro veredicto. La primera corrida en el repositorio
-      #  nuevo lo cazo: `FALLA CORTADO 3` con la app intacta y el mismo commit
-      #  que aqui da CORTADO 0, y de paso los iconos dibujados en 280x653
-      #  saltaron del 34% al 48% -otra cara, otras metricas, otro reparto-.
-      #  `wqy-zenhei` es el chino y `ipafont-gothic` el japones; sin ellas el
-      #  runner cae en Unifont y mide otra cosa. Es *un veredicto que depende
-      #  de la maquina no es un veredicto*, que esta casa ya pago dos veces con
-      #  el reloj, aplicado a la tipografia.
-      - name: Las mismas fuentes que la maquina de trabajo
-        run: |
-          sudo apt-get install -y --no-install-recommends \
-            fonts-dejavu-core fonts-dejavu-mono fonts-freefont-ttf \
-            fonts-liberation fonts-ipafont-gothic fonts-wqy-zenhei \
-            fonts-unifont fonts-noto-color-emoji fonts-tlwg-loma-otf
-          fc-cache -f
-          fc-list | wc -l
-
-      #  El arbol de JUCE se cachea por su tag: sin esto cada corrida se baja y
-      #  compila el mismo 8.0.15, que es la mayor parte del reloj de este job.
-      #  El tag va aqui Y en CMakeLists.txt, y quien resuelve de verdad es el
-      #  segundo: si divergieran, la cache traeria un arbol y CMake se bajaria
-      #  otro encima.
+      #  El arbol de JUCE se cachea por su tag. Va aqui Y en CMakeLists.txt, y
+      #  quien resuelve de verdad es el segundo.
       - name: Cache de JUCE
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
         with:
@@ -79,299 +51,142 @@ jobs:
         run: |
           cmake -B build -G Ninja -DZATI_BENCH=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build build --target Zati StressTest Carga -j"$(nproc)"
+          tar cf binarios.tar build/*_artefacts/Release
 
-      #  Sin pantalla virtual JUCE se cae en Component::centreWithSize y parece
-      #  un fallo del codigo. Ver .claude/skills/banco/SKILL.md.
-      - name: La pantalla virtual
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
+        with:
+          name: binarios
+          path: binarios.tar
+          retention-days: 3
+
+  #  Lo que no necesita pantalla: tablas, fuentes del repositorio y el motor.
+  motor:
+    needs: compilar
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+      - uses: ./.github/actions/preparar
+      - name: Tablas, carcasas, maquetado, firma y suministro
         run: |
-          Xvfb :99 -screen 0 1920x1080x24 >/dev/null 2>&1 &
-          for i in $(seq 1 30); do DISPLAY=:99 xdpyinfo >/dev/null 2>&1 && break; sleep 1; done
-          DISPLAY=:99 xdpyinfo >/dev/null
-
-      #  Las que NO dependen de la pantalla: la tabla de idiomas, las cuatro
-      #  carcasas y las dos listas de fuentes.
-      #
-      #  Y con `!cancelled()` como todas las de abajo, que es lo que el parrafo
-      #  siguiente ya dice y aqui no se habia aplicado: en la primera corrida
-      #  de este fichero el paso de la pantalla virtual fallo y estas DOS
-      #  -las unicas que no necesitan pantalla- salieron `skipped`. Un paso
-      #  saltado no es un paso verde, y el informe decia una cosa donde habia
-      #  cinco.
-      - name: Tabla, carcasas, fuentes y marcas
-        if: '!cancelled()'
-        run: |
-          python3 Tests/lang.py
-          python3 Tests/skins.py
-          python3 Tests/fuentes.py
-          python3 Tests/marcas.py
-
-      #  Y el aire de maquetado, que tampoco necesita pantalla: lee la tabla de
-      #  `Metrics` del propio fuente y barre los ficheros que maquetan. Cuesta
-      #  menos de un segundo y caza lo que ninguna de las catorce reglas de
-      #  `expo.py` puede ver: un margen escrito a mano no solapa, no se sale, no
-      #  corta un rotulo y no mide cero.
-      - name: El aire de maquetado
-        if: '!cancelled()'
-        run: python3 Tests/maqueta.py
-
-      #  Y LA CLAVE DE SUBIDA, que tampoco necesita pantalla y que es lo unico
-      #  de este repositorio cuya perdida no se puede deshacer desde la app.
-      #  Mide el workflow y no el binario, asi que corre aqui y no en el de la
-      #  APK: lo que hay que cazar es el commit que lo escribe, no la corrida
-      #  que lo usa. Y existe porque el arreglo YA se deshizo solo -`2d243ef`
-      #  lo puso, `d4206d5` lo devolvio al dia siguiente sin ir de eso- y
-      #  `CLAUDE.md` siguio contandolo como hecho durante trece tandas.
-      - name: La clave de subida
-        if: '!cancelled()'
-        run: python3 Tests/firma.py
-
-      #  Y LO QUE EL CI SE TRAE. Las diez acciones corren en el mismo runner
-      #  donde se compila y se firma, y el arbol de JUCE se compila DENTRO del
-      #  binario que se instala: una referencia movible aguas arriba cambia lo
-      #  que se publica sin que falle nada. Por la misma razon que la de arriba
-      #  corre aqui - lo que hay que cazar es el commit que devuelve un pin a
-      #  una etiqueta, no la corrida que lo usa.
-      - name: Lo que el CI se trae
-        if: '!cancelled()'
-        run: python3 Tests/suministro.py
-
+          mal=""
+          for t in lang skins fuentes marcas maqueta firma suministro cobertura; do
+            echo "::group::$t"; python3 Tests/$t.py || mal="$mal $t"; echo "::endgroup::"
+          done
+          [ -z "$mal" ] || { echo "::error::FALLA$mal"; exit 1; }
       - name: El motor
         if: '!cancelled()'
         run: ./build/StressTest_artefacts/Release/StressTest
 
-      #  Cada una por separado y no encadenadas con &&: encadenadas, la primera
-      #  que falla esconde a las cuatro siguientes y el informe dice una cosa
-      #  donde hay cinco.
-      - name: El arranque
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/arranque.py
-      #  Y QUE SE VEA IGUAL A 60 QUE A 120. Es determinista -no mide por
-      #  reloj, mide milisegundos SIMULADOS a traves del codigo de verdad-
-      #  asi que entra aqui y no se queda fuera con `cpu.py`.
-      - name: La balistica, a 60 y a 120 Hz
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/fps.py
-      - name: El tour
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/tour.py
-      - name: Las herramientas de arreglo
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/arr.py
-      - name: El piano
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/piano.py
-      - name: El MIDI del piano roll
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/midi.py
-      - name: La banda de audio de la cancion
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/clips.py
-      - name: Las seis ranuras de efectos
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/ranuras.py
-      - name: Los dieciseis canales de la mesa
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/canales.py
-      - name: La cuenta atras y el metronomo
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/cuenta.py
-      - name: El banco de tomas
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/tomas.py
-      - name: El visor del plato y la familia de un efecto
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/rack.py
-      - name: Los modos armados y el lienzo que los dice
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/modos.py
-      - name: El EQ de cinco bandas y su curva
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/eq.py
-      - name: La familia de dinamica
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/dinamica.py
-      - name: La automatizacion
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/auto.py
-      - name: Los paneles
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/paneles.py
-      - name: El icono
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/icono.py
-
-      #  Y LAS TRECE QUE ESTE FICHERO DECIA CORRER Y NO CORRIA. La cabecera
-      #  promete «las que devuelven codigo de salida y no dependen del reloj»
-      #  y la primera version ejecutaba diez de las veintitres que nombra la
-      #  tabla de `.claude/skills/banco/SKILL.md`. O sea que la fabrica, la
-      #  sesion, los instrumentos, la exportacion, los kits y el proyecto
-      #  nuevo seguian dependiendo de que alguien se acordara, que es
-      #  exactamente lo que este workflow existe para arreglar.
-      #
-      #  Medidas antes de meterlas, que un paso que tarda es un paso que
-      #  alguien acaba quitando: kits 5s, nuevo 1, kit 1, export 1, dlc 2,
-      #  instr 32, iconos 2, session 20, plano 16, store 36, niveles 1,
-      #  clon 9, analiza 11 — **137 s las trece**, contra los 8 min 21 que
-      #  cuesta compilar. `cpu.py` sigue fuera, que mide por RELOJ, y `Soak`
-      #  tambien: un millon de sesiones son 2144 s.
-      - name: Los sonidos de fabrica
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/kits.py
-      - name: Que es cada sonido de fabrica
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/analiza.py
-      - name: Con que abre la maquina
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/nuevo.py
-      #  Lo que cada pantalla pide, y lo unico que juzga: que la maquina suene
-      #  al primer toque con la bienvenida delante.
-      - name: Lo que pide cada pantalla, y el primer sonido
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/carga.py
-      - name: Que la sesion vuelva entera
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/session.py
-      - name: Guardar y cargar un kit
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/kit.py
-      - name: La exportacion
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/export.py
-      - name: Los instrumentos, los packs y el candado
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/dlc.py
-      - name: Los doscientos cincuenta y seis instrumentos
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/instr.py
-      - name: Los dieciseis niveles
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/niveles.py
-      - name: El juego de iconos
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/iconos.py
-      - name: El plano de cada pantalla
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/plano.py
-      #  Y LAS 39 PANTALLAS DIBUJADAS, que es OTRA prueba y no la de arriba:
-      #  `plano.py` mira si una ficha tiene titulo y `planos.py` mira las FILAS
-      #  -que ninguna salga con unas tapas dibujadas y otras no-. No estaba
-      #  aqui, asi que sus siete huecos llevaban tandas en rojo sin que nada
-      #  fallara: *un numero que nadie mira se publica*.
-      - name: Los planos de cada pantalla
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/planos.py
-      #  Y LOS MINIMOS DE UN POP-UP, que es una TERCERA prueba sobre las mismas
-      #  pantallas: `plano.py` mira los titulos, `planos.py` las filas y esta
-      #  mira si a una ficha le falta algo para poder usarse -titulo, cruz de
-      #  cerrar, el dedo y PLAY donde se escribe sonido-. La lista estaba
-      #  escrita con su razon al lado desde que existe el fichero y terminaba
-      #  en `return 0` pasara lo que pasara, y no la corria nadie: *una linea
-      #  que imprime OK* aplicada a las normas de un pop-up. Veinticinco
-      #  segundos.
-      - name: Los minimos de cada pop-up
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/desglose.py
-      #  Y QUE EL DIBUJANTE NO SE SEPARE DE LA APP. `maquetas.py` dibuja una
-      #  pantalla PROPUESTA y llevaba la aritmetica de la tarjeta copiada: el
-      #  tope de pie escrito `0.78` cuando la app lo deriva -803 px en 412x915
-      #  contra los 713 que dibujaba-. Su modo `--contraste` existia justo para
-      #  cazarlo y no lo corria nadie. Nueve segundos.
-      - name: El dibujante contra la app
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/maquetas.py --contraste
-      - name: Las fotos de la ficha de Play
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/store.py
-      #  Y LAS TRES PALABRAS GRABADAS DE LA CARA, medidas en la FOTO: la app
-      #  dice donde dibujo el rayado y los pixeles dicen donde esta el hueco.
-      #  Catorce corridas -siete pantallas por dos, dump y foto, que son
-      #  excluyentes en el mismo arranque-.
-      - name: Las costuras de la cara
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/costuras.py
-
-      #  EL HILO DE MENSAJES, que es lo que Android llama «no responde». No
-      #  estaba aqui: la prueba nacio en la tanda anterior y se corria a mano,
-      #  o sea que la unica regla que caza un ANR dependia de que alguien se
-      #  acordara. Se pago a la vuelta: DESHACER bloqueaba este hilo **8805
-      #  ms** -casi el doble de los 5000 con los que Android da la app por
-      #  colgada- y ninguna corrida de CI lo miraba.
-      #
-      #  Es la mas larga del banco despues de expo: su regla 4 abre las 39
-      #  fichas y aprieta las 2442 tapas y mandos, una por una, reabriendo la
-      #  ficha entre apretada y apretada. Del orden de doce minutos.
-      #  LOS QUE NO CORRIAN (codigo#2): quince bancos dependian de acordarse.
-      #  Los que se quedan fuera estan en la lista del paso de abajo, con motivo.
-      - name: La feria, hallazgo por hallazgo
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/feria.py
-      - name: Lo que pisa un pad pasa por deshacer
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/deshacer.py
-      - name: Lo que se lleva el proyecto avisa antes
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/proyecto.py
-      - name: Las dos selecciones de rango
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/sel.py
-      - name: Los limites de las fichas, en la tinta
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/limites.py
-      - name: Los presets de cada efecto
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/presets.py
-      - name: Guardar sin huecos
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/guardado.py
-      - name: El plato que se elige
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/plato.py
-      - name: Los pasos no se pisan
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/pasos.py
-      - name: Un proyecto roto no tumba la app
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/hostil.py
-      - name: Lo que se decide con lo que contesta el telefono
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/audio.py
-      - name: Que la latencia vuelva sola
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/buffer.py
-      - name: Cuantos toques hasta cada ficha
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/profundidad.py
-      - name: Lo que entra del disco no rompe el audio
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/muestras.py build/Carga_artefacts/Release/Carga
-
-      #  Ningun Tests/*.py fuera de CI sin decir por que (codigo#2).
-      - name: Todo banco corre aqui o dice por que no
-        if: '!cancelled()'
+  #  La app abierta, una prueba detras de otra y NINGUNA encadenada: la primera
+  #  que falla no esconde a las siguientes. El reparto iguala los relojes.
+  app:
+    needs: compilar
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - grupo: la cara y sus modos
+            pruebas: |
+              arranque
+              fps
+              tour
+              guia
+              arr
+              piano
+              midi
+              clips
+              ranuras
+              canales
+              cuenta
+              tomas
+              rack
+              modos
+              eq
+              dinamica
+              auto
+              icono
+              iconos
+              acabado
+              accesible
+              dedo
+              flechas
+              plato
+          - grupo: las fichas y los planos
+            pruebas: |
+              paneles
+              desglose
+              store
+              plano
+              planos
+              maquetas --contraste
+              costuras
+              ficha
+              profundidad
+          - grupo: el sonido y la sesion
+            pruebas: |
+              kits
+              analiza
+              nuevo
+              demo
+              carga
+              session
+              kit
+              export
+              dlc
+              niveles
+              feria
+              deshacer
+              proyecto
+              sel
+              presets
+              guardado
+              pasos
+              hostil
+              audio
+              buffer
+              biblioteca
+              sistema
+              tempo
+              muestras build/Carga_artefacts/Release/Carga
+          - grupo: los limites en la tinta
+            pruebas: |
+              limites
+          - grupo: los 384 instrumentos
+            pruebas: |
+              instr
+    name: app · ${{ matrix.grupo }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+      - uses: ./.github/actions/preparar
+      - name: ${{ matrix.grupo }}
+        env:
+          DISPLAY: ":99"
+          PRUEBAS: ${{ matrix.pruebas }}
         run: |
-          python3 - <<'PY'
-          import glob, os, re, sys
-          FUERA = {
-              "cpu":     "mide por reloj: medidas.yml, con el runner solo",
-              "fluidez": "mide la cadencia por reloj, como cpu.py",
-              "entrega": "herramienta de entrega: compara la rama publicada, no juzga la app",
-              "informe": "genera el informe del plano, no da veredicto",
-          }
-          ci = "".join (open (f).read() for f in glob.glob (".github/workflows/*.yml"))
-          dentro = set (re.findall (r"Tests/(\w+)\.py", ci)) - set (FUERA)
-          sueltos = sorted (os.path.basename (f)[:-3] for f in glob.glob ("Tests/*.py")
-                            if os.path.basename (f)[:-3] not in dentro and os.path.basename (f)[:-3] not in FUERA
-                            and not os.path.basename (f).startswith ("_"))
-          for t in sueltos: print ("FALLA  Tests/%s.py no corre en CI ni dice por que" % t)
-          print ("VEREDICTO:", "OK" if not sueltos else "%d FALLA" % len (sueltos))
-          sys.exit (1 if sueltos else 0)
-          PY
+          mal=""
+          while read -r t resto; do
+            [ -n "$t" ] || continue
+            ini=$SECONDS
+            echo "::group::$t"; python3 Tests/$t.py $resto </dev/null || mal="$mal $t"; echo "::endgroup::"
+            echo "$t: $((SECONDS - ini)) s"
+          done <<< "$PRUEBAS"
+          [ -z "$mal" ] || { echo "::error::FALLA$mal"; exit 1; }
 
-      - name: El hilo de mensajes, y las 2442 tapas
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/atasco.py
-
-      #  El grande, y el ultimo: 1036 corridas. En paralelo son ~2 min.
-      - name: La maqueta, en las siete pantallas y los cuatro idiomas
-        if: '!cancelled()'
-        run: DISPLAY=:99 python3 Tests/expo.py
+  #  La maqueta: una maquina por pantalla, cuatro idiomas y todas las fichas.
+  expo:
+    needs: compilar
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        pantalla: [360x640, 393x851, 412x915, 344x882, 280x653, 800x1280, 915x412, 640x360, 412x480]
+    name: expo · ${{ matrix.pantalla }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+      - uses: ./.github/actions/preparar
+      - name: La maqueta, en los cuatro idiomas
+        run: DISPLAY=:99 python3 Tests/expo.py ${{ matrix.pantalla }}

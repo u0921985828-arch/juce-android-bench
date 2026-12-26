@@ -72,11 +72,9 @@ public:
     //  Donde EMPIEZA una linea de texto y donde ACABA, que no es lo mismo que
     //  izquierda y derecha en cuanto el arabe es uno de los idiomas.
     //
-    //  La cara de la maquina se queda como esta a proposito: pads, mandos y
-    //  transporte son memoria muscular y una posicion, no una columna de prosa.
-    //  Pero las fichas son filas de rotulo y valor, y un rotulo clavado a la
-    //  izquierda de una fila arabe se lee tan mal como uno ingles clavado a la
-    //  derecha.
+    //  En la cara solo se quedan como estan los dieciseis pads, que son una
+    //  posicion; sus filas de tapas y de mandos empiezan por donde se lee, como
+    //  las fichas (visual#43).
     static juce::Justification start (int extraFlags = juce::Justification::verticallyCentred)
     {
         return juce::Justification ((isRightToLeft (current()) ? juce::Justification::right

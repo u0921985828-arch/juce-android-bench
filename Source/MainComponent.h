@@ -245,7 +245,12 @@ private:
         Sheet() { getProperties().set ("capa", UiAudit::siguienteCapa++); }
 
         //  Abierta, la cara de detras sale del arbol del lector (accesibilidad#1).
-        void visibilityChanged() override { if (auto* p = getParentComponent()) tapaLaCara (*p); }
+        //  Y se abre por arriba, no por donde se cerro la ultima vez.
+        void visibilityChanged() override
+        {
+            if (isVisible() && desplazable) vista.setViewPosition (0, 0);
+            if (auto* p = getParentComponent()) tapaLaCara (*p);
+        }
         static void tapaLaCara (juce::Component& p)
         {
             bool hay = false;
@@ -326,7 +331,79 @@ private:
                 if (paintBody) paintBody (g);
             }
             void mouseDown (const juce::MouseEvent& e) override { if (onClick) onClick (e.getPosition()); }
+            //  El maquetado recoloca la cabecera en su sitio de siempre: ver pegaCabecera.
+            std::function<void (juce::Component*)> onHijo;
+            void childBoundsChanged (juce::Component* c) override { if (onHijo) onHijo (c); }
         };
+
+        //  LA CABECERA NO SE VA CON EL CONTENIDO (ux-flujos#14). El titulo y la ×
+        //  viven en el cuerpo, asi que al bajar por la ficha se iban: para cerrar
+        //  habia que volver arriba. Con la vista bajada, los controles del renglon
+        //  de la × bajan con ella y detras va esta banda, que tapa lo que pasa por
+        //  debajo y vuelve a pintar el titulo.
+        struct Techo : public juce::Component
+        {
+            Sheet& s;
+            explicit Techo (Sheet& x) : s (x) {}
+            void paint (juce::Graphics& g) override
+            {
+                g.fillAll (ZatiColours::chassisTop);
+                UiAudit::capaActual = s.cuerpo.capa;
+                if (auto* top = getTopLevelComponent())
+                    UiAudit::origenPintado = top->getLocalPoint (this, juce::Point<int> (0, 0));
+                if (s.paintContent) s.paintContent (g);
+                g.setColour (ZatiColours::ink.withAlpha (Metrics::alfaSeccion));
+                g.fillRect (0, getHeight() - 1, getWidth(), 1);
+            }
+        };
+        Techo techo { *this };
+        struct Pegado { juce::Component* c; int y; };
+        std::vector<Pegado> pegados;
+        bool pegando = false;
+        void pegaCabecera()
+        {
+            const int baja = vista.getViewPositionY();
+            if (pegando) return;
+            const juce::ScopedValueSetter<bool> guarda (pegando, true);
+            if (! techo.isVisible())
+            {
+                if (baja <= 0) return;
+                pegados.clear();
+                juce::Component* cruz = nullptr;
+                for (auto* c : cuerpo.getChildren())
+                    if (auto* b = dynamic_cast<juce::Button*> (c); b != nullptr && b->isVisible()
+                        && b->getButtonText() == juce::CharPointer_UTF8 (Metrics::cruz)) { cruz = c; break; }
+                if (cruz == nullptr) return;
+                const int medio = cruz->getBounds().getCentreY();
+                int fondo = 0;
+                for (auto* c : cuerpo.getChildren())
+                    if (c != &techo && c->isVisible() && c->getY() <= medio && c->getBottom() > medio
+                        && c->getHeight() <= 2 * Metrics::hit)
+                    {
+                        pegados.push_back ({ c, c->getY() });
+                        fondo = juce::jmax (fondo, c->getBottom());
+                    }
+                techo.setBounds (0, baja, cuerpo.getWidth(), fondo + Metrics::xs);
+                techo.setVisible (true);
+                techo.toFront (false);
+                for (auto& p : pegados) p.c->toFront (false);
+            }
+            const int y = juce::jmax (0, baja);
+            techo.setBounds (0, y, cuerpo.getWidth(), techo.getHeight());
+            for (auto& p : pegados) p.c->setTopLeftPosition (p.c->getX(), p.y + y);
+            if (baja <= 0) techo.setVisible (false);
+        }
+        void recolocado (juce::Component* c)
+        {
+            if (pegando || ! techo.isVisible()) return;
+            for (auto& p : pegados)
+                if (p.c == c)
+                {
+                    const juce::ScopedValueSetter<bool> guarda (pegando, true);
+                    p.y = c->getY();
+                    c->setTopLeftPosition (c->getX(), p.y + vista.getViewPositionY());
+                }
+        }
         //  Y LA QUE TRAE SU PROPIA LISTA DENTRO. La mesa, el manual, el
         //  navegador y PROYECTOS no se desplazan como ficha -anidar dos
         //  arrastres es la otra forma de que un gesto no se sepa de quien es-
@@ -375,7 +452,9 @@ private:
             barra.ponEje (true);
             barra.ponHaciaAbajo (true);
             barra.onMueve = [this] (int primero) { vista.setViewPosition (0, primero); };
-            vista.onVista = [this] { sincronizaBarra(); };
+            vista.onVista = [this] { sincronizaBarra(); pegaCabecera(); };
+            cuerpo.onHijo = [this] (juce::Component* c) { recolocado (c); };
+            cuerpo.addChildComponent (techo);
             addAndMakeVisible (barra);
             barra.setVisible (false);
             cuerpo.paintBody = [this] (juce::Graphics& g) { if (paintContent) paintContent (g); };
@@ -594,6 +673,7 @@ private:
     //  El suelo de la fila de una nota. Ver Tests/expo.py: MIN_NOTE.
     static constexpr int kSueloNota = 16;
     void pianoStepPad (int dir);
+    void centraPiano (bool soloSiNoSeVe);
     int pianoBase = -12;                       // el semitono de la fila de abajo
     signed char pianoCells[AudioEngine::kNumSteps * PianoRoll::kMaxNotas] {};
     //  Un largo por paso, en cuartos. Ver AudioEngine::setStepLen.
@@ -804,12 +884,13 @@ private:
     //    · MANTEN UNA RANURA DEL RACK (la puerta a los presets)
     //    · DOBLE TOQUE EN UN CLIP (abre CORTAR)
     //    · ARRASTRA CON LA LUPA (acerca ese tramo; un toque vuelve)
+    //    · MANTEN AL TEMPO (dobla o parte los tiempos del bucle)
     //
     //  Y no hay fila para SEL: LUPA la tiene porque lo que hace al soltar -y
     //  sobre todo el toque sin arrastre- no se adivina mirando el icono; SEL
     //  es un modo armado que deja marca en su tapa y cuya banda se ve. Una
     //  fila por herramienta seria la tira de herramientas escrita dos veces.
-    static constexpr int kNumGestures = 10;
+    static constexpr int kNumGestures = 11;
     void showSetPage (int page);
 
     //  THE SEQUENCER CARD HAS TWO PAGES, and it has them because measuring it
@@ -1190,6 +1271,7 @@ private:
     //  escala de tipo: el renglon siguio midiendo catorce mientras la letra que
     //  lleva dentro subia, y `ANATOMIA` lo canto 38 veces -«la banda de pie
     //  mide 14 px y el contrato dice 18»- en las cuatro lenguas.
+    static constexpr int kCajaBpm  = 66;   // la casilla del TEMPO, la de `initSlider`
     static constexpr int kSeqFootH = Metrics::bandaSubtitulo;
     //  Cuantas filas de mandos del paso se llevo la tira de la rejilla en la
     //  ultima maqueta. Lo apunta resized() y lo lee paint(): es lo que decide
@@ -1456,6 +1538,8 @@ private:
     static bool esDemo (const juce::String& name);
     void songPorDefecto();
     void refreshProjectList();
+    static constexpr int kFilasProyectos = 5;   // las que se ven; el resto se desplaza
+    void refrescaTapasProyecto();
 
     class ProjectList : public juce::ListBoxModel
     {
@@ -1868,6 +1952,7 @@ private:
     };
     Readout lastReadout;
     juce::String exportSourceLabel() const;
+    bool padEnLaFuente (int pad) const;
 
     // --- What the audio device is actually giving us ----------------------
     //  The one latency figure the app can know on its own. It is NOT the
@@ -2135,6 +2220,7 @@ private:
     //  nominal, que es falso en cuanto el temporizador llega tarde.
     double portadaMs      = 0.0;
     double insetSettleMs  = 0.0;
+    bool   estabaApaisado = false;
     void pintaPortada (juce::Graphics& g);
     void miraSiLaCaraEstaLista();
 
@@ -2378,6 +2464,11 @@ private:
     juce::ComboBox   midiCanalBox;   // secuenciador#11: el canal por el que sale
     void refreshMidiDevices();
     void applyMidiChoice();
+    //  ENCHUFAR Y DESENCHUFAR CON LA APP ABIERTA (auditoria 2026-10, android#20).
+    juce::MidiDeviceListConnection avisoMidi;
+    juce::String midiOutPuesto, midiInPuesto;   // el que esta elegido, este o no
+    bool midiOutFalta = false, midiInFalta = false, conAvisoMidi = false;
+    void midiCambio();
 
     SessionKeeper session;
     void restoreSession();
@@ -2465,10 +2556,7 @@ private:
     //  `-33 / ln (0.985)`, 2183, y su propio comentario ya decia «unos dos
     //  segundos»; `-33 / ln (0.8)`, 148; `-33 / ln (0.75)`, 115.
     static constexpr double kTauAgujaMs      = 100.0;   // la aguja del medidor
-    static constexpr double kTauRetencionMs  = 2200.0;  // el pico retenido
-    static constexpr double kAvisoClipMs     = 3000.0;  // el aviso de recorte
     static constexpr double kTauDestelloMs   = 150.0;   // el destello de un pad
-    static constexpr double kTauAnalizadorMs = 115.0;   // la caida del analizador
 
     //  Y las tres del reloj, que estaban contadas en ticks por la misma razon.
     static constexpr double kSyncSesionMs   = 2000.0;   // los pads al escritor
@@ -2495,6 +2583,9 @@ private:
     // Android 13+ hides shared storage behind READ_MEDIA_AUDIO: without it the
     // browser lists an empty directory even when the folder is full of WAVs.
     void ensureStoragePermission (std::function<void()> then);
+    void maquetaBanda();
+    bool bandaPorMaquetar = false;
+    void conMicro (std::function<void()> conPermiso, std::function<void()> sinPermiso = {});
     void selectionChanged() override;
     void fileClicked (const juce::File&, const juce::MouseEvent&) override {}
     void fileDoubleClicked (const juce::File& f) override;
@@ -2524,6 +2615,7 @@ private:
         const ModoBrowse& modo;
     };
     std::unique_ptr<FiltroBrowse>   browseFilter;   // declared first: outlives the browser
+    void aseguraNavegador();
     std::unique_ptr<juce::FileBrowserComponent> browser;
     //  LO QUE DICE UNA CARPETA VACIA, que es lo unico que el navegador no
     //  decia. Dos tercios de la ficha en negro y ni una linea se leen como que
@@ -2665,7 +2757,7 @@ private:
     void disarmConfirm();
     void anuncia (const juce::String& texto);
     juce::TextButton* confirmPending = nullptr;
-    juce::String      confirmOldText;
+    juce::String      confirmOldText, confirmAviso, confirmPie;
     double            confirmMs = 0.0;
 
     // --- Language ---------------------------------------------------------
@@ -2838,7 +2930,6 @@ private:
     static constexpr int kNumSteps  = AudioEngine::kNumSteps;    // 64 (max pattern length)
     static constexpr int kMinPatLen = AudioEngine::kMinPatLen;   // 16
     static constexpr int kMaxPatLen = AudioEngine::kMaxPatLen;   // 64
-    static constexpr int kStepCols  = StepGrid::kBarSteps;       // one bar of 16 across
 
     AudioEngine  engine;
     SampleLoader loader { engine };
@@ -3956,6 +4047,10 @@ private:
     //  Y el simetrico: guardar tambien son 64 ficheros, y escribir en el
     //  almacenamiento compartido de Android no sale mas barato que leer.
     //  Mismo troceado, misma barra.
+    //  La forma de project.xml. Sube cuando un fichero nuevo no se pueda leer
+    //  entero en una ZATI anterior; ver finishProjectOpen.
+    static constexpr int kVersionProyecto = 1;
+
     struct PadSaveJob
     {
         juce::File   folder;
@@ -4002,12 +4097,15 @@ private:
         //  «ya lo he colocado», y son dos preguntas distintas.
         std::array<bool, (size_t) AudioEngine::kPadsPerBank> puesto {};
         int colocados = 0;
+        //  Cerrar la app a mitad no espera al banco entero, solo al sonido que
+        //  cada hebra tenga entre manos (rendimiento#20).
+        std::atomic<bool> parar { false };
         std::thread hebra;
         FabricaJob() { for (auto& f : listo) f.store (false, std::memory_order_relaxed); }
         //  El destructor ESPERA. Una hebra que escribe en `rendidos` despues de
         //  que el trabajo muera escribe en memoria liberada, y eso en un movil
         //  es una caida sin sintoma en el sitio del fallo.
-        ~FabricaJob() { if (hebra.joinable()) hebra.join(); }
+        ~FabricaJob() { parar.store (true); if (hebra.joinable()) hebra.join(); }
     };
     std::unique_ptr<FabricaJob> fabricaJob;
     //  Los bancos que faltan, como pares (origen, destino). `loadFactoryKits`
@@ -4560,6 +4658,7 @@ private:
     //  escribe en el motor tienen que leer el mismo fichero de la misma manera,
     //  incluido el acotado en la puerta, o la ficha ensena una curva y suena
     //  otra cosa. Devuelve falso si no hay fichero.
+    static FxVisor::Curva curvaDeBandas (int fx, float p0, float p1, const juce::String& bandas);
     bool   leeFxPresetTuyo (int fx, const juce::String& nombre,
                             double p[kParamsPorFx], juce::String* bandasEq = nullptr) const;
     bool   guardaFxPresetTuyo (int fx, const juce::String& nombre);
@@ -4762,6 +4861,7 @@ private:
     juce::AudioBuffer<float> bancoBloque;
     void bombeaAudioDePrueba();
     void applySkin();
+    void ponBarrasDelSistema();
     void pintaCajaNombre (juce::TextEditor&);
 
     //  Si hay una ficha (o el panel XY) delante de la maquina. Ver el cuerpo.
@@ -4919,6 +5019,14 @@ private:
     std::array<juce::Rectangle<int>, 3> padSectionArea {};
     void setZati (int z);
     bool recArmed = false;                          // REC writes hits into the pattern
+    bool recConFoto = false;                        // ya hay foto de DESHACER de esta pasada
+    std::atomic<bool> recMidi { false };            // recArmed, para el hilo de MIDI
+    struct MidiGrabado { int pad = 0, semis = 0; float vel = 1.0f; int bank = 0; double at = 0.0; };
+    ColaSimple<MidiGrabado, 128> midiGrabado;
+    double latenciaEnPasos() const;
+    void grabaGolpe (int pad, float fuerza, int semis);
+    void grabaGolpeEn (int pad, float fuerza, int semis, int bank, double at);
+    void recogeMidiGrabado();
 
     ZatiSlider pitchSlider, fineSlider, volSlider, startSlider, endSlider, bpmSlider, chokeSlider;
     //  CINTA moves pitch and length together, TONO keeps the length.

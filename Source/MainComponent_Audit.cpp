@@ -394,7 +394,7 @@ void MainComponent::auditArrange()
         engine.setPatternLength (pat, 32);
         //  El espejo ES el lado de lectura -el motor no tiene getter de paso-
         //  asi que se escriben los dos, que es lo que hace `stepCellToggled`.
-        auto pon = [this, pat] (int st, int pd)
+        auto pon = [this] (int st, int pd)
         {
             engine.setStep (pat, st, pd, true);
             pattern[(size_t) pat][(size_t) st][(size_t) pd] = true;
@@ -2608,7 +2608,7 @@ void MainComponent::auditInstr()
     //  es el estado en el que se pidieron.
     {
         const int pad = kBancoInstr * kPadsPerBank + 7;
-        auto abre = [this, pad] { closeAllSheets(); selectPad (pad); abreVst(); };
+        auto abre = [this] { closeAllSheets(); selectPad (pad); abreVst(); };
 
         abre();
         const int hay = (vstRackBtn.isVisible() && vstPianoBtn.isVisible()
@@ -5461,7 +5461,7 @@ void MainComponent::auditPiano()
                   << "\",\"" << songPlayBtn.getButtonText() << "\"]}"
                   << std::endl;
     };
-    auto pulsaPlay = [this, &transporteAhora] (juce::TextButton& b, bool on, const char* quien)
+    auto pulsaPlay = [&transporteAhora] (juce::TextButton& b, bool on, const char* quien)
     {
         b.setToggleState (on, juce::dontSendNotification);
         if (b.onClick) b.onClick();
@@ -5682,12 +5682,12 @@ void MainComponent::auditPiano()
         selectPad (0);
         pianoCols = StepGrid::kBarSteps;
         seqPrimerCelda = 0;
-        pianoBase = -12;
         pianoVaciaSel();
         pianoCursor = -1;
         pianoPortapapeles.clear();
         pianoGrid.setHerramienta (PianoRoll::dibujar);
         showSeqPage (seqPagePiano);
+        pianoBase = -12;
         resized();
         refreshPiano();
 
@@ -6100,6 +6100,7 @@ void MainComponent::auditViejos (const juce::String& carpeta)
                   << ",\"envio0\":" << engine.sendDePad (0, 0)
                   << ",\"autocorte0\":" << (padSelfCut[0] ? 1 : 0)
                   << ",\"corte0\":" << padCut[0]
+                  << ",\"mandos0\":[" << padPitch[0] << "," << padGain[0] << "," << padPan[0] << "]"
                   << ",\"gain20\":" << padGain[20]
                   << ",\"pan20\":" << padPan[20]
                   << ",\"corte20\":" << padCut[20]
@@ -8615,7 +8616,7 @@ void MainComponent::auditRack()
     {
         const auto k7 = canEnvios[7]->getBounds();
         //  mesa#punta: el cable llega AL knob: se cuenta en el halo de 6 px alrededor de su caja, no dentro.
-        const auto zona = k7.expanded (6);
+        const auto zona = k7.expanded (ZatiLookAndFeel::kEdgeV);
         const auto img = mixRows.createComponentSnapshot (zona, true, 1.0f);
         const auto o = Zati::colour (2), d = Zati::colour (7);
         auto cerca = [] (juce::Colour p, juce::Colour t) { return std::abs (p.getRed() - t.getRed()) + std::abs (p.getGreen() - t.getGreen()) + std::abs (p.getBlue() - t.getBlue()) < 60; };
@@ -9577,12 +9578,12 @@ void MainComponent::auditPlato()
         ponCanalActual (4);
         ponEnRanura (0, rev); setFxEnabled (rev, true); focusFx (rev);
         ponModoPlato (ModoPlato::fx);
-        auto esta = [this, rev]
+        auto esta = [this]
         {
             for (const auto& d : candidatosPlato()) if (d.f == rev && d.pi == AudioEngine::kParEstiron) return 1;
             return 0;
         };
-        auto paginas = [this, rev] { PaginaPlato pg[kPaginasPlato]; return paginasPlato (rev, pg); };
+        auto paginas = [this] { PaginaPlato pg[kPaginasPlato]; return paginasPlato (rev, pg); };
         escribeFxParam (rev, 4, 0.0f);
         const int salaTiene = esta(), salaPag = paginas();
         escribeFxParam (rev, 4, (float) Fdn::kMuelle);
@@ -10181,7 +10182,7 @@ void MainComponent::auditMidi()
         pon (100, tp, tp);                 // +40 semitonos: fuera del pad
         pon (20,  tp * 2, tp);             // -40: fuera por abajo
         pon (60,  tp * 200, tp);           // paso 200: mas alla del patron
-        for (int i = 0; i < 6; ++i) pon (60 + i, tp * 4, tp);   // seis en la misma columna
+        for (int i = 0; i < 10; ++i) pon (60 + i, tp * 4, tp);   // diez en la misma columna, y caben ocho
         pista.updateMatchedPairs();
         pista.addEvent (juce::MidiMessage::endOfTrack(), pista.getEndTime() + 1.0);
 
@@ -10222,6 +10223,9 @@ void MainComponent::auditMidi()
         //  y cuatro son el mismo sonido y el fichero solo puede llevar uno.
         pista.addEvent (juce::MidiMessage::noteOn  (1, 62, (juce::uint8) 100), (double) MidiArchivo::kPpq * 3.0);
         pista.addEvent (juce::MidiMessage::noteOff (1, 62), (double) MidiArchivo::kPpq * 3.0 + (double) MidiArchivo::kTicksPaso);
+        //  Y una de cinco negras: veinte pasos, que con el tope de 63 volvia de quince (secuenciador#8).
+        pista.addEvent (juce::MidiMessage::noteOn  (1, 64, (juce::uint8) 100), (double) MidiArchivo::kPpq * 4.0);
+        pista.addEvent (juce::MidiMessage::noteOff (1, 64), (double) MidiArchivo::kPpq * 9.0);
         pista.updateMatchedPairs();
         pista.addEvent (juce::MidiMessage::endOfTrack(), pista.getEndTime() + 1.0);
 
@@ -10243,11 +10247,13 @@ void MainComponent::auditMidi()
         const int paso1  = leidas.size() > 1 ? leidas[1].paso  : -1;
         const int largo0 = leidas.size() > 0 ? leidas[0].largo : -1;
         const int largo2 = leidas.size() > 2 ? leidas[2].largo : -1;
+        const int largo3 = leidas.size() > 3 ? leidas[3].largo : -1;
 
         std::cout << "{\"midi\":\"convencion\",\"do_central\":" << semis0
                   << ",\"paso_de_la_negra\":" << paso1
                   << ",\"largo_de_una_negra\":" << largo0
-                  << ",\"largo_de_un_paso\":" << largo2 << "}" << std::endl;
+                  << ",\"largo_de_un_paso\":" << largo2
+                  << ",\"largo_de_cinco\":" << largo3 << "}" << std::endl;
     }
 
     //  SMPTE y avisos (estabilidad#20, #22): 25 fps x 40 = 1000 ticks/s; a 120 la nota del tick 500 es una negra.

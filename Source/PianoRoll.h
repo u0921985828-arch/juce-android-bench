@@ -598,7 +598,10 @@ public:
                             const float w = juce::jmin (barra.getWidth() - 2.0f, 10.0f);
                             g.drawLine (x0, barra.getBottom() - 1.5f, x0 + w, barra.getY() + 1.5f, 1.5f);
                         }
-                        ++marcasVistas;
+                        if ((marcas[c] & kMarcaMasVista) != 0)
+                            for (int k = 0; k < 3; ++k)
+                                g.fillRect (barra.getRight() - 3.5f - 3.0f * (float) k, barra.getCentreY() - 0.75f, 1.5f, 1.5f);
+                        if ((marcas[c] & (kMarcaFlamVista | kMarcaGlideVista)) != 0) ++marcasVistas;
                     }
                     //  Y el ARRANQUE marcado, que en una barra de cuatro
                     //  casillas es lo unico que dice donde empieza la nota.
@@ -1080,6 +1083,9 @@ private:
 public:
     static constexpr float kRayaFuerza = 3.0f;
     static constexpr unsigned char kMarcaFlamVista = 1, kMarcaGlideVista = 2;
+    //  Y esta no es del motor: la casilla lleva mas notas de las que se ven,
+    //  que con la vista gruesa solo se dibuja la primera (secuenciador#21).
+    static constexpr unsigned char kMarcaMasVista = 128;
     int marcasVistas = 0;
 private:
     int filas = kFilasMin;              // ver setFilas

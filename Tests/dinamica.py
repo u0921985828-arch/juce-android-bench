@@ -20,7 +20,8 @@
 #
 #      python3 Tests/dinamica.py
 # ============================================================================
-import json, os, subprocess, sys, tempfile
+import json, os, subprocess, sys
+from _casa import casaTmp
 
 #  LA PANTALLA QUE SE COMPRUEBA ES LA QUE SE USA: `PANTALLA` vive en
 #  `kits.py`, al lado de `display_alive`, y quien arranca la app la escribe
@@ -69,7 +70,7 @@ def display_alive():
 
 
 def corre (size):
-    casa = tempfile.mkdtemp (prefix="zati-dyn-")
+    casa = casaTmp ("zati-dyn-")
     env = dict (os.environ, DISPLAY=PANTALLA, HOME=casa,
                 XDG_DATA_HOME=os.path.join (casa, ".local", "share"),
                 ZATI_AUDIT="1", ZATI_SIZE=size, ZATI_LANG="es", ZATI_DYN="1")

@@ -335,12 +335,10 @@ def main ():
         for c in r["pcurva"]:
             f = c["fx"]
             if c["cara"]:
-                #  El EQ se lleva el plato entero con su curva y `fxTraeCara`
-                #  le manda -1 al visor justo por eso: cinco bandas no caben
-                #  en dos mandos. Su celda se queda con el nombre.
-                if c["dibujadas"]:
-                    fallos.append ("%s trae cara propia y dibujo %d curvas"
-                                   % (c["tipo"], c["dibujadas"]))
+                #  EQ y GEQ dibujan sus bandas: seis presets, seis curvas.
+                if c["distintas"] != c["celdas"]:
+                    fallos.append ("%s: %d curvas distintas de %d presets"
+                                   % (c["tipo"], c["distintas"], c["celdas"]))
                 continue
 
             conCurva += 1
@@ -360,8 +358,8 @@ def main ():
                                "diferencian en %d por los mandos que mueven el dibujo"
                                % (c["tipo"], c["distintas"], esperadas))
 
-        print ("curvas     %d tipos dibujan una curva por preset; el EQ se queda "
-               "con su nombre, que trae cara propia" % conCurva)
+        print ("curvas     %d tipos dibujan la curva de sus mandos y los dos ecualizadores "
+               "la de sus bandas" % conCurva)
 
     # ------------------------------------------------------------------
     #  9. Y ACCESIBLE DE VERDAD: LA FILA DEL RACK DICE EL PRESET Y SE TOCA.

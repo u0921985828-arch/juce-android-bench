@@ -14,7 +14,8 @@
 #
 #      python3 Tests/ficha.py            (ZATI_BIN para otro binario)
 # ============================================================================
-import json, os, subprocess, sys, tempfile
+import json, os, subprocess, sys
+from _casa import casaTmp
 
 ROOT = os.path.dirname (os.path.dirname (os.path.abspath (__file__)))
 APP  = os.environ.get ("ZATI_BIN") or os.path.join (ROOT, "build", "Zati_artefacts", "Release", "Zati")
@@ -26,7 +27,7 @@ TAMANOS = ["360x640", "393x851", "412x915", "344x882", "280x653"]
 
 
 def tarjeta (size, ficha):
-    casa = tempfile.mkdtemp (prefix="zati-ficha-")
+    casa = casaTmp ("zati-ficha-")
     env = dict (os.environ, DISPLAY=PANTALLA, HOME=casa,
                 XDG_DATA_HOME=os.path.join (casa, ".local", "share"),
                 ZATI_AUDIT="1", ZATI_SIZE=size, ZATI_LANG="es", ZATI_OPEN=ficha)

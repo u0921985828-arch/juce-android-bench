@@ -298,6 +298,25 @@ jobs:
               '</resources>' \
               > "Builds/Android/app/src/$d/res/values/zati_theme.xml"
           done
+          #  Android 12+ pinta su propia pantalla de arranque y mete el icono en
+          #  un circulo (android#8): la Z sola, sobre la tapa y con el chasis detras.
+          mkdir -p Builds/Android/app/src/main/res/values-v31
+          printf '%s\n' \
+            '<?xml version="1.0" encoding="utf-8"?>' \
+            '<resources>' \
+            '  <style name="ZatiLaunch" parent="@android:style/Theme.Material.Light.NoActionBar">' \
+            '    <item name="android:windowBackground">@color/zatiChassis</item>' \
+            '    <item name="android:windowSplashScreenBackground">@color/zatiChassis</item>' \
+            '    <item name="android:windowSplashScreenAnimatedIcon">@drawable/zati_z</item>' \
+            '    <item name="android:windowSplashScreenIconBackgroundColor">#FFCB4A42</item>' \
+            '  </style>' \
+            '</resources>' \
+            > Builds/Android/app/src/main/res/values-v31/zati_theme.xml
+          #  Los de debug y release pisan al de main, asi que llevan el suyo.
+          for d in debug release; do
+            mkdir -p "Builds/Android/app/src/$d/res/values-v31"
+            cp Builds/Android/app/src/main/res/values-v31/zati_theme.xml "Builds/Android/app/src/$d/res/values-v31/"
+          done
           cat Builds/Android/app/src/main/res/values/zati_theme.xml
           grep -n 'android:theme' Builds/Android/app/src/main/AndroidManifest.xml
 
@@ -355,9 +374,25 @@ jobs:
           #  android#0: sin el gesto predictivo, ATRAS llega a la app en Android 16.
           if 'enableOnBackInvokedCallback' not in s:
               s = re.sub(r'(<activity\b)', r'\1 android:enableOnBackInvokedCallback="false"', s, count=1)
+          #  android#19: RECORD_AUDIO da por supuesto un microfono y Play esconde
+          #  la app a quien no lo tiene; aqui sirve igual sin el.
+          for f in ("android.hardware.microphone", "android.software.midi"):
+              s = re.sub(r'\s*<uses-feature[^>]*"%s"[^>]*/>' % re.escape(f), '', s)
+              s = s.replace('<application', '<uses-feature android:name="%s" android:required="false"/>\n    <application' % f, 1)
           open(p, "w", encoding="utf-8").write(s)
           PY
-          grep -n 'allowBackup\|configChanges\|enableOnBackInvokedCallback' "$M"
+          grep -n 'uses-feature\|allowBackup\|configChanges\|enableOnBackInvokedCallback' "$M"
+
+      #  EL ICONO ADAPTATIVO (android#9). `@drawable/icon` es lo que nombra el
+      #  manifiesto, y un `drawable-anydpi-v26/icon.xml` le gana a los PNG en
+      #  Android 8 en adelante; los PNG se quedan para 7 y 7.1.
+      - name: Icono adaptativo
+        run: |
+          set -euo pipefail
+          grep -q 'android:icon="@drawable/icon"' Builds/Android/app/src/main/AndroidManifest.xml \
+            || { echo "el manifiesto ya no nombra @drawable/icon"; exit 1; }
+          cp -r ci/res/. Builds/Android/app/src/main/res/
+          ls Builds/Android/app/src/main/res Builds/Android/app/src/*/res/drawable*
 
       - name: Point Gradle at the Android SDK
         run: echo "sdk.dir=${ANDROID_SDK_ROOT}" > Builds/Android/local.properties
@@ -566,11 +601,16 @@ jobs:
           #  apksigner. `-storepass:env` no existe en jarsigner; `:file` si, y
           #  un fichero en el runner es lo mismo que la variable pero ademas se
           #  queda escrito, asi que se pasa por un descriptor y se borra solo.
+          #  SIN LA FIRMA DE DEPURACION DEBAJO (android#12): jarsigner anade la
+          #  suya y no quita la que Gradle ya puso, y el bundle salia con dos.
+          zip -q -d Zati-release.aab 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/*.EC' 'META-INF/MANIFEST.MF' || true
           printf '%s\n%s\n' "$KS_PASS" "$KEY_PASS" | "$JAVA_HOME/bin/jarsigner" \
             -verbose:false \
             -keystore upload.jks -storepass:file /dev/stdin -keypass:file /dev/stdin \
             -sigalg SHA256withRSA -digestalg SHA-256 \
             Zati-release.aab "$KEY_ALIAS"
+          n="$(unzip -l Zati-release.aab | grep -cE 'META-INF/[^/]+\.(RSA|DSA|EC)$' || true)"
+          test "$n" = 1 || { echo "el AAB lleva $n firmas y es una"; exit 1; }
           echo "Release APK and AAB signed with the upload key."
 
       #  Y EL BANCO DEL APK, QUE NO LO CORRIA NADIE.

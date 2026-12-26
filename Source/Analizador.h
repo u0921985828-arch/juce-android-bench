@@ -84,6 +84,20 @@ public:
         }
     }
 
+    //  CON SILENCIO NO HACE FALTA LA TRANSFORMADA: todos los bines van al suelo
+    //  y lo unico que queda es la caida. `true` mientras algo siga cayendo.
+    bool calla (double dtMs) noexcept
+    {
+        const float k = 1.0f - (float) std::exp (-dtMs / kTauCaidaMs);
+        bool queda = false;
+        for (auto& s : suave)
+        {
+            s += k * (kPiso - s);
+            if (s - kPiso < 0.05f) s = kPiso; else queda = true;
+        }
+        return queda;
+    }
+
     const Bines& bines() const noexcept { return suave; }
 
     //  Los dB de la banda que cae en `hz`, con el bin mas cercano. Lo que un

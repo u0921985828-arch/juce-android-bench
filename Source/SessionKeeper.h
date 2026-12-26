@@ -146,6 +146,9 @@ private:
     static constexpr int kMaxPads = kPadsSesion + 64;   // tomas#lista: detras de los pads, las tomas
     std::array<SampleBuffer::Ptr, kMaxPads> seen, queued;
     std::array<bool, kMaxPads> dirty {};
+    static constexpr int kReintentoMs = 15000;
+    //  El que no se pudo escribir, para volver a intentarlo. Ver run().
+    std::array<bool, kMaxPads> fallado {};
     //  De que pad sale el audio de cada uno: el indice mas bajo que comparte su
     //  buffer, o -1 si esta vacio. Ver sync().
     //  Cero-inicializado seria "todos salen del pad 0", que es lo contrario

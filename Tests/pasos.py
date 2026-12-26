@@ -23,7 +23,8 @@
 #
 #      python3 Tests/pasos.py
 # ============================================================================
-import json, os, subprocess, sys, tempfile
+import json, os, subprocess, sys
+from _casa import casaTmp
 
 ROOT = os.path.dirname (os.path.dirname (os.path.abspath (__file__)))
 APP  = os.path.join (ROOT, "build", "Zati_artefacts", "Release", "Zati")
@@ -33,7 +34,7 @@ from expo import PANTALLA, display_alive
 
 
 def corre():
-    casa = tempfile.mkdtemp (prefix="zati-pasos-")
+    casa = casaTmp ("zati-pasos-")
     env = dict (os.environ, DISPLAY=PANTALLA, HOME=casa,
                 XDG_DATA_HOME=os.path.join (casa, ".local", "share"),
                 ZATI_AUDIT="1", ZATI_SIZE="412x915", ZATI_LANG="es",

@@ -375,6 +375,11 @@ def main():
             #  oscuras - del lado equivocado - y la rejilla se leia como si
             #  todos los pasos estuvieran puestos a medias.
             "paso puesto contra vacio": (min (dE (z, empty) for z in ZATI), MIN_CELL),
+            #  Y EL PULSO: se calculaba y no lo juzgaba nadie (codigo#9). El tiempo
+            #  fuerte tiene que verse contra sus vecinas, y un paso puesto en el
+            #  tiempo fuerte es el paso que mas se pone.
+            "pulso contra vacio":       (dE (beat, empty),       MIN_WELL),
+            "paso puesto en el pulso":  (min (dE (z, beat) for z in ZATI), MIN_CELL),
             "hueco contra la tarjeta":  (dE (empty, d['top']),   MIN_WELL),
             #  EL PANEL DE UN GRUPO contra la tarjeta en la que esta. Es la
             #  MISMA pregunta que la de arriba -una superficie hundida contra

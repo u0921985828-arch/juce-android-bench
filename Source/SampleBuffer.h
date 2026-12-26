@@ -24,6 +24,11 @@ public:
     juce::AudioBuffer<float> buffer;        // decoded PCM
     double                   sourceSampleRate = 44100.0;   // F_src
 
+    //  El WAV que ya tiene este audio y lo que mide, para no reescribirlo en
+    //  cada GUARDAR. Solo lo toca el hilo de mensajes. Ver stepPadSaveJob.
+    juce::String             guardadoEn;
+    juce::int64              guardadoTam = 0;
+
     // ------------------------------------------------------------------------
     //  EL MAPA DE ZONAS DE UN INSTRUMENTO. Ver Sintes.h.
     //

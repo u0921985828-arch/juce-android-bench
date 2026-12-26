@@ -281,6 +281,12 @@ MainComponent::MainComponent()
     }
     bankButtons[0]->setToggleState (true, juce::dontSendNotification);
 
+    stepGrid.onFueraLargo = [this]
+    {
+        status.setText (T ("El patron acaba en el paso %1: sube LARGO",
+                           juce::String (engine.getPatternLength (selectedPattern))),
+                        juce::dontSendNotification);
+    };
     stepGrid.onCell = [this] (int lane, int step, bool arr)
     { stepCellToggled (currentBank * kPadsPerBank + lane, step, arr); };
     //  Y LA BANDA, que es la otra mitad del dedo sobre esta rejilla. La
@@ -291,6 +297,7 @@ MainComponent::MainComponent()
     //  escrita y muerta: nadie armaba `selArmada` y nadie recogia los avisos.
     stepGrid.onBanda = [this] (int pad0, int paso0, int pad1, int paso1)
     { seqBanda (pad0, paso0, pad1, paso1); };
+    stepGrid.onSuelta = [this] { maquetaBanda(); };
     stepGrid.onVaciaSel = [this] { seqVaciaSel(); };
     cableaSecuencia();
 
@@ -1446,6 +1453,7 @@ void MainComponent::cableaAjustes()
         {
             if (juce::isPositiveAndBelow (row, projModel.names.size()))
                 projNameBox.setText (projModel.names[row], juce::dontSendNotification);
+            refrescaTapasProyecto();
         };
 
         //  ABRIR SE CONFIRMA, COMO NUEVO — y por las dos puertas.
@@ -1498,6 +1506,9 @@ void MainComponent::cableaAjustes()
         //  GESTOS-. Una regla que el codigo no cumple deja de proteger nada, y
         //  un comentario que promete lo que el codigo no hace es lo mismo.
         projNameBox.setMultiLine (false);
+        //  El mismo tope que `sanitise`: mas largo se cortaba al guardar, y dos
+        //  nombres que solo cambian al final caian en la misma carpeta (persistencia#13).
+        projNameBox.setInputRestrictions (ProjectStore::kNombreMax);
         projNameBox.setReturnKeyStartsNewLine (false);
         projNameBox.setJustification (juce::Justification::centredLeft);
         projNameBox.setFont (ZatiColours::monoFont (Metrics::fValue, true));
@@ -1511,7 +1522,11 @@ void MainComponent::cableaAjustes()
 
         projSaveButton.onClick = [this]
         {
-            auto name = ProjectStore::sanitise (projNameBox.getText().trim());
+            //  Vacio se queda vacio: `sanitise` devuelve SIN NOMBRE y con eso
+            //  la salida de abajo -el elegido, el abierto o PROYECTO n- no
+            //  llegaba a correr nunca (persistencia#15).
+            auto name = projNameBox.getText().trim();
+            if (name.isNotEmpty()) name = ProjectStore::existente (ProjectStore::sanitise (name));
 
             //  Fall back to what is selected or open, and only then to a
             //  generated name - and put it in the box so you can see what it
@@ -1525,8 +1540,8 @@ void MainComponent::cableaAjustes()
             if (name.isEmpty() || esDemo (name))   // producto#1: DEMO no se pisa
             {
                 int n = ProjectStore::list().size() + 1;
-                while (ProjectStore::list().contains ("PROYECTO " + juce::String (n))) ++n;
-                name = "PROYECTO " + juce::String (n);
+                while (ProjectStore::list().contains (T ("PROYECTO %1", juce::String (n)))) ++n;
+                name = T ("PROYECTO %1", juce::String (n));
             }
 
             projNameBox.setText (name, juce::dontSendNotification);
@@ -1535,7 +1550,7 @@ void MainComponent::cableaAjustes()
             //  same as BORRAR. Saving over the one you already have open is
             //  not - that is just saving.
             if (name != currentProject && ProjectStore::list().contains (name)
-                && ! armConfirm (projSaveButton, T ("Sobrescribir \"%1\"?", name)))
+                && ! armConfirm (projSaveButton, T ("SOBRESCRIBIR %1?", name)))
                 return;
 
             disarmConfirm();
@@ -1629,7 +1644,7 @@ void MainComponent::cableaAjustes()
             const auto dir = ProjectStore::kits().getChildFile (
                                  ProjectStore::componente (
                                      juce::File::createLegalFileName (n.trim()).substring (0, 60)));
-            if (dir.isDirectory() && ! armConfirm (projKitButton, T ("Sobrescribir \"%1\"?", n)))
+            if (dir.isDirectory() && ! armConfirm (projKitButton, T ("SOBRESCRIBIR %1?", n)))
                 return;
             guardarKit (n);
         };
@@ -2160,6 +2175,7 @@ void MainComponent::cableaVst()
         chopSafeButton.onClick = [this]
         {
             chopOnlyEmpty = chopSafeButton.getToggleState();
+            recalculaCortes();      // cambia en cuantos pads cabe: sin esto CORTAR seguia gris (ux-flujos#9)
             refreshChopSheet();
         };
         chopSheet.donde().addAndMakeVisible (chopSafeButton);
@@ -2384,7 +2400,12 @@ void MainComponent::cableaVst()
         //  llama un hilo de JUCE, asi que aqui dentro no puede haber nada que
         //  toque la interfaz.
         midi.onNoteOn  = [this] (int pad, int semis, float vel)
-                         { engine.postNoteOnFromMidi (pad, semis, vel); };
+                         {
+                             engine.postNoteOnFromMidi (pad, semis, vel);
+                             if (recMidi.load (std::memory_order_relaxed) && engine.isPlaying() && engine.getPlayStep() >= 0)
+                                 midiGrabado.push ({ pad, semis, vel, engine.getPlayingPattern(),
+                                                     (double) engine.getPlayStep() + (double) engine.getStepPhase() });
+                         };
         midi.onNoteOff = [this] (int pad, int semis)
                          { engine.postNoteOffFromMidi (pad, semis); };
         //  PANICO DE VERDAD y no sesenta y cuatro apagados: `allNotesOff`
@@ -2536,36 +2557,7 @@ void MainComponent::cableaBrowse()
 
         browseFilter = std::make_unique<FiltroBrowse> (browseModo);
 
-        // Start one level above Music: on Android that is the shared-storage
-        // root, so Music AND Download (where most samples land) are one tap
-        // away instead of buried. On desktop it lands on the home folder.
-        // Open in the app's own Samples folder. It always exists (the tree is
-        // created at launch) and it is where the user is told to put audio, so
-        // the first thing the browser shows is their own material instead of
-        // whatever the OS considers home — which on desktop is an empty /root.
-        auto start = ProjectStore::samples();
-        if (! start.isDirectory())
-            start = juce::File::getSpecialLocation (juce::File::userHomeDirectory);
-
-        //  Y TAMBIEN CARPETAS, que es lo que le falta para servir de las dos
-        //  cosas: elegir un sonido y elegir donde cae el rebote. CARGAR sigue
-        //  pidiendo un FICHERO -selectionChanged ya exige existsAsFile- asi que
-        //  anadir esto no afloja nada de lo que ya habia.
-        browser = std::make_unique<juce::FileBrowserComponent> (
-            juce::FileBrowserComponent::openMode
-          | juce::FileBrowserComponent::canSelectFiles
-          | juce::FileBrowserComponent::canSelectDirectories
-          | juce::FileBrowserComponent::filenameBoxIsReadOnly,   // no keyboard on mobile
-            start, browseFilter.get(), nullptr);
-        browser->addListener (this);
-        browser->setFilenameBoxLabel (T ("nombre:"));
-        browserRootChanged (start);
-        //  JUCE's default row is about 22px — half a comfortable touch target.
-        //  Choosing a sample is the one thing you do before anything else, so
-        //  it should not be the fiddliest tap in the app.
-        if (auto* list = dynamic_cast<juce::FileListComponent*> (browser->getDisplayComponent()))
-            list->setRowHeight (Metrics::row);
-        browseSheet.addAndMakeVisible (*browser);
+        //  EL NAVEGADOR NO SE HACE AQUI: ver `aseguraNavegador`.
 
         //  Y ENCIMA DE EL, lo que dice que la carpeta esta vacia. Anadido
         //  DESPUES del navegador a proposito: los hermanos se pintan en orden y
@@ -2822,6 +2814,8 @@ void MainComponent::cableaDeslizadores()
         engine.clearPattern (selectedPattern);
         for (auto& row : pattern[(size_t) selectedPattern]) row.fill (false);
         if (selectedPad >= 0) selectPad (selectedPad);
+        status.setText (T ("P%1 vaciado: DESHACER lo devuelve", juce::String (selectedPattern + 1)),
+                        juce::dontSendNotification);
     };
     seqSheet.addAndMakeVisible (clearButton);
 
@@ -3063,7 +3057,7 @@ void MainComponent::cableaDeslizadores()
     anchoSlider.textFromValueFunction = [] (double v)
     {
         if (v < 0.005) return T ("MONO");
-        return Lang::ltr (juce::String ((int) std::round (v * 100.0)) + "%");
+        return Lang::ltr (juce::String ((int) std::round (v * 100.0)) + " %");
     };
     anchoSlider.updateText();
     chokeSlider.textFromValueFunction = [] (double v) { return v <= 0.0 ? T ("off") : juce::String ((int) v); };
@@ -3107,7 +3101,7 @@ void MainComponent::cableaDeslizadores()
         const float d = tiemposVentana (selectedPad);
         if (d <= 0.0f) return;
         const float t = padTiempos[k];
-        const float n = t <= 0.0f ? d : (t == d ? d * 2.0f : (t == d * 2.0f ? d * 0.5f : d));
+        const float n = t <= 0.0f ? d : (juce::exactlyEqual (t, d) ? d * 2.0f : (juce::exactlyEqual (t, d * 2.0f) ? d * 0.5f : d));
         padTiempos[k] = juce::jlimit (0.25f, 256.0f, n);
         engine.setPadTiempos (selectedPad, padTiempos[k]);
         textoTempo();
@@ -3144,7 +3138,7 @@ void MainComponent::cableaDeslizadores()
     reverseButton.setClickingTogglesState (true);
     styleButton (reverseButton, kStepOff);
     litAccent (reverseButton);
-    reverseButton.onClick = [this] { if (selectedPad >= 0) { padReverse[(size_t) selectedPad] = reverseButton.getToggleState(); engine.setPadReverse (selectedPad, reverseButton.getToggleState()); } };
+    reverseButton.onClick = [this] { if (selectedPad >= 0) { padReverse[(size_t) selectedPad] = reverseButton.getToggleState(); engine.setPadReverse (selectedPad, reverseButton.getToggleState()); pushFadesToWaveform(); } };
     addAndMakeVisible (reverseButton);
 
     loopButton.setClickingTogglesState (true);
@@ -3378,7 +3372,7 @@ void MainComponent::cableaDeslizadores()
     //  any other; the only reason it slipped is that it is written inside a
     //  lambda instead of next to a setButtonText.
     swingSlider.textFromValueFunction = [] (double v)
-    { return (v <= 0.5) ? T ("recto") : (juce::String ((int) v) + " %"); };
+    { return (v <= 0.5) ? T ("recto") : Lang::ltr (juce::String ((int) v) + " %"); };
     swingSlider.updateText();
     //  Y LA CONVERSION, EN UN SITIO. 0 % es 0.50 y 100 % es 0.75.
     swingSlider.onValueChange = [this]
@@ -4062,7 +4056,7 @@ void MainComponent::cableaPads()
         const int len = padSourceLength (selectedPad);
         if (len > 0)
         {
-            engine.setPadVentana (selectedPad, (int) (s * len), (int) (e * len));
+            engine.setPadVentana (selectedPad, (int) ((double) s * len), (int) ((double) e * len));
         }
         startSlider.setValue (s, juce::dontSendNotification);
         endSlider.setValue   (e, juce::dontSendNotification);
@@ -4343,7 +4337,7 @@ void MainComponent::cableaPads()
         k->getProperties().set ("aro", true);   // mesa#aro: un aro dice lo cargado que esta el envio
         k->setSliderSnapsToMousePosition (false);
         k->setViewportIgnoreDragFlag (true);
-        k->textFromValueFunction = [] (double v) { return juce::String ((int) std::round (v * 100.0)) + " %"; };
+        k->textFromValueFunction = [] (double v) { return Lang::ltr (juce::String ((int) std::round (v * 100.0)) + " %"); };
         k->onValueChange = [this, c, k]
         {
             if (! engine.setCanalEnvio (canalActual, c, (float) k->getValue()))
@@ -5103,7 +5097,7 @@ void MainComponent::cableaCancion()
     };
 
     //  EL CANDADO DE DESHACER SE ABRE AL LEVANTAR EL DEDO, no en cada evento.
-    songGrid.onSuelta = [this] { moviendoSelCancion = false; };
+    songGrid.onSuelta = [this] { moviendoSelCancion = false; maquetaBanda(); };
 
     //  PINTAR Y BORRAR. Llega el PASO absoluto pegado a la division, no el
     //  compas: un bloque puede empezar donde caiga.
@@ -5836,8 +5830,15 @@ void MainComponent::pintaCajaNombre (juce::TextEditor& e)
     e.repaint();
 }
 
+void MainComponent::ponBarrasDelSistema()
+{
+    Sistema::barrasClaras (ZatiColours::chassisTop.getPerceivedBrightness() > 0.5f);
+}
+
 void MainComponent::applySkin()
 {    const Bitacora::Tarea marca ("carcasa");
+
+    ponBarrasDelSistema();
 
     //  LA LISTA DE PROYECTOS, que no es una tapa y por eso se quedaba fuera.
     //
@@ -6719,8 +6720,6 @@ void MainComponent::aplicaFxPreset (int f, int k)
         aplicaBandasEq (bandas);
     if (const char* bandas = FxPresets::bandasGeq (f, k))   // analogico#
         aplicaBandasGeq (bandas);
-    else if (f == AudioEngine::kFxGeq && FxPresets::esDefecto (k))
-        aplicaBandasGeq ("0;0;0;0;0;0;0");
 
     //  EL MIX ES TAMBIEN EL INTERRUPTOR de la ranura, asi que ponerlo tiene que
     //  mover la luz igual que la mueve el mando. Sin esto queda una tapa
@@ -7940,6 +7939,9 @@ void MainComponent::refrescaPlato()
     macroCtrl1.setEnabled (hayAlguno);
     macroCtrl2.setEnabled (hayAlguno);
     macroCtrl3.setEnabled (hayAlguno);
+    //  Y SE VEN APAGADOS: enteros y con su cifra decian que habia un efecto (ux-flujos#29).
+    for (juce::Slider* k : { &macroCtrl1, &macroCtrl2, &macroCtrl3 })
+        k->setAlpha (hayAlguno ? 1.0f : 0.4f);
 
     const bool conCara = ! enPad && fxEstaPuesto (focusedFx) && fxTraeCara (focusedFx);
     //  analogico#: la cara es la curva del EQ o los faders del GEQ, segun quien este delante.
@@ -8076,6 +8078,47 @@ void MainComponent::abreMenuPresets (int fx)
     repaint();
 }
 
+//  La respuesta de un preset de EQ o de GEQ, en las columnas del visor: con el
+//  filtro que suena y no con una campana de adorno.
+FxVisor::Curva MainComponent::curvaDeBandas (int f, float p0, float p1, const juce::String& txt)
+{
+    constexpr double fs = 48000.0;
+    auto t = juce::StringArray::fromTokens (txt, ";", "");
+    t.removeEmptyStrings();
+
+    Eq5 eq;
+    std::array<Analogico::Biquad, Analogico::Geq7::kBandas> geq {};
+    if (f == kFxEq)
+    {
+        for (int b = 0; b < Eq5::kBands && b < t.size(); ++b)
+        {
+            const auto n = juce::StringArray::fromTokens (t[b], ":", "");
+            if (n.size() < 4) continue;
+            eq.ponBanda (b, n[0].getFloatValue(), n[1].getFloatValue());
+            eq.ponTipo  (b, n[2].getIntValue());
+            eq.ponQ     (b, n[3].getFloatValue());
+        }
+        eq.ponAncho  (p0);
+        eq.ponSalida (p1);
+        eq.prepare (fs);
+    }
+    else
+        for (int b = 0; b < Analogico::Geq7::kBandas && b < t.size(); ++b)
+            geq[(size_t) b].campana (fs, Analogico::Geq7::kHz[b],
+                                     Analogico::Geq7::kQ / juce::jlimit (0.5, 2.0, (double) p1),
+                                     juce::jlimit (-12.0f, 12.0f, t[b].getFloatValue()));
+
+    FxVisor::Curva c {};
+    for (int i = 0; i < FxVisor::kPuntos; ++i)
+    {
+        const float hz = Eq5::kFreqMin * std::pow (Eq5::kFreqMax / Eq5::kFreqMin, (float) i / (float) (FxVisor::kPuntos - 1));
+        float dB = f == kFxEq ? eq.respuestaEnDb (hz) : p0;
+        if (f != kFxEq) for (const auto& q : geq) dB += q.respuestaEnDb (fs, hz);
+        c[(size_t) i] = juce::jlimit (0.0f, 1.0f, 0.5f + dB / 30.0f);
+    }
+    return c;
+}
+
 void MainComponent::refrescaMenuPresets()
 {
     const int f = presetEditado;
@@ -8113,22 +8156,25 @@ void MainComponent::refrescaMenuPresets()
         {
             if (! hay) { v->setVisible (false); v->setBounds ({}); v->ponTipo (-1); continue; }
 
-            //  El EQ se lleva el plato entero con su curva y `fxTraeCara` le
-            //  manda -1 a la miniatura justo por eso: cinco bandas no caben en
-            //  dos mandos, asi que aqui tampoco. La celda se queda con su
-            //  nombre, que es lo que habia antes de esta tanda.
-            v->ponTipo (fxTraeCara (f) ? -1 : f);
+            v->setVisible (true);
 
-            //  Y APAGADA SI NO HAY NADA QUE DIBUJAR, no solo sin limites.
-            //
-            //  El EQ se lleva el plato entero con su curva y aqui su celda se
-            //  queda con el nombre; dejarla ENCENDIDA y de 0x0 es el `807
-            //  CERO` de la ficha de al lado otra vez, y esta vez costo **840**
-            //  en `expo.py`: un control encendido que no ocupa un pixel pasa
-            //  las ocho reglas de geometria porque no solapa, no se sale y no
-            //  corta ningun rotulo. Las dos mitades: apagar *y* vaciar.
-            v->setVisible (v->tipo() >= 0);
-            if (v->tipo() < 0) { v->setBounds ({}); continue; }
+            //  Los dos ecualizadores tienen sus bandas aparte y su celda dibuja
+            //  la respuesta de ellas: salia vacia al lado de las demas (visual#38).
+            if (fxTraeCara (f))
+            {
+                float q0 = FxPresets::valor (f, i, 0), q1 = FxPresets::valor (f, i, 1);
+                juce::String bs = deFabrica ? juce::String (f == kFxEq ? FxPresets::bandas (f, i) : FxPresets::bandasGeq (f, i))
+                                            : juce::String();
+                if (! deFabrica)
+                {
+                    double p[kParamsPorFx] {};
+                    if (leeFxPresetTuyo (f, presetTuyosVistos[t], p, &bs)) { q0 = (float) p[0]; q1 = (float) p[1]; }
+                }
+                v->ponCurva (f, curvaDeBandas (f, q0, q1, bs));
+                continue;
+            }
+
+            v->ponTipo (f);
 
             if (deFabrica)
                 v->refresca (FxPresets::valor (f, i, 0),
@@ -8207,7 +8253,13 @@ void MainComponent::toggleXyPanel()
     }
 
     closeAllSheets();                 // una ficha abierta si taparia el panel
-    selectXyFx (focusedFx);           // abre sobre el efecto que ya tenias delante
+    //  Abre sobre el efecto que ya tenias delante, y si ese no esta puesto en
+    //  este canal, sobre el primero que si: decia «PON UN EFECTO» con uno
+    //  puesto en la fila de al lado (ux-flujos#12).
+    int f = focusedFx;
+    for (int r = 0; r < kNumRanuras && ! fxEstaPuesto (f); ++r)
+        if (enRanura (r) >= 0) f = enRanura (r);
+    selectXyFx (f);
     xyPanel.setVisible (true);
     xyPanel.toFront (false);
     xyButton.setToggleState (true, juce::dontSendNotification);
@@ -8390,6 +8442,7 @@ void MainComponent::refreshMacroValues()
 //  llamarse una vez por fotograma de arrastre sin costar un repintado.
 void MainComponent::refrescaVisorPlato()
 {
+    platoMini.ponVacio (platoModo == ModoPlato::fx ? T ("PON UN EFECTO") : juce::String());
     platoMini.ponTipo (platoModo == ModoPlato::fx && fxEstaPuesto (focusedFx)
                        && ! fxTraeCara (focusedFx) ? focusedFx : -1);
     if (platoMini.tipo() >= 0)
@@ -8926,7 +8979,11 @@ void MainComponent::showSetPage (int page)
 
     if (onProj)       refreshProjectList();
     else if (onAudio) refreshAudioOptions();
-    else if (onMidi)  refreshMidiDevices();
+    else if (onMidi)
+    {
+        refreshMidiDevices();
+        if (! conAvisoMidi) { avisoMidi = juce::MidiDeviceListConnection::make ([this] { midiCambio(); }); conAvisoMidi = true; }
+    }
 
     resized();
     setSheet.repintaTarjeta();
@@ -8938,8 +8995,33 @@ void MainComponent::showSetPage (int page)
 //  behind the page you are actually looking at - and on this card that would
 //  mean the sixteen-lane grid swallowing every touch aimed at the note
 //  stepper sitting on top of it.
+//  LA VISTA DEL PIANO ABRE DONDE HAY NOTAS. Abria en -12 y la raiz quedaba en
+//  la fila de ARRIBA: nada por encima sin tocar OCTAVA, y un pad escrito a +14
+//  salia vacio. Se centra en lo escrito -en la raiz si no hay nada-; al cambiar
+//  de pad solo si lo suyo no se ve, que mover la vista sin motivo es perderla.
+void MainComponent::centraPiano (bool soloSiNoSeVe)
+{
+    const int p = selectedPad, b = selectedPattern;
+    int lo = 127, hi = -127;
+    if (p >= 0)
+        for (int st = 0; st < engine.getPatternLength (b); ++st)
+        {
+            if (! pattern[(size_t) b][(size_t) st][(size_t) p]) continue;
+            const int n = engine.getStepNote (b, st, p);
+            lo = juce::jmin (lo, n); hi = juce::jmax (hi, n);
+            for (int e = 0; e < AudioEngine::kExtraNotes; ++e)
+                if (const int v = engine.getStepExtra (b, st, p, e); v != -128)
+                { lo = juce::jmin (lo, v); hi = juce::jmax (hi, v); }
+        }
+    const int filas = pianoGrid.getFilas();
+    if (soloSiNoSeVe && (lo > hi || (hi >= pianoBase && lo < pianoBase + filas))) return;
+    if (lo > hi) lo = hi = 0;
+    pianoBase = juce::jlimit (-24, pianoGrid.baseMax(), (lo + hi) / 2 - filas / 2);
+}
+
 void MainComponent::showSeqPage (int page)
 {
+    const bool entraPiano = page == seqPagePiano && seqPage != seqPagePiano;
     seqPage = juce::jlimit ((int) seqPageGrid, (int) seqPageStep, page);
     const bool onGrid  = (seqPage == seqPageGrid);
     const bool onPiano = (seqPage == seqPagePiano);
@@ -9036,6 +9118,7 @@ void MainComponent::showSeqPage (int page)
         sl->setVisible (false);
 
     resized();
+    if (entraPiano) { centraPiano (false); refreshPiano(); }
     seqSheet.repintaTarjeta();
 }
 
@@ -9589,6 +9672,51 @@ void MainComponent::apuntaApertura (Sheet& s)
     UiAudit::apertura (s.nombre, deDonde, (int) s.getProperties()["capa"]);
 }
 
+//  EL NAVEGADOR NACE LA PRIMERA VEZ QUE SE ABRE. Se hacia al arrancar: 6.7 MB de
+//  monton, un hilo y el recorrido de una carpeta, para una ficha que en muchas
+//  sesiones no se abre.
+void MainComponent::aseguraNavegador()
+{
+    if (browser == nullptr)
+    {
+        // Start one level above Music: on Android that is the shared-storage
+        // root, so Music AND Download (where most samples land) are one tap
+        // away instead of buried. On desktop it lands on the home folder.
+        // Open in the app's own Samples folder. It always exists (the tree is
+        // created at launch) and it is where the user is told to put audio, so
+        // the first thing the browser shows is their own material instead of
+        // whatever the OS considers home — which on desktop is an empty /root.
+        auto start = ProjectStore::samples();
+        if (! start.isDirectory())
+            start = juce::File::getSpecialLocation (juce::File::userHomeDirectory);
+
+        //  Y TAMBIEN CARPETAS, que es lo que le falta para servir de las dos
+        //  cosas: elegir un sonido y elegir donde cae el rebote. CARGAR sigue
+        //  pidiendo un FICHERO -selectionChanged ya exige existsAsFile- asi que
+        //  anadir esto no afloja nada de lo que ya habia.
+        browser = std::make_unique<juce::FileBrowserComponent> (
+            juce::FileBrowserComponent::openMode
+          | juce::FileBrowserComponent::canSelectFiles
+          | juce::FileBrowserComponent::canSelectDirectories
+          | juce::FileBrowserComponent::filenameBoxIsReadOnly,   // no keyboard on mobile
+            start, browseFilter.get(), nullptr);
+        browser->addListener (this);
+        browserRootChanged (start);
+        //  JUCE's default row is about 22px — half a comfortable touch target.
+        //  Choosing a sample is the one thing you do before anything else, so
+        //  it should not be the fiddliest tap in the app.
+        if (auto* list = dynamic_cast<juce::FileListComponent*> (browser->getDisplayComponent()))
+            list->setRowHeight (Metrics::row);
+        browseSheet.addAndMakeVisible (*browser);
+        browser->toBehind (&browseVacio);
+        for (auto* h : browser->getChildren())   // lo que `nombra` hace con lo que ya existe al arrancar
+        {
+            if (auto* cb = dynamic_cast<juce::ComboBox*> (h)) cb->setTitle (T ("CARPETA"));
+        }
+        browser->sendLookAndFeelChange();
+    }
+}
+
 void MainComponent::browserRootChanged (const juce::File& raiz)
 {
     if (browser != nullptr)
@@ -9691,6 +9819,7 @@ MainComponent::~MainComponent()
     //  Reordenar los miembros lo arreglaria tambien y seria peor: dejaria la
     //  correccion dependiendo de que nadie mueva una linea en un fichero de mil
     //  quinientas. Cerrarlo aqui es explicito y sobrevive a cualquier orden.
+    avisoMidi.reset();
     midi.closeInput();
     midi.closeOutput();
 
@@ -9934,6 +10063,10 @@ void MainComponent::ponTransporte (bool on)
     if (! on && autoArmado) ponAutoArmado (false);
 
     engine.setPlaying (on);
+    //  SIN SALIDA NO AVANZA NADA, y las tapas se encendian igual: el reloj del
+    //  secuenciador ES el aparato de audio (ux-flujos#7).
+    if (on && dispositivo() == nullptr)
+        status.setText (T ("SIN AUDIO: no hay salida abierta, asi que nada avanza"), juce::dontSendNotification);
     juce::TextButton* tapas[3] = { &playButton, &seqPlayBtn, &songPlayBtn };
     for (juce::TextButton* b : tapas)
     {
@@ -10108,7 +10241,9 @@ void MainComponent::Sheet::paint (juce::Graphics& g)
     //  El bloque bajo la tarjeta, como el de cualquier tapa: oscuro. Escrito
     //  con la tinta salia crema en LACA y hueso en GRAFITO - una tarjeta con
     //  halo claro por debajo, que es lo contrario de estar apoyada sobre algo.
-    g.setColour (ZatiColours::groove (0.55f));
+    //  Y NEGRO FIJO y no `groove`: en GRAFITO el cuerpo ya no tiene recorrido
+    //  hacia abajo, `groove` se va hacia el blanco y salia el halo (visual#28).
+    g.setColour (juce::Colours::black.withAlpha (0.55f));
     g.fillRoundedRectangle (card.translated (0.0f, 5.0f), rad);
 
     g.setColour (ZatiColours::chassisTop);
@@ -10335,6 +10470,7 @@ void MainComponent::padNotaOn (int index, float vel)
     //  golpe y le pone el largo de una audicion - 1200 ms - que en modo tecla
     //  cortaria la nota con el dedo todavia encima.
     engine.postNoteOnAt (d.pad, 0, d.vel * vel, AudioEngine::kSostenida);
+    grabaGolpe (d.pad, d.vel * vel, 0);
     //  Se apunta QUE pad esta sonando por este dedo y no se recalcula al
     //  levantar: entre medias se puede haber apagado 16 NIVELES, y entonces
     //  se soltaria una nota que no es la que empezo - o ninguna.
@@ -10434,6 +10570,7 @@ void MainComponent::padClicked (int index)
     {
         const auto d = disparoDe (index);
         engine.postNoteOn (d.pad, d.vel);
+        grabaGolpe (d.pad, d.vel, 0);
         status.setText (T ("PAD %1 - nivel %2", juce::String (d.pad + 1),
                            juce::String (index % kPadsPerBank + 1)),
                         juce::dontSendNotification);
@@ -10476,32 +10613,82 @@ void MainComponent::padClicked (int index)
     //  output latency before rounding puts the hit where the player put it.
     //  This is what every DAW calls record delay compensation, and it is the
     //  one part of the latency we can actually give back.
-    if (recArmed && engine.isPlaying() && padHasSample[(size_t) index])
-    {
-        const int bank = engine.getPlayingPattern();
-        const int len  = engine.getPatternLength (bank);
-        const int cur  = engine.getPlayStep();
-
-        if (cur >= 0 && len > 0)
-        {
-            const double stepMs = (60000.0 / juce::jmax (20.0, engine.getBpm())) * 0.25;   // 16ths
-            //  Clamped: a driver that reports nonsense should cost us a
-            //  rounding error, never a hit two steps from where it was played.
-            const double back = juce::jlimit (0.0, 2.0, outputLatencyMs() / stepMs);
-
-            const double at   = (double) cur + (double) engine.getStepPhase() - back;
-            const int    step = (int) (((juce::roundToInt (at) % len) + len) % len);
-            pattern[(size_t) bank][(size_t) step][(size_t) index] = true;
-            engine.setStep (bank, step, index, true);
-            status.setText (T ("Grabado pad %1 en paso %2 (P%3)",
-                               juce::String (index + 1), juce::String (step + 1),
-                               juce::String (bank + 1)),
-                            juce::dontSendNotification);
-            if (seqSheet.isVisible()) seqSheet.repintaTarjeta();
-        }
-    }
+    grabaGolpe (index, pads[index] != nullptr ? pads[index]->getLastVelocity() : 1.0f, 0);
 
     selectPad (index);   // selection drives EDIT and SEC
+}
+
+double MainComponent::latenciaEnPasos() const
+{
+    //  LO QUE DURA UN PASO DE VERDAD: con otra rejilla -tresillos, fusas- la
+    //  compensacion iba en semicorcheas fijas (secuenciador#13).
+    const double pasoMs = (60000.0 / juce::jmax (20.0, engine.getBpm())) * (double) engine.getStepBeats();
+    //  Clamped: a driver that reports nonsense should cost us a rounding
+    //  error, never a hit two steps from where it was played.
+    return juce::jlimit (0.0, 2.0, outputLatencyMs() / juce::jmax (1.0, pasoMs));
+}
+
+//  UN GOLPE TOCADO CON REC ARMADO, Y UNA SOLA FUNCION PARA TODOS LOS DEDOS: el
+//  pad, el pad en modo tecla, los 16 niveles y el teclado de fuera. La escribia
+//  solo el primero, asi que con un instrumento cargado -o con un controlador
+//  enchufado- REC sonaba y no grababa nada (secuenciador#12, #13).
+void MainComponent::grabaGolpe (int pad, float fuerza, int semis)
+{
+    if (recArmed && engine.isPlaying() && engine.getPlayStep() >= 0)
+        grabaGolpeEn (pad, fuerza, semis, engine.getPlayingPattern(),
+                      (double) engine.getPlayStep() + (double) engine.getStepPhase() - latenciaEnPasos());
+}
+
+void MainComponent::grabaGolpeEn (int pad, float fuerza, int semis, int bank, double at)
+{
+    if (! juce::isPositiveAndBelow (pad, kNumPads) || ! padHasSample[(size_t) pad]) return;
+    const int len = engine.getPatternLength (bank);
+    if (! juce::isPositiveAndBelow (bank, (int) pattern.size()) || len <= 0) return;
+
+    //  Una foto por pasada de REC, con el primer golpe: DESHACER quita la toma.
+    if (! recConFoto) { pushUndo (T ("REC")); recConFoto = true; }
+
+    const int cerca = juce::roundToInt (at);
+    const int step  = ((cerca % len) + len) % len;
+    auto& casilla   = pattern[(size_t) bank][(size_t) step][(size_t) pad];
+    const int nota  = juce::jlimit (-24, 24, semis);
+
+    if (! casilla)
+    {
+        engine.vaciaPaso (bank, step, pad);
+        casilla = true;
+        if (nota != 0) engine.setStepNote (bank, step, pad, nota);
+        engine.setStep (bank, step, pad, true);
+    }
+    else if (engine.getStepNote (bank, step, pad) != nota)
+    {
+        //  Otra tecla en el mismo paso es un acorde, no una correccion.
+        for (int i = 0; i < AudioEngine::kExtraNotes; ++i)
+        {
+            const int ya = engine.getStepExtra (bank, step, pad, i);
+            if (ya == nota) break;
+            if (ya <= -128) { engine.setStepExtra (bank, step, pad, i, nota, true); break; }
+        }
+    }
+    engine.setStepVel (bank, step, pad, juce::jlimit (1, 127, juce::roundToInt (fuerza * 127.0f)));
+
+    //  Y SI SE REDONDEA HACIA DELANTE, ese paso todavia no ha sonado: el
+    //  secuenciador lo dispararia unos milisegundos despues del dedo.
+    if ((double) cerca > at && cerca > engine.getPlayStep()) engine.yaTocado (bank, step, pad);
+
+    status.setText (T ("Grabado pad %1 en paso %2 (P%3)",
+                       juce::String (pad + 1), juce::String (step + 1), juce::String (bank + 1)),
+                    juce::dontSendNotification);
+    if (seqSheet.isVisible()) { refreshStepGrid(); seqSheet.repintaTarjeta(); }
+}
+
+//  LO QUE ENTRO POR MIDI CON REC ARMADO. Lo apunta el hilo de MIDI con el sitio
+//  en que cayo -no el del latido que lo recoge- y se escribe aqui, que es el
+//  unico hilo que toca el patron y el aparato de audio.
+void MainComponent::recogeMidiGrabado()
+{
+    midiGrabado.drain ([this] (const MidiGrabado& m)
+                       { if (recArmed) grabaGolpeEn (m.pad, m.vel, m.semis, m.bank, m.at - latenciaEnPasos()); });
 }
 
 //  LOS SIETE MANDOS DE LA TIRA, APUNTANDO AL PASO QUE HAY TOCADO.
@@ -10795,7 +10982,7 @@ void MainComponent::refreshPadArt (int index)
         //  there was nothing to announce - every one of the sixteen came out as
         //  "Button". The name has to be set here rather than once at startup,
         //  because this is the one place that knows what the pad now holds.
-        p->setTitle ("Pad " + juce::String (index + 1));
+        p->setTitle (T ("Pad %1", juce::String (index + 1)));
         p->setDescription (padName[(size_t) index].isNotEmpty()
                                ? padName[(size_t) index]
                                : T ("vacio"));
@@ -11040,7 +11227,7 @@ void MainComponent::selectPad (int index)
     //  Y el piano roll, que dibuja las notas de ESTE pad: dejarlo sin avisar
     //  ensena las notas del pad anterior con el nombre del nuevo en la cabecera,
     //  que es la peor de las dos mentiras posibles.
-    if (seqSheet.isVisible() && seqPage == seqPagePiano) refreshPiano();
+    if (seqSheet.isVisible() && seqPage == seqPagePiano) { centraPiano (true); refreshPiano(); }
     //  Y LA TIRA DEL PASO, que actua sobre (paso, pad) y hasta ahora solo se
     //  refrescaba al tocar una celda. Ver refrescaTiraPaso.
     refrescaTiraPaso();
@@ -11431,8 +11618,11 @@ void MainComponent::pushFadesToWaveform()
         fadeOutSlider.setValue (fo, juce::dontSendNotification);
     }
 
-    waveform.setFades (padFadeIn[(size_t) selectedPad],
-                       padFadeOut[(size_t) selectedPad],
+    //  Al reves suena de derecha a izquierda, y ENTRA es lo primero que se oye:
+    //  se dibuja en el borde por el que empieza (audio-dsp#22).
+    const bool alReves = padReverse[(size_t) selectedPad];
+    waveform.setFades ((alReves ? padFadeOut : padFadeIn)[(size_t) selectedPad],
+                       (alReves ? padFadeIn : padFadeOut)[(size_t) selectedPad],
                        fs, len);
 }
 
@@ -11563,8 +11753,8 @@ void MainComponent::normalisePad()
         return;
     }
 
-    const int a = juce::jlimit (0, len - 1, (int) std::floor (padStart01[sp] * (float) len));
-    const int b = juce::jlimit (a + 1, len, (int) std::ceil  (padEnd01[sp]   * (float) len));
+    const int a = juce::jlimit (0, len - 1, (int) std::floor ((double) padStart01[sp] * len));
+    const int b = juce::jlimit (a + 1, len, (int) std::ceil  ((double) padEnd01[sp]   * len));
     const float peak = sb->buffer.getMagnitude (a, b - a);
 
     //  Silencio de verdad: dividir por el pico seria dividir por cero, y
@@ -11712,7 +11902,7 @@ void MainComponent::denoisePad()
             padName[(size_t) pad]    = keepName;
             padStart01[(size_t) pad] = keepStart;
             padEnd01[(size_t) pad]   = keepEnd;
-            engine.setPadVentana (pad, (int) (keepStart * (float) len), (int) (keepEnd   * (float) len));
+            engine.setPadVentana (pad, (int) ((double) keepStart * len), (int) ((double) keepEnd * len));
             if (auto* p = pads[pad])
                 p->setSampleInfo (uiSample[(size_t) pad], padName[(size_t) pad],
                                   padStart01[(size_t) pad], padEnd01[(size_t) pad]);
@@ -11788,8 +11978,8 @@ void MainComponent::recortaPad()
         return;
     }
 
-    const int a = juce::jlimit (0, len - 1, (int) std::floor (padStart01[sp] * (float) len));
-    const int b = juce::jlimit (a + 1, len, (int) std::ceil  (padEnd01[sp]   * (float) len));
+    const int a = juce::jlimit (0, len - 1, (int) std::floor ((double) padStart01[sp] * len));
+    const int b = juce::jlimit (a + 1, len, (int) std::ceil  ((double) padEnd01[sp]   * len));
     const int n = b - a;
 
     //  Si las asas estan donde nacieron no hay nada fuera que tirar, y hacerlo
@@ -11911,8 +12101,10 @@ int MainComponent::padSourceLength (int pad) const
 //  el unico modo de saber que hay algo es el `join`, que es justo lo que colgaba
 //  la app 1691 ms en el primer arranque. Ver MainComponent::FabricaJob.
 static void rindeFabrica (int primero, int cuantos, SampleBuffer::Ptr* salida,
-                          std::atomic<bool>* listo = nullptr)
+                          std::atomic<bool>* listo = nullptr,
+                          const std::atomic<bool>* parar = nullptr)
 {
+    const auto sigue = [parar] { return parar == nullptr || ! parar->load (std::memory_order_relaxed); };
     const auto publica = [listo] (int i)
     {
         if (listo != nullptr) listo[i].store (true, std::memory_order_release);
@@ -11925,7 +12117,7 @@ static void rindeFabrica (int primero, int cuantos, SampleBuffer::Ptr* salida,
     const bool est = DeviceTier::profile().instrumentoEstereo;
     if (hilos <= 1 || cuantos <= 1)
     {
-        for (int i = 0; i < cuantos; ++i)
+        for (int i = 0; i < cuantos && sigue(); ++i)
         {
             salida[i] = Kits::render (primero + i, est);
             publica (i);
@@ -11939,7 +12131,7 @@ static void rindeFabrica (int primero, int cuantos, SampleBuffer::Ptr* salida,
     for (int h = 0; h < hilos; ++h)
         hebras.emplace_back ([&]
         {
-            for (int i = siguiente.fetch_add (1); i < cuantos; i = siguiente.fetch_add (1))
+            for (int i = siguiente.fetch_add (1); i < cuantos && sigue(); i = siguiente.fetch_add (1))
             {
                 salida[i] = Kits::render (primero + i, est);
                 publica (i);
@@ -11971,7 +12163,7 @@ void MainComponent::cargaFabricaEnBanco (int origen, int destino)
     const int primero = origen * kPadsPerBank;
     trabajo->hebra = std::thread ([crudo, primero]
     {
-        rindeFabrica (primero, kPadsPerBank, crudo->rendidos, crudo->listo.data());
+        rindeFabrica (primero, kPadsPerBank, crudo->rendidos, crudo->listo.data(), &crudo->parar);
     });
 
     fabricaJob = std::move (trabajo);
@@ -13096,6 +13288,9 @@ bool MainComponent::armConfirm (juce::TextButton& b, const juce::String& armedTe
     confirmMs      = kConfirmMs;
     b.setButtonText (armedText);
     b.setTitle (armedText);   // el lector oye la pregunta (accesibilidad#5)
+    confirmPie   = status.getText();
+    confirmAviso = T ("Toca otra vez para confirmar");
+    status.setText (confirmAviso, juce::dontSendNotification);   // ux-flujos#16
     anuncia (armedText);
     b.setColour (juce::TextButton::buttonColourId, ZatiColours::red);
     b.setColour (juce::TextButton::textColourOffId, juce::Colours::white);
@@ -13119,6 +13314,8 @@ void MainComponent::disarmConfirm()
     confirmMs      = 0.0;
     b->setButtonText (confirmOldText);
     b->setTitle (confirmOldText);
+    if (status.getText() == confirmAviso)
+        status.setText (confirmPie, juce::dontSendNotification);
     //  Each button gets back the style it was BUILT with, not a guess.
     //  GUARDAR is an accent cap with white text (it is the only primary action
     //  in its row); restyling it as a plain key on disarm stripped that for
@@ -13318,6 +13515,11 @@ void MainComponent::reajustaMandoLargo()
     const int tope   = juce::jmax (compas, (AudioEngine::kMaxPatLen / compas) * compas);
 
     lengthSlider.setRange ((double) compas, (double) tope, (double) compas);
+    //  Y UN COMPAS SON VEINTICUATRO PIXELES DE DEDO: relativo, no «donde caiga».
+    //  Con doce compases repartidos por lo que deja la casilla, nueve puntos de
+    //  dedo eran TRES compases (secuenciador#18).
+    lengthSlider.setSliderSnapsToMousePosition (false);
+    lengthSlider.setMouseDragSensitivity (juce::jmax (120, 24 * (tope / compas - 1)));
     lengthSlider.setValue ((double) juce::jlimit (compas, tope,
                                                   engine.getPatternLength (selectedPattern)),
                            juce::dontSendNotification);
@@ -13580,11 +13782,15 @@ void MainComponent::refreshChopSheet (bool soloElPad)
     //  puede haber anadido o quitado marcas, y un boton que dice "CORTAR EN 8"
     //  mientras hay nueve marcas dibujadas es la ficha contradiciendose.
     const int n = (int) chopCortes.size();
-    juce::ignoreUnused (fits);
     const bool can = selectedPad >= 0 && uiSample[(size_t) selectedPad] != nullptr && n >= 2;
 
     chopGoButton.setEnabled (can);
-    chopGoButton.setButtonText (can ? T ("CORTAR EN %1", juce::String (n)) : T ("CORTAR"));
+    //  Y GRIS DICIENDO POR QUE: con RESPETAR puesto y el banco lleno no hay
+    //  donde poner los trozos. Las otras dos razones -no hay sonido, no hay
+    //  golpes- ya las dice la banda del plan, en rojo (ux-flujos#9).
+    const bool sinSitio = ! can && selectedPad >= 0 && uiSample[(size_t) selectedPad] != nullptr && fits < 2;
+    chopGoButton.setButtonText (can ? T ("CORTAR EN %1", juce::String (n))
+                                    : sinSitio ? T ("NO QUEDAN PADS LIBRES") : T ("CORTAR"));
     //  Al cambiar de PAD, de lo pintado solo cambian el titulo y la banda de
     //  destinos: el visor y la tapa de CORTAR se repintan solos. Era la
     //  tarjeta entera por cada pad tocado debajo.
@@ -13714,6 +13920,28 @@ int MainComponent::padParaToma() const
     return -1;
 }
 
+//  EL MICRO, UN SOLO CAMINO. Android deja de ensenar su pregunta tras dos noes
+//  y contesta «no» al momento: ahi la unica salida es la ficha de la app en los
+//  Ajustes del telefono, y se abre (android#16). Un «no» que tarda es una
+//  persona contestando, y a esa no se la manda a ningun sitio.
+void MainComponent::conMicro (std::function<void()> conPermiso, std::function<void()> sinPermiso)
+{
+    using RP = juce::RuntimePermissions;
+    if (! RP::isRequired (RP::recordAudio) || RP::isGranted (RP::recordAudio)) { conPermiso(); return; }
+
+    const auto t0 = juce::Time::getMillisecondCounter();
+    RP::request (RP::recordAudio, [this, t0, conPermiso, sinPermiso] (bool granted)
+    {
+        if (granted) { conPermiso(); return; }
+        if (sinPermiso) sinPermiso();
+        const bool sinPregunta = juce::Time::getMillisecondCounter() - t0 < 400;
+        status.setText (sinPregunta && Sistema::abreFichaApp()
+                          ? T ("Microfono bloqueado: activalo en Permisos y vuelve")
+                          : T ("Sin permiso de microfono: no puedo grabar"),
+                        juce::dontSendNotification);
+    });
+}
+
 // Ask once for audio-read access, then run `then` either way — a refusal must
 // still open the browser (internal/app storage is always readable).
 void MainComponent::ensureStoragePermission (std::function<void()> then)
@@ -13729,7 +13957,7 @@ void MainComponent::ensureStoragePermission (std::function<void()> then)
     //  SDK 28 y aqui isRequired ya devuelve false de Android 10 en adelante,
     //  asi que esto solo pregunta en los telefonos donde la respuesta cambia
     //  algo. Para los demas la puerta es MediaStore, que no pide nada.
-    auto luegoElDeEscribir = [this, then]
+    auto luegoElDeEscribir = [then]
     {
         if (RP::isRequired (RP::writeExternalStorage) && ! RP::isGranted (RP::writeExternalStorage))
         {
@@ -13797,6 +14025,7 @@ void MainComponent::openBrowseForFolder (ProjectStore::Carpeta que)
     auditionedFile = juce::File();
     apuntaApertura (browseSheet);   // antes de cerrar: ver su definicion
     closeAllSheets();
+    aseguraNavegador();
     browseSheet.setVisible (true);
     browseSheet.toFront (false);
     //  Empieza donde esta hoy, que es de donde se sale para cambiarlo.
@@ -13898,6 +14127,7 @@ void MainComponent::openBrowseForPad (int index)
     selectPad (index);                       // the target pad reads as selected behind the sheet
     apuntaApertura (browseSheet);   // antes de cerrar: ver su definicion
     closeAllSheets();
+    aseguraNavegador();
     browseSheet.setVisible (true);
     browseSheet.toFront (false);
     resized();
@@ -13957,9 +14187,13 @@ void MainComponent::refrescaBrowseVacio()
     //  Lo que si es cierto hoy: el resto de la app cabe en un renglon en la
     //  pantalla mas estrecha, y este rotulo tambien puede. «prueba en otra
     //  carpeta» dice las dos cosas —que aqui no vale y que hacer— en la mitad.
-    const auto texto = (browseModo == browseCarpeta)
-                         ? T ("vacia, pero vale")
-                         : T ("prueba en otra carpeta");
+    //
+    //  Y EN LA CARPETA DE LA APP, recien instalada, no hay otra que probar: esa
+    //  es la de los sonidos propios y esta vacia. Lo que si hay es EXTRAS, la
+    //  tapa de abajo (auditoria 2026-10, visual#45 y ux-flujos#13).
+    const auto texto = (browseModo == browseCarpeta)              ? T ("vacia, pero vale")
+                     : browser->getRoot() == ProjectStore::samples() ? T ("aun sin sonidos: toca EXTRAS")
+                                                                     : T ("prueba en otra carpeta");
 
     if (vacia && browseVacio.getText() != texto) browseVacio.setText (texto, juce::dontSendNotification);
     if (browseVacio.isVisible() != vacia)        browseVacio.setVisible (vacia);
@@ -14123,7 +14357,7 @@ juce::ValueTree MainComponent::captureState() const
         }
         s.addChild (song, -1, nullptr);
     }
-    s.setProperty ("version", 1, nullptr);
+    s.setProperty ("version", kVersionProyecto, nullptr);
     s.setProperty ("swing", engine.getSwing(), nullptr);
     //  Se guarda el INDICE y no las negras por paso: un float en un fichero de
     //  proyecto que luego hay que volver a casar con uno de los cinco valores
@@ -15036,6 +15270,16 @@ void MainComponent::applyState (const juce::ValueTree& s)
             const int i = (int) p.getProperty ("i", -1);
             if (! juce::isPositiveAndBelow (i, kNumPads)) continue;
 
+            //  CADA NUMERO, DENTRO DE LO QUE SU MANDO ENSENA. El motor ya
+            //  acota en su puerta, pero lo que se guarda y se ensena es ESTA
+            //  copia: un 1e300 sonaba bien, se leia mal y volvia al fichero en
+            //  cada GUARDAR (auditoria 2026-10, persistencia#12).
+            auto num = [&p] (const char* clave, double defecto, double lo, double hi)
+            {
+                const double v = (double) p.getProperty (clave, defecto);
+                return (float) (std::isfinite (v) ? juce::jlimit (lo, hi, v) : defecto);
+            };
+
             padName[(size_t) i]    = p.getProperty ("name", juce::String()).toString();
             //  LO QUE NO TRAE LA PROPIEDAD SE MIGRA UNA VEZ, y no se le da un
             //  defecto: un fichero escrito antes de que esta marca existiera no
@@ -15048,19 +15292,19 @@ void MainComponent::applyState (const juce::ValueTree& s)
             padDeFabrica[(size_t) i] = p.hasProperty ("fab")
                                          ? (bool) p.getProperty ("fab")
                                          : (padName[(size_t) i] == Kits::table()[(size_t) i].name);
-            padPitch[(size_t) i]   = (float) p.getProperty ("pitch", 0.0);
-            padCents[(size_t) i]   = (float) p.getProperty ("cents", 0.0);
+            padPitch[(size_t) i]   = num ("pitch", 0.0, -48.0, 48.0);
+            padCents[(size_t) i]   = num ("cents", 0.0, -100.0, 100.0);
             padKeepLen[(size_t) i] = (bool)  p.getProperty ("keeplen", false);
-            padTiempos[(size_t) i] = juce::jlimit (0.0f, 256.0f, (float) p.getProperty ("tiempos", 0.0));
-            padGain[(size_t) i]    = (float) p.getProperty ("gain", 0.85);
+            padTiempos[(size_t) i] = num ("tiempos", 0.0, 0.0, 256.0);
+            padGain[(size_t) i]    = num ("gain", 0.85, 0.0, 4.0);
             engine.setPadMute (i, (bool) p.getProperty ("mute", false));
             engine.setPadSolo (i, (bool) p.getProperty ("solo", false));
             //  El recorte se guarda en 0..1 y se convierte a muestras mas
             //  abajo: un 9 o un -3 en el fichero daria un indice fuera del
             //  buffer, y `(int)` sobre eso es conversion indefinida antes de
             //  llegar siquiera al motor. Los demas los acotan los setters.
-            padStart01[(size_t) i] = juce::jlimit (0.0f, 1.0f, (float) p.getProperty ("start", 0.0));
-            padEnd01[(size_t) i]   = juce::jlimit (0.0f, 1.0f, (float) p.getProperty ("end", 1.0));
+            padStart01[(size_t) i] = num ("start", 0.0, 0.0, 1.0);
+            padEnd01[(size_t) i]   = num ("end", 1.0, 0.0, 1.0);
             padLoop[(size_t) i]    = (bool)  p.getProperty ("loop", false);
             //  Default true: a project saved before AUTOCUT existed has no
             //  such property, and it should come back behaving like every
@@ -15068,31 +15312,31 @@ void MainComponent::applyState (const juce::ValueTree& s)
             padSelfCut[(size_t) i] = (bool)  p.getProperty ("autocut", true);
             padReverse[(size_t) i] = (bool)  p.getProperty ("reverse", false);
             padChokeUI[(size_t) i] = (int)   p.getProperty ("choke", 0);
-            padPan[(size_t) i]     = (float) p.getProperty ("pan", 0.0);
+            padPan[(size_t) i]     = num ("pan", 0.0, -1.0, 1.0);
             //  UNO por defecto: un proyecto guardado antes de que el ancho
             //  existiera no trae la propiedad y tiene que volver sonando
             //  exactamente como se guardo. El cero del array seria mono.
-            padAnchoUI[(size_t) i] = (float) p.getProperty ("ancho", 1.0);
+            padAnchoUI[(size_t) i] = num ("ancho", 1.0, 0.0, 2.0);
             engine.setPadAncho (i, padAnchoUI[(size_t) i]);
             {
                 const auto a = juce::StringArray::fromTokens (p.getProperty ("arp").toString(), " ", "");   // LS5
                 engine.setPadArp (i, a.size() > 0 ? a[0].getIntValue() : 0,
                                   a.size() > 1 ? a[1].getIntValue() : 1, a.size() > 2 ? a[2].getIntValue() : 1);
             }
-            padAttack[(size_t) i]  = (float) p.getProperty ("attack", 2.0);
-            padRelease[(size_t) i] = (float) p.getProperty ("release", 5.0);
+            padAttack[(size_t) i]  = num ("attack", 2.0, 0.0, 10000.0);
+            padRelease[(size_t) i] = num ("release", 5.0, 0.0, 20000.0);
             //  Ausente = falso = manda el `release` de arriba. Ver captureState.
             padSueltaPreset[(size_t) i] = ((int) p.getProperty ("relp", 0) != 0);
             //  Un proyecto guardado antes de que el filtro existiera no lleva
             //  estas dos, y tiene que volver SIN filtrar - abierto del todo -
             //  o sonaria distinto de como se guardo. El cero del array seria
             //  0 Hz, o sea mudo.
-            padCut[(size_t) i]  = (float) p.getProperty ("corte", (double) AudioEngine::kFiltOpenHz);
-            padReso[(size_t) i] = (float) p.getProperty ("reson", 0.0);
+            padCut[(size_t) i]  = num ("corte", AudioEngine::kFiltOpenHz, 20.0, AudioEngine::kFiltOpenHz);
+            padReso[(size_t) i] = num ("reson", 0.0, 0.0, 1.0);
             //  Cero por defecto: un proyecto de antes de que esto existiera se
             //  guardo con el corte seco y tiene que volver seco.
-            padFadeIn[(size_t) i]  = (float) p.getProperty ("suavein", 0.0);
-            padFadeOut[(size_t) i] = (float) p.getProperty ("suaveout", 0.0);
+            padFadeIn[(size_t) i]  = num ("suavein", 0.0, 0.0, 500.0);
+            padFadeOut[(size_t) i] = num ("suaveout", 0.0, 0.0, 500.0);
             engine.setPadFadeIn  (i, padFadeIn[(size_t) i]);
             engine.setPadFadeOut (i, padFadeOut[(size_t) i]);
             engine.setPadCutoff (i, padCut[(size_t) i]);
@@ -15188,7 +15432,7 @@ void MainComponent::applyState (const juce::ValueTree& s)
                                 : engine.getSampleLength (i);
             if (len > 0)
             {
-                engine.setPadVentana (i, (int) (padStart01[(size_t) i] * len), (int) (padEnd01[(size_t) i]   * len));
+                engine.setPadVentana (i, (int) ((double) padStart01[(size_t) i] * len), (int) ((double) padEnd01[(size_t) i] * len));
             }
 
             engine.setPadPitch   (i, padPitch[(size_t) i] + padCents[(size_t) i] / 100.0f);
@@ -15650,9 +15894,24 @@ void MainComponent::stepPadSaveJob()
         if (auto sb = uiSample[(size_t) i];
             sb != nullptr && sb->familia < 0 && sb->buffer.getNumSamples() > 0)
         {
+            //  LO QUE YA ESTA ESCRITO NO SE REESCRIBE: guardar encima del
+            //  proyecto abierto volvia a escribir los 64 WAV -30 MB- por mover
+            //  un fader (persistencia#8). Un SampleBuffer no cambia de audio,
+            //  asi que su fichero vale mientras siga ahi con su tamano.
+            if (const juce::File ya (sb->guardadoEn.isNotEmpty() ? juce::File (sb->guardadoEn) : juce::File());
+                sb->guardadoTam > 0 && ya.getParentDirectory() == padSaveJob->folder.getChildFile ("samples")
+                && ya.existsAsFile() && ya.getSize() == sb->guardadoTam)
+            {
+                ++padSaveJob->written;
+                padSaveJob->wav[(size_t) i] = ya.getFileName();
+                continue;
+            }
+
             const auto dest = ProjectStore::sampleFile (padSaveJob->folder, i, padSaveJob->marca);
             if (ProjectStore::writeSample (dest, sb->buffer, sb->sourceSampleRate))
             {
+                sb->guardadoEn  = dest.getFullPathName();
+                sb->guardadoTam = dest.getSize();
                 ++padSaveJob->written;
                 padSaveJob->wav[(size_t) i] = dest.getFileName();
             }
@@ -15741,7 +16000,7 @@ void MainComponent::finishProjectSave (PadSaveJob& job)
         //  answer to this is almost always the folder, not the app. Y lo que
         //  este guardado escribio se va: no lo nombra nadie.
         for (const auto& w : job.wav)
-            if (w.isNotEmpty()) samples.getChildFile (w).deleteFile();
+            if (w.contains (job.marca)) samples.getChildFile (w).deleteFile();   // los de otro guardado son del bueno
         for (const auto& w : job.wavTomas)
             if (w.isNotEmpty()) samples.getChildFile (w).deleteFile();
         status.setText (T ("NO se pudo guardar en %1: el anterior sigue como estaba",
@@ -15855,6 +16114,15 @@ void MainComponent::finishProjectOpen (const juce::String& name, const juce::Val
 
     apuntaProyecto (name);
     closeAllSheets();
+    //  UN FICHERO DE UNA ZATI MAS NUEVA puede traer cosas que esta no conoce, y
+    //  guardarlo encima las borra: `version` se escribia y no la leia nadie
+    //  (auditoria 2026-10, persistencia#17).
+    if ((int) tree.getProperty ("version", 1) > kVersionProyecto)
+    {
+        status.setText (T ("\"%1\" es de una ZATI mas nueva: guardalo con otro nombre", name),
+                        juce::dontSendNotification);
+        return;
+    }
     status.setText (missing > 0
                         ? T ("Abierto \"%1\"  [%2 pads, %3 sin audio]", name,
                              juce::String (restored), juce::String (missing))
@@ -16190,7 +16458,17 @@ void MainComponent::deleteProject (juce::String name)
         status.setText (T ("DEMO es de solo lectura"), juce::dontSendNotification);
         return;
     }
-    ProjectStore::folderFor (name).deleteRecursively();
+    //  Y SE MIRA SI SE FUE: decia «Borrado» sobre una carpeta que el sistema
+    //  no habia dejado borrar y que la lista volvia a ensenar (persistencia#16).
+    const auto carpeta = ProjectStore::folderFor (name);
+    carpeta.deleteRecursively();
+    if (carpeta.getChildFile ("project.xml").existsAsFile())
+    {
+        refreshProjectList();
+        status.setText (T ("NO se pudo borrar \"%1\"", name), juce::dontSendNotification);
+        setSheet.repintaTarjeta();
+        return;
+    }
     if (currentProject == name)
     {
         apuntaProyecto ({});
@@ -16449,10 +16727,22 @@ void MainComponent::newProject()
     //  next launch would restore the machine the user just emptied.
     session.clear();
     session.adopt (vivos(), kVivos);
+    //  Y el estado vacio se encarga YA: hasta el siguiente autoguardado no
+    //  habia sesion ninguna, y morir en esos veinte segundos traia la fabrica
+    //  de vuelta en vez del proyecto nuevo (persistencia#20).
+    session.pideEstado (textoSesion());
 
     selectPad (0);
     closeAllSheets();
     status.setText (T ("Proyecto nuevo"), juce::dontSendNotification);
+}
+
+//  ABRIR y BORRAR actuan sobre la fila elegida: sin fila, apagadas (producto#19).
+void MainComponent::refrescaTapasProyecto()
+{
+    const bool hay = juce::isPositiveAndBelow (projList.getSelectedRow(), projModel.names.size());
+    projLoadButton.setEnabled (hay);
+    projDeleteButton.setEnabled (hay && ! esDemo (projModel.names[projList.getSelectedRow()]));
 }
 
 void MainComponent::refreshProjectList()
@@ -16473,10 +16763,7 @@ void MainComponent::refreshProjectList()
         projNameBox.setText (currentProject, juce::dontSendNotification);
     projList.repaint();
 
-    //  The sheet is as tall as this list, so saving or deleting a project
-    //  changes its height. Without this the card keeps the size it had when
-    //  it opened and the list scrolls inside a box that no longer fits it.
-    resized();
+    refrescaTapasProyecto();
 }
 
 //  Each strip is named the way the pad is: its colour, its number, its sample.
@@ -16582,7 +16869,15 @@ void MainComponent::seqBanda (int pad0, int paso0, int pad1, int paso1)
     seqSel.paso0 = juce::jmin (paso0, paso1);
     seqSel.paso1 = juce::jmax (paso0, paso1);
     stepGrid.setSel (seqSel);
-    resized();      // la tira aparece con la banda
+    //  Y LA TIRA AL SOLTAR: baja la rejilla 48 px, y a mitad de arrastre eso
+    //  era cambiarle el carril al dedo que estaba marcando.
+    bandaPorMaquetar = true;
+    if (! stepGrid.isMouseButtonDown()) maquetaBanda();
+}
+
+void MainComponent::maquetaBanda()
+{
+    if (std::exchange (bandaPorMaquetar, false)) resized();
 }
 
 void MainComponent::seqVaciaSel()
@@ -17391,7 +17686,8 @@ void MainComponent::songBanda (int lane0, int paso0, int lane1, int paso1)
     songSel.paso0 = juce::jmin (paso0, paso1);
     songSel.paso1 = juce::jmax (paso0, paso1);
     refreshSong (false);
-    resized();      // la tira aparece con la banda
+    bandaPorMaquetar = true;   // la tira aparece al soltar. Ver seqBanda.
+    if (! songGrid.isMouseButtonDown()) maquetaBanda();
 }
 
 void MainComponent::songVaciaSel()
@@ -18557,6 +18853,8 @@ void MainComponent::refreshPiano (bool repintarTarjeta)
             pianoFuerzas[c] = (unsigned char) juce::jlimit (1, 127, engine.getStepVel (b, st, p));
             pianoMarcas[c] = (unsigned char) (engine.getStepMarcas (b, st, p)
                                               & (AudioEngine::kMarcaFlam | AudioEngine::kMarcaGlide));
+            for (int k = st + 1; k < pasoDeColumna (c) + ppc && k < AudioEngine::kNumSteps; ++k)
+                if (pattern[(size_t) b][(size_t) k][(size_t) p]) pianoMarcas[c] |= PianoRoll::kMarcaMasVista;
         }
         if (pattern[(size_t) b][(size_t) st][(size_t) p])
             pianoCells[c * PianoRoll::kMaxNotas + n++] = (signed char) engine.getStepNote (b, st, p);
@@ -18748,8 +19046,7 @@ void MainComponent::grabaAlArreglo()
 
     //  El clic y la cuenta salen de la preferencia. Ver armaCuentaSiToca.
 
-    using RP = juce::RuntimePermissions;
-    auto arranca = [this, slot]
+    auto arranca = [this]
     {
         recordingActive = true;               // el camino de PARAR es el del micro
         grabandoAlArreglo = true;
@@ -18765,7 +19062,7 @@ void MainComponent::grabaAlArreglo()
         //  `Tests/tomas.py` sacaba las DOS tomas en el mismo pad (C01) y el
         //  nombre sin cambiar -«VINYL» en vez de «TOMA 1»- porque ninguna de
         //  las dos llegaba a tener una sola muestra.
-        pideEncargoAudio ([this] { abreCon (2); }, [this, slot]
+        pideEncargoAudio ([this] { abreCon (2); }, [this]
         {
             aplicaMonitor (false);
             tomaArmada = true;
@@ -18793,15 +19090,7 @@ void MainComponent::grabaAlArreglo()
                             juce::dontSendNotification);
     };
 
-    if (! RP::isRequired (RP::recordAudio) || RP::isGranted (RP::recordAudio))
-        arranca();
-    else
-        RP::request (RP::recordAudio, [this, arranca] (bool granted)
-        {
-            if (granted) arranca();
-            else status.setText (T ("Sin permiso de microfono: no puedo grabar"),
-                                 juce::dontSendNotification);
-        });
+    conMicro (std::move (arranca));
 }
 
 //  PONER UN CLIP: el sonido del pad elegido, desde el compas que se toco.
@@ -19335,7 +19624,7 @@ void MainComponent::ponToma (SampleBuffer::Ptr sb, int pista, int paso)
     const int pc = juce::jmax (1, engine.pasosPorCompas());
     const int p  = juce::jlimit (0, AudioEngine::kSongBars * pc - 1, paso);
     pushUndo (T ("GRABAR"));
-    tomas.push_back ({ sb, "TOMA " + juce::String ((int) tomas.size() + 1) });
+    tomas.push_back ({ sb, T ("TOMA %1", juce::String ((int) tomas.size() + 1)) });
     ClipUI c;
     c.toma   = (int) tomas.size() - 1;
     c.pista  = juce::jlimit (0, AudioEngine::kAudioTracks - 1, pista);
@@ -20230,6 +20519,28 @@ juce::String MainComponent::exportSourceLabel() const
     return T ("PATRON P%1", juce::String (engine.getEditPattern() + 1));
 }
 
+//  ¿Suena este pad en lo que se va a exportar? La cancion, la cadena o el
+//  patron, por el mismo orden que `exportSourceLabel`.
+bool MainComponent::padEnLaFuente (int pad) const
+{
+    auto enPatron = [this, pad] (int banco)
+    {
+        if (! juce::isPositiveAndBelow (banco, (int) pattern.size())) return false;
+        const int len = juce::jmin (engine.getPatternLength (banco), (int) pattern[(size_t) banco].size());
+        for (int s = 0; s < len; ++s) if (pattern[(size_t) banco][(size_t) s][(size_t) pad]) return true;
+        return false;
+    };
+
+    if (engine.isSongMode())
+    {
+        for (const auto& b : bloques)
+            if (b.bank < 0 ? -(b.bank) - 1 == pad : enPatron (b.bank)) return true;
+        return false;
+    }
+    for (int i = 0; i < engine.getChainLength(); ++i) if (enPatron (engine.getChainSlot (i))) return true;
+    return engine.getChainLength() == 0 && enPatron (engine.getEditPattern());
+}
+
 void MainComponent::startExport (bool stems)
 {
     if (exportJob != nullptr) return;
@@ -20373,9 +20684,16 @@ void MainComponent::terminaRebotVivo()
     //  trabajo.
     if (exportOk && ! ProjectStore::exportsElegida())
     {
-        const auto ruta = MediaStore::publicar (vivoFichero, "ZATI",
-                                                exportOgg ? "audio/ogg" : "audio/wav");
-        if (ruta.isNotEmpty()) vivoFichero.deleteFile();
+        //  Con la URI, que es lo que COMPARTIR manda (android#5).
+        const juce::String mime = exportOgg ? "audio/ogg" : "audio/wav";
+        juce::String uri;
+        const auto ruta = MediaStore::publicar (vivoFichero, "ZATI", mime, &uri);
+        if (ruta.isNotEmpty())
+        {
+            vivoFichero.deleteFile();
+            exportUri = uri;
+            exportMime = mime;
+        }
     }
     exportSheet.repintaTarjeta();
 }
@@ -21189,7 +21507,6 @@ void MainComponent::startMeasure()
     if (! esperaAbridor (kEsperaCierreMs)) return;
     if (measuring) return;
 
-    using RP = juce::RuntimePermissions;
     auto begin = [this]
     {
         measuring = true;
@@ -21210,14 +21527,11 @@ void MainComponent::startMeasure()
         });
     };
 
-    if (! RP::isRequired (RP::recordAudio) || RP::isGranted (RP::recordAudio))
-        begin();
-    else
-        RP::request (RP::recordAudio, [this, begin] (bool granted)
-        {
-            if (granted) begin();
-            else { measureNote = T ("sin permiso de microfono"); setSheet.repintaTarjeta(); }
-        });
+    conMicro (std::move (begin), [this]
+    {
+        measureNote = T ("sin permiso de microfono");
+        setSheet.repintaTarjeta();
+    });
 }
 
 void MainComponent::finishMeasure()
@@ -21319,6 +21633,42 @@ void MainComponent::refreshMidiDevices()
     setSheet.repintaTarjeta();
 }
 
+//  El aparato elegido se fue o ha vuelto. Sin esto, soltar el cable dejaba
+//  RECIBIR encendido y el puente abierto contra nada: volver a enchufarlo no
+//  hacia sonar una sola tecla hasta apagar y encender a mano.
+void MainComponent::midiCambio()
+{
+    refreshMidiDevices();
+
+    auto mira = [this] (juce::ComboBox& caja, const juce::String& puesto, bool encendido, bool& falta,
+                        auto cierra, auto abre)
+    {
+        if (! encendido || puesto.isEmpty()) return;
+        int id = 0;
+        for (int i = 0; i < caja.getNumItems(); ++i)
+            if (caja.getItemText (i) == puesto) id = caja.getItemId (i);
+        if (id == 0)
+        {
+            if (falta) return;
+            falta = true;
+            cierra();
+            status.setText (T ("%1 desenchufado", puesto), juce::dontSendNotification);
+        }
+        else if (falta)
+        {
+            caja.setSelectedId (id, juce::dontSendNotification);
+            falta = false;
+            if (abre()) status.setText (T ("%1 enchufado", puesto), juce::dontSendNotification);
+        }
+    };
+    mira (midiOutBox, midiOutPuesto, midiOutBtn.getToggleState(), midiOutFalta,
+          [this] { midi.closeOutput(); engine.setMidiOutEnabled (false); },
+          [this] { const bool ok = midi.openOutput (midiOutPuesto); engine.setMidiOutEnabled (ok); return ok; });
+    mira (midiInBox, midiInPuesto, midiInBtn.getToggleState(), midiInFalta,
+          [this] { midi.closeInput(); },
+          [this] { return midi.openInput (midiInPuesto); });
+}
+
 //  Abrir y cerrar los aparatos segun las dos tapas. Es el unico sitio que los
 //  toca, y siempre desde el hilo de mensajes.
 void MainComponent::applyMidiChoice()
@@ -21340,6 +21690,8 @@ void MainComponent::applyMidiChoice()
     //  esto apagado, un disparo no cuesta ni un byte de mas en el hilo de
     //  audio.
     engine.setMidiOutEnabled (midi.hasOutput());
+    midiOutPuesto = midi.hasOutput() ? midiOutBox.getText() : juce::String();
+    midiOutFalta  = false;
 
     if (wantIn && midiInBox.getText().isNotEmpty())
     {
@@ -21350,6 +21702,8 @@ void MainComponent::applyMidiChoice()
         }
     }
     else midi.closeInput();
+    midiInPuesto = midi.hasInput() ? midiInBox.getText() : juce::String();
+    midiInFalta  = false;
 
     setSheet.repintaTarjeta();
 }
@@ -22605,7 +22959,7 @@ void MainComponent::montaResintesis (int pad, SampleBuffer::Ptr sb)
     padStart01[(size_t) pad] = keepStart;
     padEnd01[(size_t) pad]   = keepEnd;
     const int len = sb->buffer.getNumSamples();
-    engine.setPadVentana (pad, (int) (keepStart * (float) len), (int) (keepEnd   * (float) len));
+    engine.setPadVentana (pad, (int) ((double) keepStart * len), (int) ((double) keepEnd * len));
     if (auto* p = pads[pad])
         p->setSampleInfo (uiSample[(size_t) pad], padName[(size_t) pad], keepStart, keepEnd);
 
@@ -22766,6 +23120,8 @@ void MainComponent::exportaMidiPatron()
 //  accion de esta ficha que no se arregla tocando otra vez.
 void MainComponent::importaMidiPatron (const juce::File& f)
 {
+    static_assert (MidiArchivo::kVocesPaso == AudioEngine::kExtraNotes + 1 && MidiArchivo::kLargoMax == AudioEngine::kLenMax,
+                   "los topes del MIDI son los del motor");
     MidiArchivo::Parte parte;
     const bool esMidi = f.hasFileExtension ("mid;midi;rmi;kar") && f.getSize() <= 4 * 1024 * 1024;   // estabilidad#21
     const auto notas = esMidi ? MidiArchivo::lee (f, AudioEngine::kNumSteps, parte, engine.pasoUnidades(), engine.getBpm()) : decltype (MidiArchivo::lee (f, 0, parte)) {};
@@ -22855,6 +23211,7 @@ void MainComponent::openBrowseForMidi()
     auditionedFile = juce::File();
     apuntaApertura (browseSheet);   // antes de cerrar: ver su definicion
     closeAllSheets();
+    aseguraNavegador();
     browseSheet.setVisible (true);
     browseSheet.toFront (false);
     //  Empieza donde la app los deja, que es de donde salen los que ella misma
@@ -23080,6 +23437,8 @@ void MainComponent::refrescaRejillaModo()
 void MainComponent::toggleRecordArm()
 {
     recArmed = ! recArmed;
+    recMidi.store (recArmed, std::memory_order_relaxed);
+    recConFoto = false;
     styleButton (recButton, recArmed ? kRec : kKey);
     recButton.setButtonText (recArmed ? T ("REC ON") : T ("REC"));
 
@@ -23133,6 +23492,11 @@ void MainComponent::appSuspended()
         toggleMicSampling();
     if (resamplingActive)               // si no, volver vacia la toma (estabilidad#6)
         toggleResample();
+    //  Y EL REBOTE EN VIVO SE CIERRA AQUI: sin salida no hay nada mas que
+    //  escribir, y un proceso que muere en segundo plano dejaba el WAV con la
+    //  cabecera a medias y sin publicar (android#5).
+    if (vivoJob != nullptr)
+        terminaRebotVivo();
 
     engine.postPanic();          // no voice is left ringing into the silence
     autosave();
@@ -23174,6 +23538,7 @@ void MainComponent::appResumed()
     audioFocus.request();
     pausedByFocus = false;
     pideAbrirSalida();
+    ponBarrasDelSistema();       // la actividad puede ser otra (android#7)
 
     //  A transport stranded by a trip to the background.
     //
@@ -23214,6 +23579,8 @@ void MainComponent::audioFocusLost (bool permanently)
         toggleMicSampling();
     if (resamplingActive)
         toggleResample();
+    if (vivoJob != nullptr)             // android#5
+        terminaRebotVivo();
 
     //  Remember whether the SEQUENCER was rolling, not just whether the audio
     //  device existed. Coming back used to restore the stream and leave the
@@ -23812,7 +24179,15 @@ void MainComponent::toggleResample()
     if (auto sb = engine.finishRecording())
     {
         pushUndo (T ("REMUESTREAR"));
-        assignSampleToPad (resamplingSlot, sb, "TOMA " + juce::String (resamplingSlot % kPadsPerBank + 1));
+        assignSampleToPad (resamplingSlot, sb, T ("TOMA %1", juce::String (resamplingSlot % kPadsPerBank + 1)));
+        //  Un remuestreo suena como sonaba: si salio en mono, el pad nace sin
+        //  abrir. Con el ST puesto volvia ensanchado y cargado a un lado,
+        //  -9.8 dB contra -13.1 (audio-dsp#4). La tapa ST lo abre si se quiere.
+        if (sb->buffer.getNumChannels() == 1)
+        {
+            padAnchoUI[(size_t) resamplingSlot] = 0.0f;
+            engine.setPadAncho (resamplingSlot, 0.0f);
+        }
         refreshPad (resamplingSlot);
         refreshPadArt (resamplingSlot);
         session.sync (vivos(), kVivos, [this] { return textoSesion(); });
@@ -23837,7 +24212,6 @@ void MainComponent::toggleMicSampling()
 
         // Ask for the mic explicitly: opening the input without the grant
         // silently yields a dead stream, which reads as "REC does nothing".
-        using RP = juce::RuntimePermissions;
         auto begin = [this, slot]
         {
             recordingSlot = slot;
@@ -23890,19 +24264,7 @@ void MainComponent::toggleMicSampling()
             }
         };
 
-        if (! RP::isRequired (RP::recordAudio) || RP::isGranted (RP::recordAudio))
-        {
-            begin();
-        }
-        else
-        {
-            RP::request (RP::recordAudio, [this, begin] (bool granted)
-            {
-                if (granted) begin();
-                else status.setText (T ("Sin permiso de microfono: no puedo grabar"),
-                                     juce::dontSendNotification);
-            });
-        }
+        conMicro (std::move (begin));
     }
     else
     {
@@ -23992,7 +24354,7 @@ void MainComponent::toggleMicSampling()
             //  pad donde esta. Dieciseis pads con nombre en un banco son la
             //  lista, sin inventar un segundo sitio donde vive un sonido.
             assignSampleToPad (recordingSlot, sb,
-                               "TOMA " + juce::String (recordingSlot % kPadsPerBank + 1));
+                               T ("TOMA %1", juce::String (recordingSlot % kPadsPerBank + 1)));
             status.setText (T ("Grabado en el pad %1  [%2s]", etiquetaPad (recordingSlot),
                                juce::String (engine.getRecordSeconds(), 1)), juce::dontSendNotification);
         }
@@ -24229,6 +24591,7 @@ void MainComponent::timerCallback()
     //  este hilo y en que. Es lo unico que convierte un «Zati Sampler no
     //  responde» en un dato en vez de en una deduccion.
     Bitacora::late();
+    recogeMidiGrabado();
     if (status.getText() != estadoDicho && juce::Time::getMillisecondCounter() - estadoCuando > 1000)   // accesibilidad#6
     {
         estadoDicho = status.getText(); estadoCuando = juce::Time::getMillisecondCounter();

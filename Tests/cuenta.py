@@ -21,7 +21,8 @@
 #
 #      python3 Tests/cuenta.py
 # ============================================================================
-import json, os, subprocess, sys, tempfile
+import json, os, subprocess, sys
+from _casa import casaTmp
 
 #  LA PANTALLA QUE SE COMPRUEBA ES LA QUE SE USA: `PANTALLA` vive en
 #  `kits.py`, al lado de `display_alive`, y quien arranca la app la escribe
@@ -35,7 +36,7 @@ APP  = os.path.join (ROOT, "build", "Zati_artefacts", "Release", "Zati")
 
 
 def corre (ruta=None):
-    casa = tempfile.mkdtemp (prefix="zati-cuenta-")
+    casa = casaTmp ("zati-cuenta-")
     env = dict (os.environ, DISPLAY=PANTALLA, HOME=casa,
                 XDG_DATA_HOME=os.path.join (casa, ".local", "share"),
                 ZATI_AUDIT="1", ZATI_SIZE="412x915", ZATI_LANG="es",

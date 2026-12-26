@@ -1505,30 +1505,28 @@ public:
         return b;
     }
 
-    //  EL ROTULO DE LA CAJA DEL NOMBRE, con su ancho. JUCE pone la caja a 50
-    //  px del filo y el rotulo pegado se queda con lo que haya a su izquierda:
-    //  le bastaba a «file:», no a «nombre:» (41 sobre 30 en 360x640, expo.py)
-    //  ni al arabe. Se corre la caja lo que pida el rotulo, nunca menos.
+    //  EL NAVEGADOR EN DEDOS Y A TODO EL ANCHO. La maqueta de JUCE es de raton:
+    //  la ruta y la tecla de subir median 22 px de alto -la mitad de lo que
+    //  pide un dedo, en lo primero que se toca para cambiar de carpeta- y todo
+    //  iba metido veinte pixeles hacia dentro, sin casar con las tapas de abajo.
+    //  Y la caja del nombre no se ensena: era de solo lectura y repetia la fila
+    //  que ya esta marcada en la lista (auditoria 2026-10, ux-flujos#13).
     void layoutFileBrowserComponent (juce::FileBrowserComponent& browser,
                                      juce::DirectoryContentsDisplayComponent* lista,
-                                     juce::FilePreviewComponent* vista,
+                                     juce::FilePreviewComponent*,
                                      juce::ComboBox* ruta, juce::TextEditor* nombre,
                                      juce::Button* subir) override
     {
-        juce::LookAndFeel_V4::layoutFileBrowserComponent (browser, lista, vista, ruta, nombre, subir);
-        if (nombre == nullptr) return;
+        auto b = browser.getLocalBounds();
 
-        for (auto* c : browser.getChildren())
-            if (auto* l = dynamic_cast<juce::Label*> (c))
-                if (l->getAttachedComponent() == nombre)
-                {
-                    const int pide = (int) std::ceil (juce::GlyphArrangement::getStringWidth (getLabelFont (*l),
-                                                                                             l->getText()))
-                                   + getLabelBorderSize (*l).getLeftAndRight() + 1;
-                    auto b = nombre->getBounds();
-                    const int x = juce::jmax (b.getX(), 8 + pide);
-                    nombre->setBounds (b.withLeft (juce::jmin (x, b.getRight() - 40)));
-                }
+        auto arriba = b.removeFromTop (Metrics::hit);
+        if (subir != nullptr) subir->setBounds (Lang::takeEnd (arriba, Metrics::hit + Metrics::gap));
+        Lang::takeEnd (arriba, Metrics::gap);
+        if (ruta != nullptr) ruta->setBounds (arriba);
+        b.removeFromTop (Metrics::xs);
+
+        if (nombre != nullptr) nombre->setVisible (false);
+        if (auto* l = dynamic_cast<juce::Component*> (lista)) l->setBounds (b);
     }
 
     // ---- Browser row: flat, mono type, a coloured tick for directories.
@@ -2081,7 +2079,7 @@ public:
                 //  GRAFITO y el blanco no llegan sobre un relleno claro
                 //  (FFFFFF sobre F2A49E, 1.99:1). Si ninguna llega a 4.5, la
                 //  casi negra.
-                auto tinta = ZatiColours::bestOn (fondo, ZatiColours::ink, juce::Colours::white);
+                auto tinta = ZatiColours::textOn (fondo);
                 if (ZatiColours::contrastRatio (tinta, fondo) < 4.5f)
                     tinta = ZatiColours::bestOn (fondo, tinta, juce::Colour (0xff141414));
                 //  Para el banco: la tinta y un punto de la caja sin letra -la
@@ -2401,8 +2399,9 @@ public:
             //  el dibujo era correcto y lo que el volcado publicaba no: la
             //  regla del banco leia un lado que nadie pinta. Cuadrada aqui, la
             //  cuenta se hace una vez y en el sitio que la sabe.
-            r.icono = r.texto.removeFromLeft (lado).withSizeKeepingCentre (lado, lado);
-            r.texto.removeFromLeft (Metrics::halfGap);
+            //  Al principio de la lectura, o sea a la derecha en arabe.
+            r.icono = Lang::takeStart (r.texto, lado).withSizeKeepingCentre (lado, lado);
+            Lang::takeStart (r.texto, Metrics::halfGap);
             return r;
         }
 
@@ -2430,6 +2429,16 @@ public:
         //  reparten seis.
         return r;
     }
+
+    //  LA TAPA APAGADA, en un sitio: la pinta el fondo y la mide el rotulo.
+    static juce::Colour tapaInerte (juce::Colour c)
+    {
+        return c.withSaturation (c.getSaturation() * 0.25f).interpolatedWith (ZatiColours::chassis, 0.55f);
+    }
+
+    //  Lo que pesa la letra de una tapa apagada: menos que una viva y todavia
+    //  se lee -a 0.45 daban 2.3:1, y hay tapas apagadas que dicen por que-.
+    static constexpr float kTintaInerte = 0.60f;
 
     void drawButtonBackground (juce::Graphics& g, juce::Button& b,
                                const juce::Colour& backgroundColour,
@@ -2472,8 +2481,7 @@ public:
             auto tapa = b.findColour (juce::TextButton::buttonColourId);
             if (over && ! down) tapa = tapa.brighter (0.05f);
             if (! b.isEnabled())
-                tapa = tapa.withSaturation (tapa.getSaturation() * 0.25f)
-                           .interpolatedWith (ZatiColours::chassis, 0.55f);
+                tapa = tapaInerte (tapa);
 
             //  La ranura: hundida como la del fader de al lado, o encendida.
             g.setColour (lampara ? backgroundColour : ZatiColours::groove (0.55f));
@@ -2500,8 +2508,7 @@ public:
         if (over && ! down) base = base.brighter (0.05f);
         // A disabled cap reads as inert: desaturated and washed toward the face.
         if (! b.isEnabled())
-            base = base.withSaturation (base.getSaturation() * 0.25f)
-                       .interpolatedWith (ZatiColours::chassis, 0.55f);
+            base = tapaInerte (base);
 
         if (down)
         {
@@ -2638,7 +2645,7 @@ public:
             auto col = off;
             if (std::abs (tapa.getPerceivedBrightness() - col.getPerceivedBrightness()) < 0.30f)
                 col = ZatiColours::textOn (tapa);
-            g.setColour (col.withMultipliedAlpha (b.isEnabled() ? 1.0f : 0.45f));
+            g.setColour (col.withMultipliedAlpha (b.isEnabled() ? 1.0f : kTintaInerte));
             g.setFont (rep.fuente);
             g.drawFittedText (t, rep.texto, juce::Justification::centred, 1, 0.9f);
             return;
@@ -2682,13 +2689,31 @@ public:
         //  Decide against the cap that is actually being painted.
         const bool lit = b.getToggleState();
         auto col = lit ? on : off;
-        const auto cap = b.findColour (lit ? juce::TextButton::buttonOnColourId
-                                           : juce::TextButton::buttonColourId);
+        auto cap = b.findColour (lit ? juce::TextButton::buttonOnColourId
+                                     : juce::TextButton::buttonColourId);
+        //  Y UNA TAPA APAGADA SE PINTA LAVADA: se elige contra lo que se ve. El
+        //  blanco del rojo de CORTAR quedaba sobre rosa palo (visual#29).
+        if (! b.isEnabled()) cap = tapaInerte (cap);
 
         if (std::abs (cap.getPerceivedBrightness() - col.getPerceivedBrightness()) < 0.30f)
             col = ZatiColours::textOn (cap);
 
-        g.setColour (col.withMultipliedAlpha (b.isEnabled() ? 1.0f : 0.45f));
+        const float peso = b.isEnabled() ? 1.0f : kTintaInerte;
+        g.setColour (col.withMultipliedAlpha (peso));
+
+        //  LA × DE CERRAR SE DIBUJA. Como letra median 3.5 pt en una tapa de
+        //  38: la tapa que mas se busca era la mas pequena (visual#13).
+        if (t == Metrics::cruz)
+        {
+            const auto c = capaDe (b.getLocalBounds().toFloat().reduced (0.5f)).withTrimmedBottom (kCapLift)
+                               .translated (0.0f, b.isDown() ? kCapLift : 0.0f).getCentre();
+            const float m = 4.5f;
+            juce::Path x;
+            x.startNewSubPath (c.x - m, c.y - m); x.lineTo (c.x + m, c.y + m);
+            x.startNewSubPath (c.x + m, c.y - m); x.lineTo (c.x - m, c.y + m);
+            g.strokePath (x, juce::PathStrokeType (1.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            return;
+        }
 
         //  The label belongs to the cap, not to the component: the cap sits
         //  kCapLift above the block it is printed on and travels down onto it
@@ -2702,7 +2727,7 @@ public:
         //  eligio midiendo contra la tapa que se esta pintando. Ver Iconos.h.
         if (rep.id != Iconos::Id::ninguno)
             Iconos::dibuja (g, rep.id, rep.icono.toFloat().translated (0.0f, sube),
-                            col.withMultipliedAlpha (b.isEnabled() ? 1.0f : 0.45f));
+                            col.withMultipliedAlpha (peso));
 
         if (t.isEmpty()) return;
 
@@ -2712,7 +2737,7 @@ public:
         //  Con dibujo, el rotulo se pega a EL y no se centra en el hueco: el
         //  grupo ya viene centrado de reparteTapa, y volver a centrar el texto
         //  dentro de su mitad separaria los dos otra vez.
-        const auto just = rep.id != Iconos::Id::ninguno ? juce::Justification::centredLeft
+        const auto just = rep.id != Iconos::Id::ninguno ? Lang::start()
                                                         : juce::Justification::centred;
         //  Y SI EL ROTULO ES SOLO CIFRAS, se dibuja con el juego propio.
         //

@@ -32,6 +32,7 @@
 #include "../Source/Onsets.h"
 #include "../Source/Sintes.h"
 #include "../Source/Diezmador.h"
+#include "../Source/Exporter.h"
 #include "../Source/Eq5.h"
 #include "../Source/FxVisor.h"
 #include <chrono>
@@ -4224,9 +4225,30 @@ int main()
         const int recto = cuando (0);
         const int tarde = cuando (25);
         const int diff  = tarde - recto;
-        const bool ok = recto >= 0 && tarde >= 0 && diff >= 20 && diff <= 26;
-        std::printf ("%-34s recto en el bloque %d   +25%% en el %d   diferencia %d (esperada 23)   %s\n",
-                     "empujon de un paso", recto, tarde, diff, ok ? "OK" : zatiFalla());
+        //  Y HACIA ATRAS LO MISMO: con el tope en cero, HUMANIZAR solo sabia
+        //  llegar tarde (secuenciador#5).
+        const int pronto = cuando (-25) - recto;
+        const bool ok = recto >= 0 && tarde >= 0 && diff >= 20 && diff <= 26 && pronto <= -20 && pronto >= -26;
+        std::printf ("%-34s recto en el bloque %d   +25%% en el %d   diferencia %d (esperada 23)   -25%% %d (esperada -23)   %s\n",
+                     "empujon de un paso", recto, tarde, diff, pronto, ok ? "OK" : zatiFalla());
+
+        //  Y UNA VEZ POR VUELTA, tambien el del paso 0, que se anota en el ultimo
+        //  paso de la vuelta anterior: ni dos golpes ni ninguno.
+        e.clearPattern (0);
+        e.setPatternLength (0, 16);
+        e.setStep (0, 0, 0, true);  e.setStepNudge (0, 0, 0, -30);
+        e.setStep (0, 9, 0, true);  e.setStepNudge (0, 9, 0, -30);
+        e.setPlaying (true);
+        int golpes = 0;
+        const int bloques4 = 4 * 16 * 6000 / 64 - 60;
+        for (int i = 0; i < bloques4; ++i)
+        {
+            e.renderNextBlock (b, 0, 64);
+            if (e.fetchTriggered() & 1u) ++golpes;
+        }
+        e.setPlaying (false);
+        std::printf ("%-34s %d golpes en cuatro vueltas (esperados 8)   %s\n",
+                     "empujon negativo sin repetir", golpes, golpes == 8 ? "OK" : zatiFalla());
     }
 
     //  LS3 FLAM: dos golpes, el de gracia en la rejilla y a media fuerza, el bueno ~22 ms despues.
@@ -5108,9 +5130,14 @@ int main()
                         : s.publicaAutomacion (corta.data(), (int) corta.size());
         });
         int clones = 0, raros = 0;
-        const auto hasta = juce::Time::getMillisecondCounter() + 400;
-        while (juce::Time::getMillisecondCounter() < hasta)
+        //  Por CLONES y no por reloj: con la maquina ocupada, en 400 ms no
+        //  cabian los once que pide el veredicto y salia en rojo sin que
+        //  hubiera nada roto (audio-dsp#32). El reloj queda de tope.
+        const auto t0 = juce::Time::getMillisecondCounter();
+        for (;;)
         {
+            const auto van = juce::Time::getMillisecondCounter() - t0;
+            if ((van >= 400 && clones > 10) || van > 30000) break;
             const auto monton_d = std::make_unique<AudioEngine>();
             monton_d->prepareToPlay (48000.0, 256);
             monton_d->copyStateFrom (s);
@@ -6691,6 +6718,44 @@ int main()
         std::printf ("%-34s plano %d muestras   +12 da %+.2f dB   dibujo vs sonido %.2f dB (banda %d)   %s\n",
                      "el EQ de cinco bandas", distintas, subida, peorDesvio, peorBanda,
                      ok ? "OK" : zatiFalla());
+    }
+
+    //  GIRAR UN MANDO DEL EQ NO CHASQUEA (audio-dsp#29). Un seno de 60 Hz -lo
+    //  que un chasquido no puede esconder- con el estante grave a +12, y el dedo
+    //  llevandolo de 80 a 2000 Hz en cuarenta escalones. Se mide la segunda
+    //  diferencia, que en un seno es minuscula y en un salto no. Y el salto de
+    //  golpe -cargar un preset-, por su pico: por encima de 1 no lo pide nadie.
+    {
+        constexpr int kBloque = 256;
+        auto mide = [] (bool deUna, float& d2, float& pico)
+        {
+            Eq5 eq; eq.prepare (48000.0);
+            eq.ponBanda (0, 80.0f, 12.0f);
+            float a = 0.0f, b = 0.0f; d2 = pico = 0.0f;
+            std::vector<float> x ((size_t) kBloque);
+            for (int k = 0; k < 220; ++k)
+            {
+                if (! deUna && k >= 40 && k < 160 && k % 3 == 0)
+                    eq.ponBanda (0, 80.0f * std::pow (25.0f, (float) (k - 37) / 120.0f), 12.0f);
+                if (deUna && k == 40) eq.ponBanda (0, 2000.0f, 12.0f);
+                for (int i = 0; i < kBloque; ++i)
+                    x[(size_t) i] = 0.25f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 60.0
+                                                              * (double) (k * kBloque + i) / 48000.0);
+                float* canal[2] = { x.data(), nullptr };
+                eq.procesa (canal, 1, 0, kBloque);
+                for (float v : x)
+                {
+                    if (k >= 20) { d2 = juce::jmax (d2, std::abs (v - 2.0f * b + a)); pico = juce::jmax (pico, std::abs (v)); }
+                    a = b; b = v;
+                }
+            }
+        };
+        float d2 = 0.0f, pico = 0.0f, nada = 0.0f;
+        mide (false, d2, nada);
+        mide (true, nada, pico);
+        const bool ok = d2 < 1.0e-3f && pico < 1.2f;
+        std::printf ("%-34s arrastrando %.1e (antes 9.6e-03)   de golpe pico %.2f (antes 9.40)   %s\n",
+                     "el mando del EQ no chasquea", (double) d2, (double) pico, ok ? "OK" : zatiFalla());
     }
 
     //  Y EL EQ DENTRO DEL MOTOR, que es la otra mitad y la que faltaba: lo de
@@ -11346,6 +11411,149 @@ int main()
             const double sobra = 2.0 * db (movido, quieto);
             std::printf ("%-34s aristas %+.1f dB sobre el mando quieto, pico %.2f   %s\n", "muelle mover el ESTIRON", sobra, maxi,
                          std::isfinite (maxi) && maxi < 1.0f && sobra < 12.0 ? "OK" : zatiFalla());
+        }
+    }
+
+    //  ------------------------------------------------------------------
+    //  LA VOZ, regla por regla: lo que la auditoria encontro al leerla y
+    //  ninguna fila miraba.
+    //  ------------------------------------------------------------------
+    {
+        const double fs = 48000.0;
+        auto seno = [fs] (double seg, double hz, float amp)
+        {
+            auto* sb = new SampleBuffer();
+            const int n = (int) (seg * fs);
+            sb->buffer.setSize (2, n);
+            for (int i = 0; i < n; ++i)
+            {
+                const float v = amp * (float) std::sin (2.0 * juce::MathConstants<double>::pi * hz * i / fs);
+                sb->buffer.setSample (0, i, v); sb->buffer.setSample (1, i, v);
+            }
+            sb->sourceSampleRate = fs;
+            return SampleBuffer::Ptr (sb);
+        };
+        struct Banco
+        {
+            std::unique_ptr<AudioEngine> e = std::make_unique<AudioEngine>();
+            juce::AudioBuffer<float> b;
+            std::vector<float> y;
+            int bs;
+            explicit Banco (int bloque) : b (2, bloque), bs (bloque)
+            {
+                e->prepareToPlay (48000.0, bloque); e->setPolyphony (16, 4);
+                enCanalCero (*e);
+            }
+            void pon (int pad, SampleBuffer::Ptr s) { e->setPadGain (pad, 1.0f); e->publishSample (pad, s); rueda (4); y.clear(); }
+            void rueda (int bloques)
+            {
+                for (int k = 0; k < bloques; ++k)
+                {
+                    b.clear(); e->renderNextBlock (b, 0, bs);
+                    for (int i = 0; i < bs; ++i) y.push_back (b.getSample (0, i));
+                }
+            }
+            //  Pico en una ventana, en ms.
+            float pico (double a, double z) const
+            {
+                float p = 0.0f;
+                for (int i = juce::jmax (0, (int) (a * 48.0)); i < juce::jmin ((int) y.size(), (int) (z * 48.0)); ++i) p = juce::jmax (p, std::abs (y[(size_t) i]));
+                return p;
+            }
+        };
+
+        {   //  audio-dsp#2: acabado el ataque, el volumen obedece en el acto.
+            Banco k (128); k.pon (0, seno (6.0, 1000.0, 0.4f));
+            k.e->setPadAttack (0, 2000.0f); k.e->setPadGain (0, 0.25f);
+            k.e->postNoteOnAt (0, 0, 1.0f, AudioEngine::kSostenida);
+            k.rueda (825);                                       // 2.2 s
+            const float bajo = k.pico (2150.0, 2200.0);
+            k.e->setPadGain (0, 1.0f); k.rueda (75);             // 200 ms mas
+            const double sube = 20.0 * std::log10 (k.pico (2300.0, 2400.0) / juce::jmax (1.0e-6f, bajo));
+            std::printf ("%-34s %+.1f dB a los 100 ms de pedir +12   %s\n", "voz el volumen tras el ataque", sube,
+                         std::abs (sube - 12.0) < 0.5 ? "OK" : zatiFalla());
+        }
+        {   //  audio-dsp#21: el largo de la nota no depende del tamano del bloque.
+            auto fin = [&] (int bloque)
+            {
+                Banco k (bloque); k.pon (0, seno (1.0, 1000.0, 0.4f));
+                k.e->postNoteOnAt (0, 0, 1.0f, 1500); k.rueda (16384 / bloque);
+                int ultimo = 0;
+                for (int i = 0; i < (int) k.y.size(); ++i) if (std::abs (k.y[(size_t) i]) > 0.004f) ultimo = i;
+                return ultimo;
+            };
+            const int a = fin (64), z = fin (1024);
+            std::printf ("%-34s acaba en %d con 64 y en %d con 1024   %s\n", "voz el largo no es el bloque", a, z,
+                         a > 1450 && std::abs (a - z) <= 64 ? "OK" : zatiFalla());
+        }
+        {   //  audio-dsp#23: la vuelta de un bucle ni baja ni chasquea. 100.3 ciclos: la costura cae a media
+            //  onda. Queda el quiebro de la pendiente (+17 dB); con el escalon entero serian +34.
+            Banco k (128); k.e->setPadLoop (0, true); k.pon (0, seno (0.1003, 1000.0, 0.4f));
+            k.e->postNoteOnAt (0, 0, 1.0f, AudioEngine::kSostenida); k.rueda (750);
+            const float pleno = k.pico (20.0, 90.0);
+            float hueco = 9.0f, arista = 0.0f, plana = 0.0f;
+            for (double t = 200.0; t < 1800.0; t += 1.0) hueco = juce::jmin (hueco, k.pico (t, t + 1.0));
+            for (int i = 200 * 48; i < 1800 * 48; ++i)
+                arista = juce::jmax (arista, std::abs (k.y[(size_t) i] - 2.0f * k.y[(size_t) i - 1] + k.y[(size_t) i - 2]));
+            for (int i = 20 * 48; i < 90 * 48; ++i)
+                plana = juce::jmax (plana, std::abs (k.y[(size_t) i] - 2.0f * k.y[(size_t) i - 1] + k.y[(size_t) i - 2]));
+            const double baja = 20.0 * std::log10 (hueco / juce::jmax (1.0e-6f, pleno)), sobra = 20.0 * std::log10 (arista / juce::jmax (1.0e-9f, plana));
+            std::printf ("%-34s el ms mas flojo %.1f dB, arista %+.1f dB   %s\n", "voz la vuelta de un bucle", baja, sobra,
+                         baja > -1.0 && sobra < 22.0 ? "OK" : zatiFalla());
+        }
+        {   //  audio-dsp#22: al reves, ENTRA es lo primero que se oye y SALE lo ultimo.
+            auto borde = [&] (bool reves, double& ini, double& fin)
+            {
+                Banco k (128); k.pon (0, seno (1.0, 1000.0, 0.4f));
+                k.e->setPadReverse (0, reves); k.e->setPadFadeIn (0, 200.0f); k.e->setPadFadeOut (0, 0.0f);
+                k.e->postNoteOnAt (0, 0, 1.0f, AudioEngine::kSostenida); k.rueda (375);
+                ini = k.pico (10.0, 30.0) / juce::jmax (1.0e-6f, k.pico (400.0, 600.0));
+                fin = k.pico (960.0, 980.0) / juce::jmax (1.0e-6f, k.pico (400.0, 600.0));
+            };
+            double ia, fa, ir, fr; borde (false, ia, fa); borde (true, ir, fr);
+            std::printf ("%-34s entra %.2f / %.2f, sale %.2f / %.2f   %s\n", "voz el fundido al reves", ia, ir, fa, fr,
+                         std::abs (ia - ir) < 0.05 && ir < 0.4 && fr > 0.9 ? "OK" : zatiFalla());
+        }
+        {   //  audio-dsp#11: la bajada del DUCK no es un escalon.
+            Banco k (128); k.pon (0, seno (4.0, 60.0, 0.4f)); k.pon (1, seno (0.01, 60.0, 0.0f));
+            k.e->setDuckPad (1); k.e->setDuckAmount (0.9f); k.e->setDuckRelease (300.0f);
+            k.e->postNoteOnAt (0, 0, 1.0f, AudioEngine::kSostenida); k.rueda (150);
+            float peor = 0.0f;
+            for (int v = 0; v < 12; ++v)
+            {
+                const int desde = (int) k.y.size();
+                k.e->postNoteOnAt (1, 0, 1.0f, AudioEngine::kGateAudicion); k.rueda (149 + v);
+                for (int i = desde; i < desde + 480; ++i) peor = juce::jmax (peor, std::abs (k.y[(size_t) i] - k.y[(size_t) i - 1]));
+            }
+            const float bajada = k.pico (400.0 + 12.0, 400.0 + 40.0);
+            std::printf ("%-34s salto mayor %.4f por muestra, de 0.4 a %.2f   %s\n", "voz el DUCK baja sin escalon", peor, bajada,
+                         peor < 0.02f && bajada < 0.2f ? "OK" : zatiFalla());
+        }
+        {   //  secuenciador#12: un golpe grabado hacia delante no suena dos veces, y a la vuelta siguiente si.
+            auto golpes = [&] (bool avisa, int& primera, int& segunda)
+            {
+                Banco k (128); k.pon (0, seno (0.02, 1000.0, 0.4f));
+                k.e->setBpm (120.0); k.e->setPatternLength (0, 16); k.e->setPlaying (true);
+                k.rueda (30);                                    // 80 ms: aun no ha llegado el paso 1
+                k.e->setStep (0, 1, 0, true); if (avisa) k.e->yaTocado (0, 1, 0);
+                k.rueda (720 + 750);
+                primera = k.pico (100.0, 300.0) > 0.05f; segunda = k.pico (2100.0, 2300.0) > 0.05f;
+            };
+            int a1, a2, b1, b2; golpes (true, a1, a2); golpes (false, b1, b2);
+            std::printf ("%-34s con aviso %d y %d, sin aviso %d y %d   %s\n", "REC no repite lo que toco el dedo", a1, a2, b1, b2,
+                         a1 == 0 && a2 == 1 && b1 == 1 && b2 == 1 ? "OK" : zatiFalla());
+        }
+        {   //  audio-dsp: el pico de verdad de un seno a fs/4 con 45 grados cae ENTRE muestras: +3.01 dB.
+            juce::AudioBuffer<float> b (2, 4800);
+            for (int i = 0; i < 4800; ++i)
+            {
+                const float v = 0.5f * (float) std::sin (juce::MathConstants<double>::pi * (0.5 * i + 0.25));
+                b.setSample (0, i, v); b.setSample (1, i, v);
+            }
+            PicoReal p; p.mete (b, 4800);
+            const double db = 20.0 * std::log10 (p.pico / 0.5);
+            std::printf ("%-34s %+.2f dB de los 0 que tiene, las muestras dicen -3.01   %s\n", "export pico de verdad", db,
+                         std::abs (db) < 0.6 ? "OK" : zatiFalla());
         }
     }
 

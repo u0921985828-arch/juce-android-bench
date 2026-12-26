@@ -149,6 +149,7 @@ public:
         //  cambio de ruta de audio arranca la etapa con un fundido de veinte
         //  milisegundos desde la unidad, que con la salida bajada es un golpe.
         smSalida = std::pow (10.0f, salida / 20.0f);
+        deGolpe = true;
     }
 
     //  Del hilo de MENSAJES. Marca y se va: quien recalcula es el de audio, en
@@ -263,6 +264,7 @@ public:
     //  DEL HILO DE AUDIO. Cinco biquads por canal, en sitio.
     void procesa (float* const* datos, int canales, int inicio, int n) noexcept
     {
+        if (n <= 0) return;
         if (sucio.load()) recalcula();
 
         //  La SALIDA se suaviza y se aplica en RAMPA dentro del bloque, como
@@ -278,38 +280,48 @@ public:
         const float g1 = smSalida;
         const bool  conSalida = (std::abs (g0 - 1.0f) > 1.0e-5f || std::abs (g1 - 1.0f) > 1.0e-5f);
 
-        for (int ch = 0; ch < canales && ch < 2; ++ch)
+        const int lados = juce::jmin (canales, 2);
+        for (size_t b = 0; b < (size_t) kBands; ++b)
         {
-            float* p = datos[ch] + inicio;
-            for (int b = 0; b < kBands; ++b)
+            //  Una banda a cero no se procesa. Y es un ahorro de CPU y NO
+            //  una correccion, que es lo que salio al romperlo a proposito:
+            //  a 0 dB el A del cookbook vale 1, asi que el numerador y el
+            //  denominador salen identicos -b0 = 1, b1 = a1, b2 = a2- y el
+            //  biquad es paso directo EXACTO, bit a bit, con guarda y sin
+            //  ella. Quitarla no cambia una sola muestra; lo que cambia es
+            //  que con la curva plana -que es como nace- el EQ pasa de
+            //  costar cero a costar diez biquads por bloque.
+            auto& f = banda[b];
+            auto& v = suave[b];
+            const Mando meta = f.meta;
+            const Tipo  t = tipo[b];
+            if (deGolpe || v.tipo != t || (f.plana && juce::exactlyEqual (v.va.dB, 0.0f))) { v.va = meta; v.tipo = t; }
+
+            if (v.va == meta)
             {
-                auto& f = banda[(size_t) b];
-                //  Una banda a cero no se procesa. Y es un ahorro de CPU y NO
-                //  una correccion, que es lo que salio al romperlo a proposito:
-                //  a 0 dB el A del cookbook vale 1, asi que el numerador y el
-                //  denominador salen identicos -b0 = 1, b1 = a1, b2 = a2- y el
-                //  biquad es paso directo EXACTO, bit a bit, con guarda y sin
-                //  ella. Quitarla no cambia una sola muestra; lo que cambia es
-                //  que con la curva plana -que es como nace- el EQ pasa de
-                //  costar cero a costar diez biquads por bloque.
-                if (f.plana) continue;
-                auto& z = f.z[(size_t) ch];
-                for (int i = 0; i < n; ++i)
-                {
-                    const float x = p[i];
-                    const float y = f.b0 * x + z.a;
-                    z.a = f.b1 * x - f.a1 * y + z.b;
-                    z.b = f.b2 * x - f.a2 * y;
-                    p[i] = y;
-                }
+                if (f.plana) { for (auto& z : f.z) z = {}; continue; }
+                for (int ch = 0; ch < lados; ++ch) pasa (datos[ch] + inicio, n, f.c, f.z[(size_t) ch]);
+                continue;
             }
 
-            if (conSalida && n > 0)
+            const float k = 1.0f - std::exp (-(float) kTrozo / (0.020f * (float) fs));
+            for (int i = 0; i < n; i += kTrozo)
             {
+                const int m = juce::jmin (kTrozo, n - i);
+                v.va.acerca (meta, k);
+                const Coef c = v.va == meta ? f.c : calcula (t, v.va.dB, std::exp (v.va.lnHz), std::exp (v.va.lnQ));
+                for (int ch = 0; ch < lados; ++ch) pasa (datos[ch] + inicio + i, m, c, f.z[(size_t) ch]);
+            }
+        }
+        deGolpe = false;
+
+        if (conSalida)
+            for (int ch = 0; ch < lados; ++ch)
+            {
+                float* p = datos[ch] + inicio;
                 const float d = (g1 - g0) / (float) n;
                 for (int i = 0; i < n; ++i) p[i] *= g0 + d * (float) i;
             }
-        }
     }
 
     //  La respuesta en dB a una frecuencia, para que la cara dibuje la MISMA
@@ -336,10 +348,10 @@ public:
         for (const auto& f : banda)
         {
             if (f.plana) continue;
-            const double nr = (double) f.b0 + (double) f.b1 * cw + (double) f.b2 * c2;
-            const double ni = -((double) f.b1 * sw + (double) f.b2 * s2);
-            const double dr = 1.0 + (double) f.a1 * cw + (double) f.a2 * c2;
-            const double di = -((double) f.a1 * sw + (double) f.a2 * s2);
+            const double nr = (double) f.c[0] + (double) f.c[1] * cw + (double) f.c[2] * c2;
+            const double ni = -((double) f.c[1] * sw + (double) f.c[2] * s2);
+            const double dr = 1.0 + (double) f.c[3] * cw + (double) f.c[4] * c2;
+            const double di = -((double) f.c[3] * sw + (double) f.c[4] * s2);
             const double d2 = dr * dr + di * di;
             if (d2 > 1.0e-20) mag *= std::sqrt ((nr * nr + ni * ni) / d2);
         }
@@ -352,9 +364,35 @@ public:
 
 private:
     struct Estado { float a = 0.0f, b = 0.0f; };
+    using Coef = std::array<float, 5>;   // b0 b1 b2 a1 a2, ya partidos por a0
+
+    //  LO QUE SE SUAVIZA ES EL MANDO Y NO EL COEFICIENTE. Al girar, los cinco
+    //  numeros cambiaban enteros de una muestra a la siguiente con la memoria
+    //  del filtro puesta: un chasquido por escalon del dedo, y un salto de 80 a
+    //  2000 Hz con +12 dB sacaba un pico de 9.4 donde el maximo era 1 (auditoria
+    //  2026-10, audio-dsp#29). Interpolar los coeficientes es peor en graves: el
+    //  polo cruza de 0 a 0.99 y toda la ganancia llega en el ultimo suspiro de
+    //  la recta. El mando -dB, y Hz y Q en logaritmo- hace el camino que haria
+    //  una mano lenta: 20 ms, a pasos de 16 muestras.
+    struct Mando
+    {
+        float dB = 0.0f, lnHz = 0.0f, lnQ = 0.0f;
+        bool operator== (const Mando& o) const noexcept
+        {
+            return juce::exactlyEqual (dB, o.dB) && juce::exactlyEqual (lnHz, o.lnHz) && juce::exactlyEqual (lnQ, o.lnQ);
+        }
+        void acerca (const Mando& m, float k) noexcept
+        {
+            if (std::abs (m.dB - dB) < 0.005f && std::abs (m.lnHz - lnHz) < 0.0005f && std::abs (m.lnQ - lnQ) < 0.0005f)
+            { *this = m; return; }
+            dB += k * (m.dB - dB);  lnHz += k * (m.lnHz - lnHz);  lnQ += k * (m.lnQ - lnQ);
+        }
+    };
+
     struct Banda
     {
-        float b0 = 1.0f, b1 = 0.0f, b2 = 0.0f, a1 = 0.0f, a2 = 0.0f;
+        Coef  c { 1.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+        Mando meta;
         bool  plana = true;
         std::array<Estado, 2> z {};
     };
@@ -368,77 +406,102 @@ private:
         for (int b = 0; b < kBands; ++b)
         {
             auto& f = banda[(size_t) b];
-            const float dB = gain[(size_t) b];
-            const Tipo  t  = tipo[(size_t) b];
+            const Tipo t = tipo[(size_t) b];
 
             //  Media decima de dB no se oye y cuesta dos multiplicaciones por
             //  muestra y por banda. Plana es plana - y en los tipos de PASO no
             //  aplica, porque ahi la ganancia no significa nada: un paso alto
-            //  a 0 dB sigue cortando.
-            if (! esPaso (t) && std::abs (dB) < 0.05f) { f.plana = true; continue; }
-            f.plana = false;
-
-            const double A  = std::pow (10.0, (double) dB / 40.0);
-            const double w  = 2.0 * juce::MathConstants<double>::pi
-                                * (double) juce::jlimit (kFreqMin, topeUtil(), (float) freq[(size_t) b]) / fs;
-            const double cw = std::cos (w), sw = std::sin (w);
+            //  a 0 dB sigue cortando. Y plana tambien lleva sus coeficientes,
+            //  los de 0 dB: es a donde camina el filtro al apagarse.
+            const float pedida = esPaso (t) ? 0.0f : (float) gain[(size_t) b];
+            f.plana = ! esPaso (t) && std::abs (pedida) < 0.05f;
+            const float dB = f.plana ? 0.0f : pedida;
+            const float hz = juce::jlimit (kFreqMin, topeUtil(), (float) freq[(size_t) b]);
             //  La Q de la banda por el mando ANCHO de la fila, que las escala
             //  todas: dos numeros con dos dueños distintos -uno de la banda y
             //  otro del efecto- y no dos formas de decir lo mismo.
-            const double qq = juce::jlimit ((double) kQMin, (double) kQMax,
-                                            (double) q[(size_t) b] * (double) ancho);
-            const double al = sw / (2.0 * qq);
+            const float qq = juce::jlimit (kQMin, kQMax, (float) q[(size_t) b] * (float) ancho);
+            f.meta = { dB, std::log (hz), std::log (qq) };
+            f.c = calcula (t, dB, hz, qq);
+        }
+    }
 
-            double b0, b1, b2, a0, a1, a2;
+    Coef calcula (Tipo t, float dB, float hz, float qq) const noexcept
+    {
+        const double A  = std::pow (10.0, (double) dB / 40.0);
+        const double w  = 2.0 * juce::MathConstants<double>::pi * (double) hz / fs;
+        const double cw = std::cos (w), sw = std::sin (w);
+        const double al = sw / (2.0 * (double) qq);
 
-            if (t == campana)
+        double b0, b1, b2, a0, a1, a2;
+
+        if (t == campana)
+        {
+            b0 = 1.0 + al * A;  b1 = -2.0 * cw;      b2 = 1.0 - al * A;
+            a0 = 1.0 + al / A;  a1 = -2.0 * cw;      a2 = 1.0 - al / A;
+        }
+        else if (t == pasoAlto)
+        {
+            //  RBJ high-pass. Corta por debajo y deja pasar por encima.
+            b0 =  (1.0 + cw) * 0.5;  b1 = -(1.0 + cw);  b2 = (1.0 + cw) * 0.5;
+            a0 =   1.0 + al;         a1 = -2.0 * cw;    a2 =  1.0 - al;
+        }
+        else if (t == pasoBajo)
+        {
+            b0 =  (1.0 - cw) * 0.5;  b1 =  (1.0 - cw);  b2 = (1.0 - cw) * 0.5;
+            a0 =   1.0 + al;         a1 = -2.0 * cw;    a2 =  1.0 - al;
+        }
+        else
+        {
+            //  Los estantes usan la S del cookbook y no la Q: con S = 1 la
+            //  pendiente es la mas empinada que no rebota. La Q de la banda
+            //  entra igual, que es lo que hace que un estante se pueda
+            //  poner mas o menos abrupto.
+            const double sq = 2.0 * std::sqrt (A) * al;
+            if (t == estanteBajo)
             {
-                b0 = 1.0 + al * A;  b1 = -2.0 * cw;      b2 = 1.0 - al * A;
-                a0 = 1.0 + al / A;  a1 = -2.0 * cw;      a2 = 1.0 - al / A;
-            }
-            else if (t == pasoAlto)
-            {
-                //  RBJ high-pass. Corta por debajo y deja pasar por encima.
-                b0 =  (1.0 + cw) * 0.5;  b1 = -(1.0 + cw);  b2 = (1.0 + cw) * 0.5;
-                a0 =   1.0 + al;         a1 = -2.0 * cw;    a2 =  1.0 - al;
-            }
-            else if (t == pasoBajo)
-            {
-                b0 =  (1.0 - cw) * 0.5;  b1 =  (1.0 - cw);  b2 = (1.0 - cw) * 0.5;
-                a0 =   1.0 + al;         a1 = -2.0 * cw;    a2 =  1.0 - al;
+                b0 =      A * ((A + 1.0) - (A - 1.0) * cw + sq);
+                b1 =  2.0 * A * ((A - 1.0) - (A + 1.0) * cw);
+                b2 =      A * ((A + 1.0) - (A - 1.0) * cw - sq);
+                a0 =           (A + 1.0) + (A - 1.0) * cw + sq;
+                a1 =    -2.0 * ((A - 1.0) + (A + 1.0) * cw);
+                a2 =           (A + 1.0) + (A - 1.0) * cw - sq;
             }
             else
             {
-                //  Los estantes usan la S del cookbook y no la Q: con S = 1 la
-                //  pendiente es la mas empinada que no rebota. La Q de la banda
-                //  entra igual, que es lo que hace que un estante se pueda
-                //  poner mas o menos abrupto.
-                const double sq = 2.0 * std::sqrt (A) * al;
-                if (t == estanteBajo)
-                {
-                    b0 =      A * ((A + 1.0) - (A - 1.0) * cw + sq);
-                    b1 =  2.0 * A * ((A - 1.0) - (A + 1.0) * cw);
-                    b2 =      A * ((A + 1.0) - (A - 1.0) * cw - sq);
-                    a0 =           (A + 1.0) + (A - 1.0) * cw + sq;
-                    a1 =    -2.0 * ((A - 1.0) + (A + 1.0) * cw);
-                    a2 =           (A + 1.0) + (A - 1.0) * cw - sq;
-                }
-                else
-                {
-                    b0 =      A * ((A + 1.0) + (A - 1.0) * cw + sq);
-                    b1 = -2.0 * A * ((A - 1.0) + (A + 1.0) * cw);
-                    b2 =      A * ((A + 1.0) + (A - 1.0) * cw - sq);
-                    a0 =           (A + 1.0) - (A - 1.0) * cw + sq;
-                    a1 =     2.0 * ((A - 1.0) - (A + 1.0) * cw);
-                    a2 =           (A + 1.0) - (A - 1.0) * cw - sq;
-                }
+                b0 =      A * ((A + 1.0) + (A - 1.0) * cw + sq);
+                b1 = -2.0 * A * ((A - 1.0) + (A + 1.0) * cw);
+                b2 =      A * ((A + 1.0) + (A - 1.0) * cw - sq);
+                a0 =           (A + 1.0) - (A - 1.0) * cw + sq;
+                a1 =     2.0 * ((A - 1.0) - (A + 1.0) * cw);
+                a2 =           (A + 1.0) - (A - 1.0) * cw - sq;
             }
+        }
 
-            const double inv = (std::abs (a0) > 1.0e-12) ? 1.0 / a0 : 1.0;
-            f.b0 = (float) (b0 * inv); f.b1 = (float) (b1 * inv); f.b2 = (float) (b2 * inv);
-            f.a1 = (float) (a1 * inv); f.a2 = (float) (a2 * inv);
+        const double inv = (std::abs (a0) > 1.0e-12) ? 1.0 / a0 : 1.0;
+        return { (float) (b0 * inv), (float) (b1 * inv), (float) (b2 * inv),
+                 (float) (a1 * inv), (float) (a2 * inv) };
+    }
+
+    //  UN TRAMO CON EL FILTRO QUIETO. Transpuesta directa II.
+    static void pasa (float* p, int n, const Coef& c, Estado& z) noexcept
+    {
+        const float b0 = c[0], b1 = c[1], b2 = c[2], a1 = c[3], a2 = c[4];
+        for (int i = 0; i < n; ++i)
+        {
+            const float x = p[i];
+            const float y = b0 * x + z.a;
+            z.a = b1 * x - a1 * y + z.b;
+            z.b = b2 * x - a2 * y;
+            p[i] = y;
         }
     }
+
+    //  Los pasos de la rampa, solo mientras algo se mueve.
+    static constexpr int kTrozo = 16;
+    struct Suave { Mando va; Tipo tipo = campana; };
+    std::array<Suave, kBands> suave {};   // solo del hilo que procesa
+    bool deGolpe = true;
 
     double fs = 48000.0;
     std::array<Banda, kBands> banda {};

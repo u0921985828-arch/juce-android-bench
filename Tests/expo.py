@@ -1732,7 +1732,7 @@ def _corre_y_juzga(combo, casa):
                                 and r.get("capa", 0)))
 
 
-def paginas():
+def paginas(only=()):
     """CAMBIAR DE PAGINA, que es lo que ningun arranque limpio hace.
 
     Este banco abre UNA ficha por proceso, y por eso no vio que las tapas de
@@ -1747,7 +1747,9 @@ def paginas():
     habia dejado."""
     peor = []
     trabajos = int(os.environ.get("ZATI_TRABAJOS", 0)) or max(1, min(16, os.cpu_count() or 4))
-    combos = [(size, lang) for size, _ in SIZES for lang in LANGS]
+    #  Con filtro, las pantallas del filtro: el CI reparte una por maquina.
+    combos = [(size, lang) for size, _ in SIZES for lang in LANGS
+              if not only or any(o in f"{size}{lang}" for o in only)]
     with concurrent.futures.ThreadPoolExecutor(max_workers=trabajos) as pool:
         for (size, lang), culpa in zip(combos, pool.map(una_pagina, combos)):
             if culpa is not None:
@@ -1868,7 +1870,8 @@ def main():
     #  que alguien renombre la clave del volcado. Es lo mismo que hacen
     #  `marcas.py` cuando no puede leer sus reglas y `apk.py` cuando no ve el
     #  texto de la app.
-    if not only and chipsVistos == 0:
+    #  Una pantalla entera -como la pide el CI- tambien tiene que verlas.
+    if chipsVistos == 0 and all(o in [s for s, _ in SIZES] for o in only):
         allf.append(("CHIPS", "control", "ni una fila de radio con dos o mas "
                      "tapas visibles: la regla no mide nada", 1))
     by = collections.Counter(f[0] for f in allf)
@@ -1987,7 +1990,7 @@ def main():
 
     #  Y el residuo al cambiar de pagina, que ninguna de las 476 corridas de
     #  arriba puede ver porque cada una abre una ficha y se va.
-    resto = paginas()
+    resto = paginas(only)
     print()
     if resto:
         print("RESIDUO AL CAMBIAR DE PAGINA:")
