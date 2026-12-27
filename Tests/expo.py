@@ -1392,6 +1392,9 @@ def judge_pegado(rows, size, lang, sheet):
         return out
     cajas = []
     for r in rows:
+        #  Una tapa de cristal no dibuja caja: no hay a que pegarse. Ver TAPADO.
+        if r.get("cristal"):
+            continue
         if r.get("path") and r.get("hit") and r.get("w", 0) > 0 and r.get("h", 0) > 0:
             ar = r.get("aire", 0)
             cajas.append((r.get("capa", 0), r["x"], r["y"] + ar, r["x"] + r["w"],
