@@ -948,6 +948,7 @@ namespace
         { "PROYECTOS", {
             "GUARDAR mete el proyecto con sus muestras en la biblioteca",
             "ABRIR y NUEVO avisan antes de tirar lo que no esta guardado",
+            "NUEVO empieza VACIO o CON KIT; el nombre de arriba abre PROYECTOS",
             "GUARDAR KIT guarda solo los sonidos en la carpeta KITS, para otro proyecto",
             "BORRAR quita un proyecto de la lista; DEMO no se borra ni se pisa",   // producto#1
             "ZIP copia la biblioteca a un fichero; IMPORTAR la devuelve sin pisar nada",   // android#2

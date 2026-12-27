@@ -45,6 +45,9 @@ SIN_AVISO = {
                    " a alguien si quiere recuperar lo que acaba de perder es la"
                    " peor version de esto",
     "newProject":  "igual: es el embudo, y la tapa NUEVO ya pregunta antes",
+    "empiezaNuevo": "llega desde VACIO o CON KIT, que son la respuesta a la pregunta"
+                    " que hace eligeNuevo con CANCELAR al lado; demo.py mide que NUEVO"
+                    " a secas no borra nada",
 }
 
 

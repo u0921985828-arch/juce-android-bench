@@ -716,6 +716,20 @@ public:
             }
         }
 
+        //  VACIA, DICE QUE HACER: cuatro carriles en blanco no lo dicen.
+        if (numBloques == 0 && numClips == 0)
+        {
+            const auto que = T ("toca una casilla para poner el patron");
+            const auto f = ZatiColours::monoFont (Metrics::fMeta, true);
+            const auto caja = r.withTrimmedLeft (gutter)
+                               .withSizeKeepingCentre (juce::jmin (r.getWidth() - gutter, (int) std::ceil (juce::GlyphArrangement::getStringWidth (f, que)) + 2 * Metrics::md), 24);
+            g.setColour (ZatiColours::screenBg.withAlpha (0.85f));
+            g.fillRoundedRectangle (caja.toFloat(), Metrics::radio);
+            g.setColour (ZatiColours::lcdFg);
+            g.setFont (f);
+            g.drawText (que, caja, juce::Justification::centred, false);
+        }
+
         pintaClips (g);
         pintaGrabando (g);
         pintaAutos (g);        // LS8

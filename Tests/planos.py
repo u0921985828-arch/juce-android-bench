@@ -72,6 +72,7 @@ NOMBRES = {
     "asp":      ("AJUSTES · ASPECTO",        "AJUSTES, pestana ASPECTO"),
     "midi":     ("AJUSTES · MIDI",           "AJUSTES, pestana MIDI"),
     "proj":     ("AJUSTES · PROYECTOS",      "AJUSTES, tapa PROYECTOS"),
+    "nuevo":    ("AJUSTES · PROYECTOS · NUEVO", "PROYECTOS, tapa NUEVO"),
     "gest":     ("AJUSTES · GESTOS",         "AJUSTES, tapa GESTOS"),
     "manual":   ("GUIA",                     "AJUSTES · AYUDA, tapa GUIA"),
     "plato":    ("LA CARA CON UN EFECTO PUESTO", "cara, ranura con DLY"),

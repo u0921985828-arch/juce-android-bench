@@ -2536,6 +2536,20 @@ public:
         g.setColour (base);
         g.fillRoundedRectangle (r, rad);
 
+        //  EL COLOR DE LO QUE LA TAPA NOMBRA -un pad, un canal, un patron-, en
+        //  una franja al pie: el mismo que lleva en la cara, en la mesa y en la
+        //  rejilla. Encendida no hace falta: ya va entera de acento.
+        if (b.getProperties().contains ("franja") && ! on)
+        {
+            const juce::Colour c ((juce::uint32) (juce::int64) b.getProperties()["franja"]);
+            juce::Graphics::ScopedSaveState clip (g);
+            juce::Path capa;
+            capa.addRoundedRectangle (r, rad);
+            g.reduceClipRegion (capa);
+            g.setColour (c.withMultipliedAlpha (b.isEnabled() ? 1.0f : 0.4f));
+            g.fillRect (r.withTop (r.getBottom() - 4.0f));
+        }
+
         //  THE LAMP UNDER THE CAP.
         //
         //  An effect that is running but does not hold the three knobs had

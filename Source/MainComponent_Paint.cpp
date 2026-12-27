@@ -523,7 +523,14 @@ void MainComponent::paint (juce::Graphics& g)
             //  other, both anchored. That is how a piece of gear labels
             //  itself, and it stops moving when the name changes.
             const int nameX = xTitulo + wTitulo + Metrics::md;
-            const int nameW = h.getRight() - nameX;
+            const int nameW = h.getRight() - nameX - Metrics::md;   // y la flecha: el nombre se toca
+            {
+                juce::Path f;
+                const float fx = (float) h.getRight() - 9.0f, fy = (float) h.getBottom() - 9.0f;
+                f.addTriangle (fx, fy, fx + 8.0f, fy, fx + 4.0f, fy + 5.0f);
+                g.setColour (ZatiColours::ink.withAlpha (0.85f));
+                g.fillPath (f);
+            }
             if (nameW > 40)
             {
                 //  EL RENGLON DE CONTINUIDAD. Aqui decia el nombre del
@@ -2712,7 +2719,8 @@ void MainComponent::paintProjSheetContent (juce::Graphics& g)
     //  idioma.
     //  Donde lo dejo el maquetado: bajo las pestanas. Ver projSubArea.
     auto subRow = projSubArea;
-    const auto subProj = currentProject.isNotEmpty()
+    if (eligiendoNuevo) g.setColour (proyectoModificado() ? ZatiColours::red : ZatiColours::ink);
+    const auto subProj = eligiendoNuevo ? preguntaNuevo() : currentProject.isNotEmpty()
                              ? T ("abierto: %1", currentProject)
                              : (projModel.names.isEmpty()
                                     ? T ("sin proyectos - GUARDAR crea el primero")

@@ -833,6 +833,9 @@ void MainComponent::maquetaCromo (Cara& c)
     //  frame the LCD instead of sitting among the controls. Both are watched,
     //  not touched, so they belong together up here.
     screenBezel = area.removeFromTop (screenH);
+    //  La puerta de PROYECTOS: la mitad del nombre, y de alto lo que pide un dedo.
+    proyCabBtn.setBounds (juce::Rectangle<int> (headerArea.getCentreX(), screenBezel.getY() - Metrics::hit,
+                                                headerArea.getRight() - headerArea.getCentreX(), Metrics::hit));
     //  La barra de trabajo, al pie del cristal y por dentro: es donde la
     //  maquina ya cuenta las cosas, y asi no le quita alto a nada.
     busyArea = screenBezel.reduced (Metrics::sm, Metrics::xs)
@@ -1902,17 +1905,17 @@ void MainComponent::maquetaRanura()
             const int hay = inner.getWidth() - Metrics::sm;
             auto colF = Lang::takeStart (inner, juce::jlimit (Metrics::hit, hay - Metrics::hit, hay * pideF / juce::jmax (1, pideF + pideE)));
             Lang::takeStart (inner, Metrics::sm);
-            //  menu#justo: cada tapa mide su rotulo y su aire, pegada al principio de su columna; nunca mas que la columna.
-            auto celda = [&] (juce::Rectangle<int> caja, int i, int nCols, const juce::TextButton& b)
+            //  Cada tapa llena su columna: con el ancho de su rotulo, trece tapas de trece anchos dejaban media ficha hueca.
+            auto celda = [&] (juce::Rectangle<int> caja, int i, int nCols)
             {
                 const int c = i / navFilas, f = i % navFilas;
                 const int w = caja.getWidth() / juce::jmax (1, nCols);
-                const int justo = juce::jmin (w - 2 * Metrics::aireTapaDensa, ZatiLookAndFeel::anchoJusto (b, Metrics::hit));
+                const int justo = w - 2 * Metrics::aireTapaDensa;
                 return juce::Rectangle<int> (caja.getX() + c * w + Metrics::aireTapaDensa,
                                              caja.getY() + f * (Metrics::hit + Metrics::xs), justo, Metrics::hit);
             };
             for (int i = 0; i < ranuraFamBtns.size(); ++i)
-                if (auto* b = ranuraFamBtns[i]) b->setBounds (celda (colF, i, famCols, *b));
+                if (auto* b = ranuraFamBtns[i]) b->setBounds (celda (colF, i, famCols));
             const int desde = ranuraFamilia * kFxPorTipo;
             for (int i = 0; i < ranuraBtns.size(); ++i)
             {
@@ -1920,7 +1923,7 @@ void MainComponent::maquetaRanura()
                 if (b == nullptr) continue;
                 const bool suya = i >= desde && i < desde + kFxPorTipo;
                 b->setVisible (suya);
-                b->setBounds (suya ? celda (inner, i - desde, efCols, *b) : juce::Rectangle<int>());
+                b->setBounds (suya ? celda (inner, i - desde, efCols) : juce::Rectangle<int>());
             }
         }
         for (int r = 0; r < (ranuraNavegador ? 0 : filas); ++r)
@@ -3835,7 +3838,9 @@ void MainComponent::maquetaSet (juce::Rectangle<int> full)
                 auto actions = inner.removeFromBottom (Metrics::btn);
                 juce::TextButton* pa[4] = { &projSaveButton, &projLoadButton,
                                             &projNewButton,  &projDeleteButton };
-                layoutModuleBar (actions, pa, 0, 4);
+                juce::TextButton* pn[3] = { &nuevoVacioBtn, &nuevoKitBtn, &nuevoNoBtn };
+                if (eligiendoNuevo) layoutModuleBar (actions, pn, 0, 3);
+                else                layoutModuleBar (actions, pa, 0, 4);
             }
             setGrupos.add ({ inner.getX(), inner.getBottom(),
                              inner.getWidth(), gAcciones - inner.getBottom() });

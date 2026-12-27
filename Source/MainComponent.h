@@ -903,6 +903,10 @@ private:
     //  fila por herramienta seria la tira de herramientas escrita dos veces.
     static constexpr int kNumGestures = 11;
     void showSetPage (int page);
+    void eligeNuevo (bool on);            // la fila de tapas pasa a VACIO / CON KIT / CANCELAR
+    void empiezaNuevo (bool conKit);
+    juce::String preguntaNuevo() const;
+    bool eligiendoNuevo = false;
 
     //  THE SEQUENCER CARD HAS TWO PAGES, and it has them because measuring it
     //  said so. Everything used to be on one card: pattern, length, chain,
@@ -1559,6 +1563,7 @@ private:
     {
     public:
         juce::StringArray names;
+        juce::StringArray notas;       // de cuando es cada uno; el abierto lo dice
         std::function<void (int)> onChosen;
         //  Tapping a row once should fill the name box with it: picking a
         //  project from the list IS saying which one you mean.
@@ -1577,6 +1582,16 @@ private:
     Boton projSaveButton { "GUARDAR" };
     Boton projLoadButton { "ABRIR" };
     Boton projNewButton  { "NUEVO" };
+    Boton nuevoVacioBtn { "VACIO" }, nuevoKitBtn { "CON KIT" }, nuevoNoBtn { "CANCELAR" };
+    //  El nombre del proyecto, en la cabecera, ES la puerta de PROYECTOS. El texto
+    //  y la flecha los pinta la cara; esto solo recibe el dedo.
+    struct TapaProyecto final : Boton
+    {
+        using Boton::Boton;
+        void paintButton (juce::Graphics& g, bool, bool abajo) override
+        { if (abajo) g.fillAll (ZatiColours::ink.withAlpha (0.12f)); }
+    };
+    TapaProyecto proyCabBtn;
     //  GUARDAR EL BANCO DE DELANTE COMO KIT. Ver guardarKit: sale a la
     //  biblioteca con la forma de un banco descargado, para que vuelva a entrar
     //  por CARGAR KIT igual que cualquier pack de internet.
@@ -2644,7 +2659,18 @@ private:
     //  Es un rotulo ENCIMA del navegador y no texto pintado por la ficha, por
     //  dos razones: lo que pinta `paintBrowseSheetContent` queda DEBAJO del
     //  navegador -es un hijo suyo- y ademas un componente lo ve el banco.
-    juce::Label browseVacio;
+    //  Con su carpeta dibujada: un renglon de 9 px en medio de una lista vacia no se veia.
+    struct RotuloVacio final : juce::Label
+    {
+        void paint (juce::Graphics& g) override
+        {
+            juce::Label::paint (g);
+            const auto caja = getLocalBounds().toFloat().withSizeKeepingCentre (56.0f, 56.0f).translated (0.0f, -48.0f);
+            if (caja.getY() > 0.0f)
+                Iconos::dibujaTrazo (g, Iconos::trazo (Iconos::Id::carpeta), caja, findColour (juce::Label::textColourId).withMultipliedAlpha (0.7f));
+        }
+    };
+    RotuloVacio browseVacio;
     void refrescaBrowseVacio();
     Boton browseCloseButton { juce::CharPointer_UTF8 (Metrics::cruz) };
     Boton browseLoadButton  { "CARGAR" };

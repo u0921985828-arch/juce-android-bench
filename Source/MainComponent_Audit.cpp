@@ -3742,6 +3742,7 @@ void MainComponent::auditOpen (const juce::String& pedido)
     { showPadPage (padPageRig); openSheet (padSheet, padsButton); abreCanalPicker (true); }
     else if (which == "set")  { showSetPage (pageAudio);    refreshAudioOptions(); openSheet (setSheet, setButton); }
     else if (which == "proj") { showSetPage (pageProjects); refreshProjectList(); openSheet (setSheet, setButton); }
+    else if (which == "nuevo") { showSetPage (pageProjects); openSheet (setSheet, setButton); eligeNuevo (true); }
     else if (which == "gest") { showSetPage (pageGestures); openSheet (setSheet, setButton); }
     else if (which == "asp")  { showSetPage (pageAspecto);  openSheet (setSheet, setButton); }
     //  CAMBIAR DE IDIOMA CON AJUSTES DELANTE, que es la otra mitad del mismo
@@ -4309,7 +4310,21 @@ void MainComponent::auditOpen (const juce::String& pedido)
         const auto sin = rinde (false), con = rinde (true);
         //  NUEVO, pulsado: 64 sonidos y el patron en blanco.
         closeAllSheets();
-        for (int k = 0; k < 2; ++k) projNewButton.onClick();
+        //  Primero VACIO, y por la puerta de la cabecera: ni un sonido ni un golpe, y nada en la cola.
+        proyCabBtn.onClick();
+        const bool puerta = setSheet.isVisible() && setPage == pageProjects;
+        projNewButton.onClick();
+        const bool pregunta = nuevoVacioBtn.isVisible() && ! nuevoVacioBtn.getBounds().isEmpty() && ! projNewButton.isVisible();
+        const int antesDeElegir = conMuestra();
+        nuevoNoBtn.onClick();
+        const bool cancela = projNewButton.isVisible() && ! nuevoVacioBtn.isVisible() && conMuestra() == antesDeElegir;
+        projNewButton.onClick();
+        nuevoVacioBtn.onClick();
+        esperaFabrica();
+        const int vacioSonidos = conMuestra();
+        proyCabBtn.onClick();
+        projNewButton.onClick();
+        nuevoKitBtn.onClick();
         esperaFabrica();
         int golpes = 0;
         for (int st = 0; st < kNumSteps; ++st) for (int p = 0; p < kNumPads; ++p) golpes += pattern[0][(size_t) st][(size_t) p] ? 1 : 0;
@@ -4317,6 +4332,8 @@ void MainComponent::auditOpen (const juce::String& pedido)
                   << ",\"pasos34\":" << pasos34 << ",\"pasos44\":" << pasos44 << ",\"vuelve\":" << vuelve << ",\"vuelvePasos\":" << vuelvePasos
                   << ",\"playIgual\":" << (int) playIgual << ",\"fuenteCambia\":" << (int) fuenteCambia
                   << ",\"lufsSin\":" << sin.first << ",\"lufsCon\":" << con.first << ",\"picoCon\":" << con.second
+                  << ",\"puerta\":" << (int) puerta << ",\"pregunta\":" << (int) pregunta << ",\"cancela\":" << (int) cancela
+                  << ",\"antesDeElegir\":" << antesDeElegir << ",\"vacioSonidos\":" << vacioSonidos
                   << ",\"nuevoSonidos\":" << conMuestra() << ",\"nuevoGolpes\":" << golpes << "}" << std::endl;
     }
     else if (which == "zip")   // android#2
@@ -13954,8 +13971,8 @@ void MainComponent::auditFeria()
         abrirDice  = status.getText().contains ("FERIA_DOS") ? 1 : 0;
         disarmConfirm();
         projNewButton.onClick();
-        nuevoAvisa = avisa (projNewButton.getButtonText());
-        disarmConfirm();
+        nuevoAvisa = avisa (preguntaNuevo());
+        eligeNuevo (false);
         //  GUARDAR limpia, y ABRIR vuelve a preguntar a secas.
         saveProject ("FERIA_DOS");  acaba();
         guardarLimpia = 1 - avisa (lineaBanda());

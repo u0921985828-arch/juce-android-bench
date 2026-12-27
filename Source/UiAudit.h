@@ -1305,6 +1305,8 @@ namespace UiAudit
             //  ingles el mismo boton dice "1 OCTAVE" y la excepcion deja de
             //  encajar-, o sea la clase de banco que da verde por no reconocer
             //  lo que mira. Lo dice la app, que es quien lo sabe.
+            if ((int) tb->getProperties().getWithDefault ("cristal", 0) != 0)
+                line << ",\"cristal\":1";
             if ((int) tb->getProperties().getWithDefault ("valor", 0) != 0)
                 line << ",\"valor\":1";
         }

@@ -1448,7 +1448,7 @@ void MainComponent::cableaAjustes()
         };
         addAndMakeVisible (setButton);
 
-        projList.setColour (juce::ListBox::backgroundColourId, ZatiColours::chassisTop);
+        projList.setColour (juce::ListBox::backgroundColourId, ZatiColours::screenBg);
         projList.setRowHeight (34);
         projModel.onSelected = [this] (int row)
         {
@@ -1574,27 +1574,26 @@ void MainComponent::cableaAjustes()
         setSheet.cuerpo.addAndMakeVisible (projLoadButton);
 
         styleButton (projNewButton, kKey);
-        //  NUEVO empties every pad and every pattern. Two taps. Y CON CAMBIOS
-        //  SIN GUARDAR LO DICE, como ABRIR: «BORRA TODO?» preguntaba lo mismo
-        //  hubiera cambios o no (auditoria 2026-10, ux-flujos#4).
-        projNewButton.onClick = [this]
+        //  NUEVO PREGUNTA COMO EMPIEZA, y esa eleccion es a la vez el segundo
+        //  toque: vacio o con los 64 sonidos. Metia la fabrica siempre y no
+        //  habia forma de tener un proyecto en blanco.
+        projNewButton.onClick = [this] { eligeNuevo (true); };
+        styleButton (nuevoVacioBtn, kKey);
+        styleButton (nuevoKitBtn,   kKey);
+        styleButton (nuevoNoBtn,    kKey);
+        nuevoVacioBtn.onClick = [this] { empiezaNuevo (false); };
+        nuevoKitBtn  .onClick = [this] { empiezaNuevo (true); };
+        nuevoNoBtn   .onClick = [this] { eligeNuevo (false); };
+        for (auto* b : { &nuevoVacioBtn, &nuevoKitBtn, &nuevoNoBtn }) setSheet.cuerpo.addChildComponent (*b);
+        proyCabBtn.onClick = [this]
         {
-            mideHuella();
-            if (proyectoModificado())
-            {
-                if (! armConfirm (projNewButton, T ("NUEVO SIN GUARDAR?")))
-                {
-                    status.setText (T ("\"%1\" tiene cambios: GUARDAR primero, o toca otra vez y se pierden",
-                                       currentProject),
-                                    juce::dontSendNotification);
-                    return;
-                }
-            }
-            else if (! armConfirm (projNewButton, T ("BORRA TODO?"))) return;
-            newProject();
-            loadFactoryKits();      // nuevo#kit: 64 pads que suenan y el patron en blanco
-            status.setText (T ("Proyecto nuevo"), juce::dontSendNotification);
+            if (setSheet.isVisible() && setPage == pageProjects) { closeAllSheets(); return; }
+            closeAllSheets();
+            showSetPage (pageProjects);
+            openSheet (setSheet, setButton);
         };
+        proyCabBtn.getProperties().set ("cristal", 1);   // no pinta nada en reposo: el nombre se ve a traves
+        addAndMakeVisible (proyCabBtn);
         setSheet.cuerpo.addAndMakeVisible (projNewButton);
 
         styleButton (projDeleteButton, kRec);
@@ -1684,6 +1683,7 @@ void MainComponent::cableaAjustes()
             //  cara y la del rack dirian cosas distintas del mismo aparato — que
             //  es el desajuste que el `rackPad` de antes tenia con `selectPad`.
             b->onClick = [this, i] { ponCanalActual (i); refrescaRanuras(); refreshRack(); };
+            b->getProperties().set ("franja", (juce::int64) Zati::colour (i).getARGB());
             rackSheet.cuerpo.addAndMakeVisible (b);
             rackPadBtns.add (b);
         }
@@ -4692,6 +4692,7 @@ void MainComponent::cableaCancion()
         b->setColour (juce::TextButton::buttonOnColourId, Zati::colour (i));
         b->setClickingTogglesState (true);
         b->onClick = [this, i] { songBrush = i + 1; refreshSong(); };
+        b->getProperties().set ("franja", (juce::int64) Zati::colour (i).getARGB());
         songSheet.addAndMakeVisible (b);
         songPatBtns.add (b);
     }
@@ -5694,7 +5695,8 @@ void MainComponent::ponIconos()
 
         //  Proyectos y ficheros.
         { &projSaveButton, Iconos::Id::guardar }, { &projLoadButton, Iconos::Id::abrir },
-        { &projNewButton, Iconos::Id::nuevo },    { &projDeleteButton, Iconos::Id::borrar },
+        { &projNewButton, Iconos::Id::nuevo },    { &nuevoVacioBtn, Iconos::Id::nuevo }, { &nuevoKitBtn, Iconos::Id::pads }, { &nuevoNoBtn, Iconos::Id::atras },
+           { &projDeleteButton, Iconos::Id::borrar },
         { &projExportButton, Iconos::Id::exportar }, { &projKitButton, Iconos::Id::guardar },
         { &projZipButton, Iconos::Id::exportar }, { &projImportButton, Iconos::Id::abrir },
         { &exportMasterButton, Iconos::Id::exportar },
@@ -5862,7 +5864,7 @@ void MainComponent::applySkin()
     //  regla de la casa - todo token que una piel mueve hay que VOLVER A
     //  LEERLO, y una copia congela la paleta del arranque - y se colo porque
     //  restyleTree solo recorre TextButtons.
-    projList.setColour (juce::ListBox::backgroundColourId, ZatiColours::chassisTop);
+    projList.setColour (juce::ListBox::backgroundColourId, ZatiColours::screenBg);
     projList.setColour (juce::ListBox::outlineColourId, ZatiColours::plateEdge);
     projList.repaint();
 
@@ -8895,8 +8897,40 @@ void MainComponent::openSheet (Sheet& s, juce::TextButton& toggle)
 //  not on are HIDDEN, not merely unpositioned: a JUCE child with stale bounds
 //  is still a child, and it would keep drawing and keep taking taps behind the
 //  page you are actually looking at.
+void MainComponent::eligeNuevo (bool on)
+{
+    disarmConfirm();
+    if (on) mideHuella();
+    showSetPage (pageProjects);
+    if (! on) return;
+    eligiendoNuevo = true;
+    for (auto* b : { &projSaveButton, &projLoadButton, &projNewButton, &projDeleteButton })
+    { b->setVisible (false); b->setBounds ({}); }
+    for (auto* b : { &nuevoVacioBtn, &nuevoKitBtn, &nuevoNoBtn }) b->setVisible (true);
+    if (proyectoModificado())
+        status.setText (T ("\"%1\" tiene cambios: GUARDAR primero, o se pierden", currentProject), juce::dontSendNotification);
+    resized();
+    setSheet.repintaTarjeta();
+    anuncia (preguntaNuevo());
+}
+
+juce::String MainComponent::preguntaNuevo() const
+{
+    return proyectoModificado() ? T ("NUEVO SIN GUARDAR?") : T ("NUEVO: como empieza?");
+}
+
+void MainComponent::empiezaNuevo (bool conKit)
+{
+    eligiendoNuevo = false;
+    newProject();
+    if (conKit) loadFactoryKits();      // nuevo#kit: 64 pads que suenan y el patron en blanco
+    status.setText (conKit ? T ("Proyecto nuevo") : T ("Proyecto nuevo, vacio: toca un pad y CARGAR"), juce::dontSendNotification);
+}
+
 void MainComponent::showSetPage (int page)
 {
+    eligiendoNuevo = false;
+    for (auto* b : { &nuevoVacioBtn, &nuevoKitBtn, &nuevoNoBtn }) { b->setVisible (false); b->setBounds ({}); }
     setPage = juce::jlimit ((int) pageAudio, (int) pageGestures, page);
     const bool onAudio = (setPage == pageAudio);
     const bool onProj  = (setPage == pageProjects);
@@ -11599,6 +11633,8 @@ void MainComponent::refrescaPadPicker()
             //  cinco - y esa es justo la informacion por la que PAD -/+ salta
             //  huecos. Aqui no hace falta saltarlos: se enseñan.
             b->setAlpha (padHasSample[(size_t) i] ? 1.0f : 0.45f);
+            if (padHasSample[(size_t) i]) b->getProperties().set ("franja", (juce::int64) Zati::colour (padZati[(size_t) i]).getARGB());
+            else                          b->getProperties().remove ("franja");
         }
 
     for (int b = 0; b < padPickBankBtns.size(); ++b)
@@ -12891,6 +12927,10 @@ void MainComponent::retranslateUi()
     projImportButton.setButtonText (T ("IMPORTAR"));
     projLoadButton  .setButtonText (T ("ABRIR"));
     projNewButton   .setButtonText (T ("NUEVO"));
+    nuevoVacioBtn   .setButtonText (T ("VACIO|proyecto"));
+    nuevoKitBtn     .setButtonText (T ("CON KIT"));
+    nuevoNoBtn      .setButtonText (T ("CANCELAR"));
+    proyCabBtn      .setTitle (T ("PROYECTOS"));
     projDeleteButton.setButtonText (T ("BORRAR"));
     projExportButton.setButtonText (T ("EXPORTAR"));
 
@@ -14343,15 +14383,26 @@ void MainComponent::ProjectList::paintListBoxItem (int row, juce::Graphics& g, i
     if (! juce::isPositiveAndBelow (row, names.size())) return;
 
     auto r = juce::Rectangle<int> (0, 0, w, h);
-    if (selected)      { g.setColour (ZatiColours::accent);                 g.fillRect (r); }
-    else if (row % 2)  { g.setColour (ZatiColours::ink.withAlpha (0.035f)); g.fillRect (r); }
+    if (selected) { g.setColour (ZatiColours::accent); g.fillRect (r); }
+    else          { g.setColour (ZatiColours::lcdFg.withAlpha (0.14f)); g.fillRect (r.withTop (h - 1)); }
 
-    const auto fg = selected
-        ? (ZatiColours::accent.getPerceivedBrightness() < 0.5f ? ZatiColours::inkLight : ZatiColours::ink)
-        : ZatiColours::ink;
+    const auto fg = selected ? ZatiColours::textOn (ZatiColours::accent) : ZatiColours::lcdFg;
+    r.reduce (ZatiLookAndFeel::kAir, 0);
+    Iconos::dibujaTrazo (g, Iconos::trazo (Iconos::Id::abrir),
+                         Lang::takeStart (r, 18).withSizeKeepingCentre (18, 18).toFloat(), fg.withAlpha (0.85f));
+    Lang::takeStart (r, Metrics::sm);
+    if (row < notas.size())
+    {
+        const auto f = ZatiColours::monoFont (Metrics::fMeta, true);
+        g.setFont (f);
+        g.setColour (fg.withAlpha (0.75f));
+        g.drawText (notas[row], Lang::takeEnd (r, (int) std::ceil (juce::GlyphArrangement::getStringWidth (f, notas[row])) + 2),
+                    juce::Justification::centred, false);
+        Lang::takeEnd (r, Metrics::sm);
+    }
     g.setColour (fg);
     g.setFont (ZatiColours::monoFont (Metrics::fValue, true).withExtraKerningFactor (0.04f));
-    g.drawFittedText (names[row], r.reduced (ZatiLookAndFeel::kAir, 0), juce::Justification::centredLeft, 1, 0.9f);
+    g.drawFittedText (names[row], r, Lang::start(), 1, 0.9f);
 }
 
 juce::ValueTree MainComponent::captureState() const
@@ -17000,6 +17051,12 @@ void MainComponent::refreshProjectList()
     projModel.names = ProjectStore::list();
     projModel.names.removeString (kProyectoDemo, true);
     projModel.names.insert (0, kProyectoDemo);   // producto#1: el DEMO siempre esta, primero
+    projModel.notas.clear();                     // las fechas se leen aqui y no en el pintor
+    for (const auto& n : projModel.names)
+        projModel.notas.add (n == currentProject ? T ("ABIERTO|proyecto")
+                             : esDemo (n)        ? T ("DE MUESTRA")
+                             : Lang::ltr (ProjectStore::folderFor (n).getChildFile ("project.xml")
+                                              .getLastModificationTime().formatted ("%d/%m/%y")));
     projList.updateContent();
 
     const int sel = projModel.names.indexOf (currentProject);
@@ -22772,6 +22829,8 @@ void MainComponent::refreshInst()
                             : Iconos::Id::ninguno;
         if (id != Iconos::Id::ninguno) instDestBtns[i]->getProperties().set ("icono", (int) id);
         else                           instDestBtns[i]->getProperties().remove ("icono");
+        if (padHasSample[(size_t) pad]) instDestBtns[i]->getProperties().set ("franja", (juce::int64) Zati::colour (padZati[(size_t) pad]).getARGB());
+        else                            instDestBtns[i]->getProperties().remove ("franja");
         instDestBtns[i]->setToggleState (pad == instDestPad, juce::dontSendNotification);
         //  El numero es dato: es el mismo en los cuatro idiomas a proposito.
         instDestBtns[i]->getProperties().set ("dato", 1);

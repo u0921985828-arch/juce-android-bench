@@ -82,6 +82,7 @@ def main():
     if not d["playIgual"] or not d["fuenteCambia"]: malas.append ("5. la fuente de EXPORTAR toca PLAY o no cambia")
     if d["lufsCon"] < d["lufsSin"] + 3 or d["picoCon"] > -0.5 or not (abs (d["lufsCon"] + 14) < 0.6 or d["picoCon"] > -2.0):
         malas.append ("5. NORMALIZAR deja %.1f LUFS y pico %.1f (sin el, %.1f)" % (d["lufsCon"], d["picoCon"], d["lufsSin"]))
+    if not (d["puerta"] and d["pregunta"] and d["cancela"]) or d["antesDeElegir"] == 0 or d["vacioSonidos"] != 0: malas.append ("5. NUEVO no deja elegir vacio: %s" % {k: d[k] for k in ("puerta", "pregunta", "cancela", "antesDeElegir", "vacioSonidos")})
     if d["nuevoSonidos"] != 64 or d["nuevoGolpes"] != 0: malas.append ("5. NUEVO deja %d sonidos y %d golpes" % (d["nuevoSonidos"], d["nuevoGolpes"]))
     print ("demosolo: en lista %d, %d golpes y %d sonidos al abrir, guardado como %r, sigue %d (%s)"
            % (c["enlista"], c["golpes"], c["sonidos"], c["guardado"], c["sigue"], c["aviso"]))

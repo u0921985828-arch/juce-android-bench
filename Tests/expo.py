@@ -79,7 +79,7 @@ SIN_DISENO = {"640x360", "412x480"}
 SIN_DISENO_REGLAS = {"CELDA", "TRUNC", "SQUEEZE"}
 
 LANGS = ["es", "en", "zh", "ar"]
-SHEETS = ["", "plato", "platorev", "platopad", "mandos", "songm", "pads", "pad2", "pad3", "sec", "secp", "secsel", "paso", "eq", "eqb", "song", "songa", "songsel", "piano", "pianod", "pianosel", "pick", "mix", "xy", "set", "asp", "proj", "gest", "midi", "midf", "lang", "manual", "mixc", "mixsc", "cannom", "cannomd", "canal", "rack", "rackf", "ranura", "ranural", "preset", "preseteq", "chop", "inst", "instd", "instg", "vst", "vstm", "expo", "tour", "tour1", "tour3", "tour6", "tour10", "tourf", "tourpuerta",
+SHEETS = ["", "plato", "platorev", "platopad", "mandos", "songm", "pads", "pad2", "pad3", "sec", "secp", "secsel", "paso", "eq", "eqb", "song", "songa", "songsel", "piano", "pianod", "pianosel", "pick", "mix", "xy", "set", "asp", "proj", "nuevo", "gest", "midi", "midf", "lang", "manual", "mixc", "mixsc", "cannom", "cannomd", "canal", "rack", "rackf", "ranura", "ranural", "preset", "preseteq", "chop", "inst", "instd", "instg", "vst", "vstm", "expo", "tour", "tour1", "tour3", "tour6", "tour10", "tourf", "tourpuerta",
           "browse", "browsedir", "salvo",
 #  Y LA MISMA MAQUINA CON TRABAJO DENTRO. Todo lo de arriba se mide con
 #  un proyecto vacio o con el kit de fabrica, y casi todo lo que un
@@ -636,6 +636,10 @@ def judge_tapado(rows, size, lang, sheet):
             #  todo contra todo daba 417 hallazgos y casi todos eran una
             #  tarjeta opaca encima de la maquina.
             if c.get("capa", 0) != r.get("capa", 0):
+                continue
+            #  Una tapa de CRISTAL no pinta nada en reposo: el nombre del
+            #  proyecto en la cabecera es su propio rotulo, no uno tapado.
+            if c.get("cristal"):
                 continue
             ix = min(rx + rw, c["x"] + c["w"]) - max(rx, c["x"])
             iy = min(ry + rh, c["y"] + c["h"]) - max(ry, c["y"])
