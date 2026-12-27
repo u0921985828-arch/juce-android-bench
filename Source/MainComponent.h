@@ -869,9 +869,14 @@ private:
     //  que contiene.
     enum SetPage { pageAudio = 0, pageMidi, pageAspecto, pageProjects, pageGestures };
     int setPage = pageAudio;
+    //  PROYECTOS NO ES UN AJUSTE: es una ventana suya, sin pestanas, y se abre
+    //  tocando el nombre del proyecto en la cabecera. Comparte ficha y cuerpo
+    //  con las otras cuatro, y `ajustesPage` es la ultima de esas cuatro.
+    int ajustesPage = pageAudio;
+    void abreProyectos();
     Boton pageAudioBtn { "AUDIO" }, pageMidiBtn { "MIDI" },
                      pageAspBtn { "ASPECTO" },
-                     pageProjBtn { "PROYECTOS" }, pageGestBtn  { "GESTOS" };
+                     pageGestBtn  { "GESTOS" };
     void paintGesturesPage (juce::Graphics& g, juce::Rectangle<int> area);
     void paintMidiPage (juce::Graphics& g, juce::Rectangle<int> area);
     void paintAspectoPage (juce::Graphics& g);
@@ -1171,7 +1176,7 @@ private:
     //  Y LA DE CHOKE, QUE NO ES UN SI/NO SINO UN NUMERO: cuantas de las dos
     //  tapas caben en su fila. Ver padChokeAcompanan y chokeCeldaPide.
     int  padChokeAcompanan (int rowWidth) const;
-    bool setTabsFit (int rowWidth) const;
+    bool setTabsFit (int rowWidth);
     bool padRowFits (int rowWidth, std::initializer_list<const juce::TextButton*> bs) const;
     //  El reparto apretado de EL PAD, decidido en resized() y necesario en
     //  paint() para titular la seccion del medio con lo que de verdad hay
@@ -2671,6 +2676,7 @@ private:
         }
     };
     RotuloVacio browseVacio;
+    RotuloVacio projVacio;      // PROYECTOS sin ninguno tuyo: que va ahi y como se llena
     void refrescaBrowseVacio();
     Boton browseCloseButton { juce::CharPointer_UTF8 (Metrics::cruz) };
     Boton browseLoadButton  { "CARGAR" };
@@ -4595,6 +4601,9 @@ private:
     //  analogico#: cuando las familias no caben como filas (280 px), el menu pasa a dos columnas: las familias a la
     //  izquierda y los efectos de la elegida a la derecha.
     juce::OwnedArray<Boton> ranuraFamBtns;
+    //  Lo que hace cada efecto de la familia, dibujado a su lado: la tapa mide
+    //  lo que su nombre y el resto del renglon es suyo.
+    juce::OwnedArray<FxMini> ranuraMinis;
     int  ranuraFamilia = 0;
     bool ranuraNavegador = false;
     Boton ranuraVaciarBtn { "VACIAR" };

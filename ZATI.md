@@ -416,7 +416,7 @@ distinto y cada uno está medido contra su fila.
 | 1 | **Grabar del micro** a un pad, con el límite de segundos que dé la gama del aparato | EL PAD → EL PAD → `GRABAR MIC` |
 | 2 | **Remuestrear** lo que la máquina está tocando a un pad vacío | EL PAD → EL PAD → `REMUESTREAR` |
 | 3 | **Trocear** un pad en 2, 4, 8 o 16, por aritmética o por golpes | EL PAD → EL PAD → `AUTO CHOP` |
-| 4 | **Kits**: repartir una carpeta de sonidos por el banco de delante, y guardar el banco que has montado con la misma forma | navegador → `CARGAR KIT` · AJUSTES → PROYECTOS → `GUARDAR KIT` |
+| 4 | **Kits**: repartir una carpeta de sonidos por el banco de delante, y guardar el banco que has montado con la misma forma | navegador → `CARGAR KIT` · nombre del proyecto, arriba → PROYECTOS → `GUARDAR KIT` |
 | 5 | **Instrumentos**: poner un sintetizador multizona en un pad y elegir entre sus dieciséis presets | `INSTRUMENTOS` · EL PAD → `PRESETS` |
 | 6 | **16 niveles**: los dieciséis pads tocan el mismo sonido a dieciséis fuerzas. El pad se captura **al encender el modo**, no al disparar | EL PAD → EL PAD → `16 NIVELES` |
 | 7 | **Humanizar**: escribe un empujón de hasta doce centésimas de paso y una fuerza distinta por golpe. Se **escribe**, no se sortea: así se puede deshacer, guardar y volver a oír igual | SEC → PATRÓN → `HUMANIZAR` |
@@ -428,7 +428,7 @@ distinto y cada uno está medido contra su fila.
 | 13 | **Pánico** | mantener `PLAY` |
 | 14 | **Tap tempo**, promediando hasta cuatro toques | SEC → PASOS → `TAP` |
 | 15 | **MIDI** de entrada y de salida — los pads y el secuenciador mandan | AJUSTES → MIDI |
-| 16 | **Exportar** el máster o las pistas, en WAV o en OGG, a la carpeta que elijas | AJUSTES → PROYECTOS → `EXPORTAR` |
+| 16 | **Exportar** el máster o las pistas, en WAV o en OGG, a la carpeta que elijas | nombre del proyecto, arriba → PROYECTOS → `EXPORTAR` |
 
 ---
 

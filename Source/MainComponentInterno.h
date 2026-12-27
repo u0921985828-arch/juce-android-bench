@@ -1400,8 +1400,8 @@ namespace ZatiTour
           "La mezcla entera o una pista por pad, en WAV o en OGG, y a la carpeta "
           "que tu elijas.",
 
-          "GUARDAR mete el proyecto con sus muestras. ABRIR y NUEVO avisan antes "
-          "de tirar lo que no esta guardado.",
+          "Se abre tocando su nombre, arriba. GUARDAR lo mete con sus muestras; "
+          "ABRIR y NUEVO avisan antes de tirar lo que no esta guardado.",
 
           "Un teclado por cable toca los pads, y lo que suena sale como notas "
           "hacia otro aparato.",

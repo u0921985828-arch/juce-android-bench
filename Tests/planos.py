@@ -71,8 +71,8 @@ NOMBRES = {
     "set":      ("AJUSTES · AUDIO",          "pestana AJUSTES"),
     "asp":      ("AJUSTES · ASPECTO",        "AJUSTES, pestana ASPECTO"),
     "midi":     ("AJUSTES · MIDI",           "AJUSTES, pestana MIDI"),
-    "proj":     ("AJUSTES · PROYECTOS",      "AJUSTES, tapa PROYECTOS"),
-    "nuevo":    ("AJUSTES · PROYECTOS · NUEVO", "PROYECTOS, tapa NUEVO"),
+    "proj":     ("PROYECTOS",                "cabecera, el nombre del proyecto"),
+    "nuevo":    ("PROYECTOS · NUEVO",        "PROYECTOS, tapa NUEVO"),
     "gest":     ("AJUSTES · GESTOS",         "AJUSTES, tapa GESTOS"),
     "manual":   ("GUIA",                     "AJUSTES · AYUDA, tapa GUIA"),
     "plato":    ("LA CARA CON UN EFECTO PUESTO", "cara, ranura con DLY"),
@@ -84,7 +84,7 @@ NOMBRES = {
     "instd":    ("INSTRUMENTOS · pack de disco", "INSTRUMENTOS con dos packs instalados"),
     "instg":    ("INSTRUMENTOS · rejilla",   "INSTRUMENTOS con un destino elegido"),
     "vst":      ("EL INSTRUMENTO",           "un pad con instrumento, pestana PAD"),
-    "expo":     ("EXPORTAR",                 "AJUSTES · PROYECTOS, tapa EXPORTAR"),
+    "expo":     ("EXPORTAR",                 "PROYECTOS, tapa EXPORTAR"),
     "browse":   ("NAVEGADOR · cargar",       "tapa CARGAR"),
     "browsedir":("NAVEGADOR · elegir carpeta", "EXPORTAR, tapa CARPETA"),
     "tour":     ("TOUR · paso 1",            "GUIA, tapa RECORRER TODO"),
@@ -131,7 +131,7 @@ NOMBRES = {
     "llena-song":  ("CANCION LLENA",             "la maquina llena, pestana CANCION"),
     "llena-sec":   ("SEC · PASOS, llena",        "la maquina llena, pestana SEC"),
     "llena-piano": ("SEC · PIANO, llena",        "la maquina llena, pagina PIANO"),
-    "llena-proj":  ("AJUSTES · PROYECTOS, llena", "la maquina llena, tapa PROYECTOS"),
+    "llena-proj":  ("PROYECTOS, llena", "la maquina llena, el nombre del proyecto"),
     "llena-mix":   ("MEZCLA LLENA",              "la maquina llena, pestana MEZCLA"),
 }
 

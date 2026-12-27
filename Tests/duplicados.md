@@ -99,8 +99,8 @@ salen dos en la misma fila**: el navegador tiene un modo y en modo carpeta su
 fila de acciones es UNA tapa. Ahi el dibujo repetido es correcto: una funcion,
 un dueno.
 
-La cuarta si era un fallo. **PROYECTOS** es una PAGINA de AJUSTES, hermana de
-AUDIO, MIDI y ASPECTO, y lo que ensena es una LISTA de cosas guardadas con su
+La cuarta si era un fallo. **PROYECTOS** (hoy ventana propia, entonces pagina de
+AJUSTES) lo que ensena es una LISTA de cosas guardadas con su
 nombre; una carpeta ahi dice «ficheros» donde pone «proyectos». Lleva dibujo
 propio (`lista`): tres renglones con su punto delante, horizontales a proposito
 —`mezcla` son lineas VERTICALES y `sec` una fila de barras, asi que el eje ya lo

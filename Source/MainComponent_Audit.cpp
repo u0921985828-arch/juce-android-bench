@@ -3741,8 +3741,8 @@ void MainComponent::auditOpen (const juce::String& pedido)
     else if (which == "canal")
     { showPadPage (padPageRig); openSheet (padSheet, padsButton); abreCanalPicker (true); }
     else if (which == "set")  { showSetPage (pageAudio);    refreshAudioOptions(); openSheet (setSheet, setButton); }
-    else if (which == "proj") { showSetPage (pageProjects); refreshProjectList(); openSheet (setSheet, setButton); }
-    else if (which == "nuevo") { showSetPage (pageProjects); openSheet (setSheet, setButton); eligeNuevo (true); }
+    else if (which == "proj") abreProyectos();
+    else if (which == "nuevo") { abreProyectos(); eligeNuevo (true); }
     else if (which == "gest") { showSetPage (pageGestures); openSheet (setSheet, setButton); }
     else if (which == "asp")  { showSetPage (pageAspecto);  openSheet (setSheet, setButton); }
     //  CAMBIAR DE IDIOMA CON AJUSTES DELANTE, que es la otra mitad del mismo
@@ -4210,8 +4210,7 @@ void MainComponent::auditOpen (const juce::String& pedido)
         auto conMuestra = [this] { int n = 0; for (int i = 0; i < kNumPads; ++i) n += padHasSample[(size_t) i] ? 1 : 0; return n; };
         acaba();
         closeAllSheets();
-        openSheet (setSheet, setButton);
-        showSetPage (pageProjects);
+        abreProyectos();
         refreshProjectList();
         const bool enLista = projModel.names.contains ("DEMO");
         newProject();
@@ -4312,7 +4311,7 @@ void MainComponent::auditOpen (const juce::String& pedido)
         closeAllSheets();
         //  Primero VACIO, y por la puerta de la cabecera: ni un sonido ni un golpe, y nada en la cola.
         proyCabBtn.onClick();
-        const bool puerta = setSheet.isVisible() && setPage == pageProjects;
+        const bool puerta = setSheet.isVisible() && setPage == pageProjects && ! pageAudioBtn.isVisible();
         projNewButton.onClick();
         const bool pregunta = nuevoVacioBtn.isVisible() && ! nuevoVacioBtn.getBounds().isEmpty() && ! projNewButton.isVisible();
         const int antesDeElegir = conMuestra();
@@ -4397,8 +4396,7 @@ void MainComponent::auditOpen (const juce::String& pedido)
         carpeta.deleteRecursively();
         const auto vuelta = ProjectStore::restauraZip (destino);
         const bool vuelve = ProjectStore::list().contains ("RESTAURA");
-        openSheet (setSheet, setButton);
-        showSetPage (pageProjects);
+        abreProyectos();
         std::cout << "{\"zip\":1,\"estaba\":" << (estaba ? 1 : 0) << ",\"puestos\":" << vuelta.first
                   << ",\"saltados\":" << vuelta.second << ",\"vuelve\":" << (vuelve ? 1 : 0)
                   << ",\"importar\":" << (projImportButton.isVisible() && ! projImportButton.getBounds().isEmpty() ? 1 : 0)

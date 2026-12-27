@@ -1580,7 +1580,9 @@ void MainComponent::paintInstSheetContent (juce::Graphics& g)
         //  Pintado, no un componente, asi que lo unico que lo mide es
         //  UiAudit::rotulo. El de dentro se llama ZATI -que ya esta en la
         //  lista de los que no se traducen- y los de disco son dato.
-        pintaTitulo (g, fila, nombre, "seccion", true);
+        //  Y EN EL MEDIO, que es donde lo buscan las dos tapas que lo mueven.
+        const int ancho = (int) std::ceil (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), nombre)) + 2;
+        pintaTitulo (g, fila.withSizeKeepingCentre (juce::jmin (fila.getWidth(), ancho), fila.getHeight()), nombre, "seccion", true);
     }
     //  LOS CUATRO ROTULOS DE CATEGORIA, sobre sus cuatro parejas de filas.
     //
@@ -2717,14 +2719,12 @@ void MainComponent::paintProjSheetContent (juce::Graphics& g)
     //  collapsed the row to nothing and the subtitle vanished entirely. Por
     //  `antesDe`, que es quien tiene esa regla: el lado lo dice la TAPA y no el
     //  idioma.
-    //  Donde lo dejo el maquetado: bajo las pestanas. Ver projSubArea.
+    //  Donde lo dejo el maquetado: bajo el titulo. Ver projSubArea.
     auto subRow = projSubArea;
     if (eligiendoNuevo) g.setColour (proyectoModificado() ? ZatiColours::red : ZatiColours::ink);
     const auto subProj = eligiendoNuevo ? preguntaNuevo() : currentProject.isNotEmpty()
                              ? T ("abierto: %1", currentProject)
-                             : (projModel.names.isEmpty()
-                                    ? T ("sin proyectos - GUARDAR crea el primero")
-                                    : T ("elige uno de la lista"));
+                             : T ("elige uno de la lista");
     //  Sin condensar, por lo mismo que la ayuda del piano: ver la tanda 33.
     pintaAyuda (g, subRow, subProj, Lang::start(), Metrics::apretonAyuda);
 
@@ -3150,11 +3150,11 @@ void MainComponent::paintSetTitle (juce::Graphics& g)
     //  26 px y subirla esta medido y cerrado dos veces -deja los pads en 27-.
     //  La tabla de gestos no pierde su nombre: pasa a ser una SECCION de esta
     //  pagina, que es lo que era.
-                    : setPage == pageProjects ? "PROYECTOS" : "AYUDA";
+                    : "AYUDA";
 
     g.setColour (ZatiColours::ink.withAlpha (0.9f));
     g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.14f));
-    pintaTitulo (g, banda, T ("SET") + "  " + punto + "  " + T (pag), "titulo", true);
+    pintaTitulo (g, banda, setPage == pageProjects ? T ("PROYECTOS") : T ("SET") + "  " + punto + "  " + T (pag), "titulo", true);
 }
 
 void MainComponent::paintSongSheetContent (juce::Graphics& g)

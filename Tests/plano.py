@@ -52,7 +52,7 @@ FICHAS = [
     ("mix",    "MEZCLA"),
     ("xy",     "XY"),
     ("set",    "AJUSTES"),
-    ("proj",   "AJUSTES"),
+    ("proj",   "PROYECTOS"),
     ("gest",   "AJUSTES"),
     ("midi",   "AJUSTES"),
     ("manual", "AJUSTES"),

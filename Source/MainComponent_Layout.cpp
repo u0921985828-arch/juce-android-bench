@@ -1891,6 +1891,8 @@ void MainComponent::maquetaRanura()
         for (auto& rr : ranuraCatArea) rr = {};
         for (int i = 0; i < ranuraFamBtns.size(); ++i)
             if (auto* b = ranuraFamBtns[i]) { b->setVisible (ranuraNavegador); if (! ranuraNavegador) b->setBounds ({}); }
+        if (! ranuraNavegador)
+            for (auto* v : ranuraMinis) { v->setVisible (false); v->setBounds ({}); }
         for (auto* b : ranuraBtns) if (b != nullptr) b->setVisible (true);
         if (ranuraNavegador)
         {
@@ -1903,19 +1905,21 @@ void MainComponent::maquetaRanura()
             { int m = Metrics::hit; for (auto* b : bs) if (b != nullptr) m = juce::jmax (m, ZatiLookAndFeel::anchoJusto (*b, Metrics::hit)); return m + 2 * Metrics::aireTapaDensa; };
             const int pideF = masAncho (ranuraFamBtns) * famCols, pideE = masAncho (ranuraBtns) * efCols;
             const int hay = inner.getWidth() - Metrics::sm;
-            auto colF = Lang::takeStart (inner, juce::jlimit (Metrics::hit, hay - Metrics::hit, hay * pideF / juce::jmax (1, pideF + pideE)));
+            auto colF = Lang::takeStart (inner, juce::jlimit (Metrics::hit, hay - Metrics::hit,
+                                                              pideF + pideE <= hay ? pideF : hay * pideF / juce::jmax (1, pideF + pideE)));
             Lang::takeStart (inner, Metrics::sm);
-            //  Cada tapa llena su columna: con el ancho de su rotulo, trece tapas de trece anchos dejaban media ficha hueca.
+            //  menu#justo: la celda es la columna, y la tapa dentro mide su rotulo y su aire, pegada al principio.
             auto celda = [&] (juce::Rectangle<int> caja, int i, int nCols)
             {
                 const int c = i / navFilas, f = i % navFilas;
                 const int w = caja.getWidth() / juce::jmax (1, nCols);
-                const int justo = w - 2 * Metrics::aireTapaDensa;
-                return juce::Rectangle<int> (caja.getX() + c * w + Metrics::aireTapaDensa,
-                                             caja.getY() + f * (Metrics::hit + Metrics::xs), justo, Metrics::hit);
+                const int x = Lang::isRightToLeft (Lang::current()) ? caja.getRight() - (c + 1) * w : caja.getX() + c * w;
+                return juce::Rectangle<int> (x, caja.getY() + f * (Metrics::hit + Metrics::xs), w, Metrics::hit).reduced (Metrics::aireTapaDensa, 0);
             };
+            auto justa = [] (juce::Rectangle<int> cel, const juce::TextButton& b)
+            { return Lang::takeStart (cel, juce::jmin (cel.getWidth(), ZatiLookAndFeel::anchoJusto (b, Metrics::hit))); };
             for (int i = 0; i < ranuraFamBtns.size(); ++i)
-                if (auto* b = ranuraFamBtns[i]) b->setBounds (celda (colF, i, famCols));
+                if (auto* b = ranuraFamBtns[i]) b->setBounds (justa (celda (colF, i, famCols), *b));
             const int desde = ranuraFamilia * kFxPorTipo;
             for (int i = 0; i < ranuraBtns.size(); ++i)
             {
@@ -1923,7 +1927,19 @@ void MainComponent::maquetaRanura()
                 if (b == nullptr) continue;
                 const bool suya = i >= desde && i < desde + kFxPorTipo;
                 b->setVisible (suya);
-                b->setBounds (suya ? celda (inner, i - desde, efCols) : juce::Rectangle<int>());
+                b->setBounds (suya ? justa (celda (inner, i - desde, efCols), *b) : juce::Rectangle<int>());
+            }
+            //  Y EL RESTO DEL RENGLON, EL DIBUJO DE LO QUE HACE: todos al mismo ancho, el que deja el nombre mas largo.
+            int nombre = 0;
+            for (int i = 0; i < kFxPorTipo; ++i)
+                if (auto* b = ranuraBtns[desde + i]) nombre = juce::jmax (nombre, b->getWidth());
+            for (int i = 0; i < ranuraMinis.size(); ++i)
+            {
+                auto cel = celda (inner, i, efCols);
+                Lang::takeStart (cel, nombre + Metrics::sm);
+                const bool cabe = desde + i < ranuraBtns.size() && cel.getWidth() >= Metrics::hit;
+                ranuraMinis[i]->setVisible (cabe);
+                ranuraMinis[i]->setBounds (cabe ? cel : juce::Rectangle<int>());
             }
         }
         for (int r = 0; r < (ranuraNavegador ? 0 : filas); ++r)
@@ -3205,7 +3221,20 @@ void MainComponent::maquetaSet (juce::Rectangle<int> full)
         const int listRowH = juce::jmax (22, projList.getRowHeight());
         //  FIJA y no la de la lista: con una fila por proyecto, GUARDAR y BORRAR
         //  bajaban a cada guardado y el dedo caia en otra tapa (ux-flujos#15).
-        const int listH    = kFilasProyectos * listRowH;
+        //  Las cuatro de copia van en UNA fila si caben con su dibujo -apaisado y
+        //  tableta-: en dos, ZIP e IMPORTAR caian bajo el filo en 915x412.
+        int pideCopia = 0;
+        for (auto* b : { &projExportButton, &projKitButton, &projZipButton, &projImportButton })
+        {
+            b->getProperties().remove ("sinIcono");
+            pideCopia += ZatiLookAndFeel::anchoJusto (*b, Metrics::btn) + 2 * Metrics::aireTapa;
+        }
+        const bool copiaJunta = pideCopia <= anchoTarjetaInterior (full.getWidth()) - 2 * Metrics::panelSangria;
+        const int filasProj = copiaJunta ? 2 : 3;
+        const int fijoProj = Ficha::cromo
+                  + Metrics::hit + Metrics::xs + Metrics::bandaSubtitulo + Metrics::sm
+                  + Metrics::btn * filasProj + Metrics::xs * (filasProj - 1) + Metrics::sm;
+        const int listH    = juce::jlimit (3, kFilasProyectos, (altoTarjeta (full) - fijoProj) / listRowH) * listRowH;
 
         //  Y la altura de la tarjeta cuenta las DOS filas cuando hacen falta,
         //  o la ficha se queda corta y lo que se sale es lo que se maqueta al
@@ -3332,9 +3361,7 @@ void MainComponent::maquetaSet (juce::Rectangle<int> full)
               ? Ficha::cromoDesnudo (tabsH, false)
                   + Metrics::bandaSubtitulo
                   + kNumGestures * gestRowH + gestPieH + Metrics::sm
-              : Ficha::cromoDesnudo (tabsH, true)
-                  + Metrics::hit + Metrics::xs + Metrics::bandaSubtitulo + Metrics::sm
-                  + Metrics::btn * 2 + Metrics::xs * 2 + Metrics::sm + listH + Metrics::sm;
+              : fijoProj + listH;
 
         auto inner = sheetFromBottom (setSheet, wanted);
 
@@ -3346,12 +3373,30 @@ void MainComponent::maquetaSet (juce::Rectangle<int> full)
         //  mide -16 px- y la x se va a la fila de las pestanas, que es donde
         //  hay un renglon de verdad: mismo alto, misma linea, y veinticuatro
         //  pixeles menos de tarjeta.
-        inner.removeFromTop (Metrics::bandaTitulo);
+        //
+        //  Y PROYECTOS, QUE NO TIENE PESTANAS, lleva la cabecera de cualquier
+        //  otra ventana: titulo, su renglon debajo y la x en el mismo dedo.
+        projSubArea = {};
+        if (onProj)
+        {
+            for (auto* b : { &pageAudioBtn, &pageMidiBtn, &pageAspBtn, &pageGestBtn })
+            { b->setVisible (false); b->setBounds ({}); }
+            auto cab = inner.removeFromTop (Metrics::hit);
+            projSubArea = centraEnRenglon (cab.withTrimmedTop (Metrics::bandaTitulo).withHeight (Metrics::bandaSubtitulo), altoCabecera (true));
+            setCloseButton.setBounds (Lang::takeEnd (cab, Metrics::hit).withSizeKeepingCentre (Metrics::hit, Metrics::hit));
+            projSubArea = antesDe (projSubArea, setCloseButton);
+            inner.removeFromTop (Metrics::sm);
+            setGrupos.clear();
+        }
+        else
+        {
+            inner.removeFromTop (Metrics::bandaTitulo);
+            inner.removeFromTop (Metrics::sm);
+        }
 
-        inner.removeFromTop (Metrics::sm);
-
-        //  The tab row, directly under the title on both pages so it does not
+        //  The tab row, directly under the title on every page so it does not
         //  move when you switch.
+        if (! onProj)
         {
             //  CUATRO PESTANAS NO CABEN EN UNA FILA ESTRECHA.
             //
@@ -3367,13 +3412,17 @@ void MainComponent::maquetaSet (juce::Rectangle<int> full)
             //  32 px en el movil mas estrecho que existe y en todos los demas se
             //  queda como estaba.
             const bool tabsFit = setTabsFit (inner.getWidth());
-            juce::TextButton* tb[5] = { &pageAudioBtn, &pageMidiBtn, &pageAspBtn,
-                                        &pageProjBtn, &pageGestBtn };
+            juce::TextButton* tb[4] = { &pageAudioBtn, &pageMidiBtn, &pageAspBtn, &pageGestBtn };
+            for (auto* b : tb) b->setVisible (true);
+            //  Cada una lo que pide, y lo que sobra a partes iguales.
             auto reparte = [] (juce::Rectangle<int> row, juce::TextButton** b, int n)
             {
+                int pide = 0;
+                for (int i = 0; i < n; ++i) pide += ZatiLookAndFeel::anchoJusto (*b[i], Metrics::tab);
+                const int sobra = row.getWidth() - pide;
                 for (int i = 0; i < n; ++i)
                 {
-                    const int w = row.getWidth() / (n - i);
+                    const int w = ZatiLookAndFeel::anchoJusto (*b[i], Metrics::tab) + sobra / n;
                     b[i]->setBounds ((i == n - 1 ? row : Lang::takeStart (row, w))
                                          .reduced (Metrics::aireTapa, 0));
                 }
@@ -3389,36 +3438,20 @@ void MainComponent::maquetaSet (juce::Rectangle<int> full)
 
                 if (tabsFit)
                 {
-                    reparte (primera, tb, 5);
+                    reparte (primera, tb, 4);
                 }
                 else
                 {
-                    //  Tres arriba y dos abajo: los rotulos largos van donde se
-                    //  reparte entre MENOS, y los tres cortos -AUDIO, MIDI,
-                    //  ASPECTO- aguantan el reparto entre tres.
-                    reparte (primera, tb, 3);
+                    reparte (primera, tb, 2);
                     inner.removeFromTop (Metrics::xs);
-                    reparte (inner.removeFromTop (Metrics::tab), tb + 3, 2);
+                    reparte (inner.removeFromTop (Metrics::tab), tb + 2, 2);
                 }
             }
 
-            //  Estas cinco se reparten a mano y no por layoutModuleBar, asi que
-            //  hay que preguntarles aparte: sin esto la fila salia con AUDIO,
-            //  MIDI y GESTOS dibujados y PROYECTOS -que es la palabra larga- con
-            //  un hueco.
-            filaDeIconos (tb, 5);
+            //  Estas cuatro se reparten a mano y no por layoutModuleBar, asi que
+            //  hay que preguntarles aparte.
+            filaDeIconos (tb, 4);
             inner.removeFromTop (Metrics::sm);
-            //  Y EL RENGLON DE QUE PROYECTO, DEBAJO DE LAS PESTANAS y no encima:
-            //  encima solo existia en PROYECTOS y bajaba la fila 18 px al
-            //  cambiar de pagina (feria J3, «las pestanas cambian de altura»).
-            projSubArea = {};
-            //  Y CON SU AIRE: el panel del nombre sale `panelAireY` por arriba y
-            //  pisaba el renglon (expo.py, PEGADO -2 px en 360x640).
-            if (onProj)
-            {
-                projSubArea = inner.removeFromTop (Metrics::bandaSubtitulo);
-                inner.removeFromTop (Metrics::sm);
-            }
 
             //  LOS GRUPOS DE ESTA FICHA. Ver el mismo bloque en EL PAD: se
             //  apuntan mientras se reparte el alto, con las coordenadas que la
@@ -3819,6 +3852,12 @@ void MainComponent::maquetaSet (juce::Rectangle<int> full)
 
             inner.reduce (Metrics::panelSangria, 0);
             const int gAcciones = inner.getBottom();
+            if (copiaJunta)
+            {
+                juce::TextButton* pc[4] = { &projExportButton, &projKitButton, &projZipButton, &projImportButton };
+                layoutModuleBar (inner.removeFromBottom (Metrics::btn), pc, 0, 4);
+            }
+            else
             {
                 //  android#2: ZIP e IMPORTAR en su fila; cuatro en una cortaban a 280.
                 auto copia = inner.removeFromBottom (Metrics::btn);
@@ -3848,6 +3887,7 @@ void MainComponent::maquetaSet (juce::Rectangle<int> full)
             inner.removeFromBottom (Metrics::sm);
 
             projList.setBounds (inner);
+            projVacio.setBounds (inner.withTrimmedTop (projList.getRowHeight()));
             bufRowArea = rateRowArea = langRowArea = movRowArea = audioInfoArea = {};
         }
         else

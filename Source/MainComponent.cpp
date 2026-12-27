@@ -1025,6 +1025,15 @@ void MainComponent::cableaRanura()
             ranuraSheet.addChildComponent (b);
             ranuraFamBtns.add (b);
         }
+        for (int i = 0; i < kFxPorTipo; ++i)
+        {
+            auto* v = new FxMini();
+            //  El dibujo es la otra mitad del renglon: tocarlo elige lo mismo.
+            v->onTap = [this, i] { if (auto* b = ranuraBtns[ranuraFamilia * kFxPorTipo + i]; b != nullptr && b->isEnabled()) b->onClick(); };
+            v->ponTocable();
+            ranuraSheet.addChildComponent (v);
+            ranuraMinis.add (v);
+        }
 
         //  VACIAR solo aparece con la ranura LLENA, que es la unica vez que
         //  significa algo. Desde la cara este menu se abre sobre un «+», o sea
@@ -1443,13 +1452,13 @@ void MainComponent::cableaAjustes()
         litAccent (setButton);
         setButton.onClick = [this]
         {
-            if (setSheet.isVisible()) closeAllSheets();
-            else { showSetPage (setPage); openSheet (setSheet, setButton); }
+            if (setSheet.isVisible() && setPage != pageProjects) closeAllSheets();
+            else { showSetPage (ajustesPage); openSheet (setSheet, setButton); }
         };
         addAndMakeVisible (setButton);
 
         projList.setColour (juce::ListBox::backgroundColourId, ZatiColours::screenBg);
-        projList.setRowHeight (34);
+        projList.setRowHeight (Metrics::hit);
         projModel.onSelected = [this] (int row)
         {
             if (juce::isPositiveAndBelow (row, projModel.names.size()))
@@ -1589,8 +1598,7 @@ void MainComponent::cableaAjustes()
         {
             if (setSheet.isVisible() && setPage == pageProjects) { closeAllSheets(); return; }
             closeAllSheets();
-            showSetPage (pageProjects);
-            openSheet (setSheet, setButton);
+            abreProyectos();
         };
         proyCabBtn.getProperties().set ("cristal", 1);   // no pinta nada en reposo: el nombre se ve a traves
         addAndMakeVisible (proyCabBtn);
@@ -2244,6 +2252,8 @@ void MainComponent::cableaVst()
             auto* b = new Boton (T (ZatiColours::skinName (i)));
             styleButton (*b, kKey);
             litAccent (*b);
+            //  Y SU COLOR, que es lo que se elige: el nombre solo obliga a probarlas.
+            b->getProperties().set ("franja", (juce::int64) ZatiColours::skinTable (i).mid);
             b->setClickingTogglesState (true);
             filaDeRadio (*b, "carcasa", 7412);
             b->onClick = [this, i]
@@ -2304,15 +2314,15 @@ void MainComponent::cableaVst()
         //  where it is and its contents change, which is the difference
         //  between "settings has two pages" and "settings sends you somewhere
         //  else".
-        juce::TextButton* pb[5] = { &pageAudioBtn, &pageMidiBtn, &pageAspBtn,
-                                    &pageProjBtn, &pageGestBtn };
-        for (int i = 0; i < 5; ++i)
+        juce::TextButton* pb[4] = { &pageAudioBtn, &pageMidiBtn, &pageAspBtn, &pageGestBtn };
+        const int suPagina[4]   = { pageAudio, pageMidi, pageAspecto, pageGestures };
+        for (int i = 0; i < 4; ++i)
         {
             styleButton (*pb[i], kKey);
             pb[i]->setClickingTogglesState (true);
             filaDeRadio (*pb[i], "pagina ajustes", 8802);
             litAccent (*pb[i]);
-            pb[i]->onClick = [this, i] { showSetPage (i); };
+            pb[i]->onClick = [this, pag = suPagina[i]] { showSetPage (pag); };
             setSheet.cuerpo.addAndMakeVisible (pb[i]);
         }
         pageAudioBtn.setToggleState (true, juce::dontSendNotification);
@@ -2592,6 +2602,11 @@ void MainComponent::cableaBrowse()
                                  .withExtraKerningFactor (0.08f));
         browseVacio.setVisible (false);
         browseSheet.addAndMakeVisible (browseVacio);
+        projVacio.setJustificationType (juce::Justification::centred);
+        projVacio.setMinimumHorizontalScale (1.0f);
+        projVacio.setInterceptsMouseClicks (false, false);
+        projVacio.setFont (ZatiColours::monoFont (Metrics::fMeta, true));
+        setSheet.cuerpo.addChildComponent (projVacio);
 
         styleButton (browseCloseButton, kKey);
         browseCloseButton.onClick = [this] { cancelAudition(); closeAllSheets(); };
@@ -5732,7 +5747,7 @@ void MainComponent::ponIconos()
 
         //  AJUSTES: sus cuatro paginas y sus tres pruebas.
         { &pageAudioBtn, Iconos::Id::sonido },    { &pageMidiBtn, Iconos::Id::midi },
-        { &pageProjBtn, Iconos::Id::lista },      { &pageGestBtn, Iconos::Id::mano },
+        { &pageGestBtn, Iconos::Id::mano },
         { &measureButton, Iconos::Id::medir },    { &testButton, Iconos::Id::altavoz },
         { &tourButton, Iconos::Id::mano },
 
@@ -7996,6 +8011,7 @@ void MainComponent::abreMenuRanura (int ranura)
         //  SEGUIR y lo que la septima regla del banco existe para cazar.
         for (auto* b : ranuraBtns) if (b != nullptr) b->setBounds ({});
         for (auto* b : ranuraFamBtns) if (b != nullptr) { b->setVisible (false); b->setBounds ({}); }
+        for (auto* v : ranuraMinis)   { v->setVisible (false); v->setBounds ({}); v->ponTipo (-1); }
         ranuraCloseBtn.setBounds ({});
         ranuraVaciarBtn.setBounds ({});
         ranuraSheet.sheetBounds = {};
@@ -8040,6 +8056,35 @@ void MainComponent::refrescaMenuRanura()
             const bool libre = (suya < 0 || suya == ranuraEditada);
             b->setEnabled (libre);
             b->setToggleState (f == puesto, juce::dontSendNotification);
+        }
+
+    //  Y LO QUE HACE CADA UNO DE LA FAMILIA, con los numeros con los que entra.
+    //  Los ecualizadores entran planos y una raya no dice nada: van con su
+    //  primer preset, que es lo que un ecualizador es.
+    for (int i = 0; i < ranuraMinis.size(); ++i)
+        if (const int c = ranuraFamilia * kFxPorTipo + i; c < kNumFx && c < ranuraBtns.size())
+        {
+            const int f = ordenFx()[c];
+            auto* v = ranuraMinis[i];
+            if (fxTraeCara (f))
+                v->ponCurva (f, curvaDeBandas (f, FxPresets::valor (f, 1, 0), FxPresets::valor (f, 1, 1),
+                                               f == kFxEq ? FxPresets::bandas (f, 1) : FxPresets::bandasGeq (f, 1)));
+            else
+            {
+                //  Y el que entra plano -un FILTRO nace abierto-, igual: el
+                //  primer preset que dibuje algo.
+                int k = 0;
+                for (int p = 0; p < FxPresets::kPresets; ++p)
+                {
+                    FxVisor::Curva cu {};
+                    FxVisor::muestrea (f, FxPresets::valor (f, p, 0), FxPresets::valor (f, p, 1), cu, FxPresets::valor (f, p, 4));
+                    const auto [lo, hi] = std::minmax_element (cu.begin(), cu.end());
+                    if (*hi - *lo > 0.05f) { k = p; break; }
+                }
+                v->ponTipo (f);
+                v->refresca (FxPresets::valor (f, k, 0), FxPresets::valor (f, k, 1), FxPresets::valor (f, k, 2), FxPresets::valor (f, k, 4));
+            }
+            v->setAlpha (ranuraBtns[c]->isEnabled() ? 1.0f : 0.4f);
         }
 
     ranuraVaciarBtn.setVisible (puesto >= 0);
@@ -8897,6 +8942,12 @@ void MainComponent::openSheet (Sheet& s, juce::TextButton& toggle)
 //  not on are HIDDEN, not merely unpositioned: a JUCE child with stale bounds
 //  is still a child, and it would keep drawing and keep taking taps behind the
 //  page you are actually looking at.
+void MainComponent::abreProyectos()
+{
+    showSetPage (pageProjects);
+    openSheet (setSheet, proyCabBtn);
+}
+
 void MainComponent::eligeNuevo (bool on)
 {
     disarmConfirm();
@@ -8932,6 +8983,7 @@ void MainComponent::showSetPage (int page)
     eligiendoNuevo = false;
     for (auto* b : { &nuevoVacioBtn, &nuevoKitBtn, &nuevoNoBtn }) { b->setVisible (false); b->setBounds ({}); }
     setPage = juce::jlimit ((int) pageAudio, (int) pageGestures, page);
+    if (setPage != pageProjects) ajustesPage = setPage;
     const bool onAudio = (setPage == pageAudio);
     const bool onProj  = (setPage == pageProjects);
     const bool onMidi  = (setPage == pageMidi);
@@ -8940,7 +8992,6 @@ void MainComponent::showSetPage (int page)
     pageAudioBtn.setToggleState (onAudio, juce::dontSendNotification);
     pageMidiBtn .setToggleState (onMidi,  juce::dontSendNotification);
     pageAspBtn  .setToggleState (onAsp,   juce::dontSendNotification);
-    pageProjBtn .setToggleState (onProj,  juce::dontSendNotification);
     pageGestBtn .setToggleState (setPage == pageGestures, juce::dontSendNotification);
     if (onProj && ProjectStore::seBorraAlDesinstalar())   // android#2
         status.setText (T ("Esta carpeta se borra al desinstalar: guarda una copia con ZIP"), juce::dontSendNotification);
@@ -9026,6 +9077,7 @@ void MainComponent::showSetPage (int page)
     muestra (projDeleteButton, onProj);
     muestra (projExportButton, onProj);
 
+    muestra (projVacio, false);
     if (onProj)       refreshProjectList();
     else if (onAudio) refreshAudioOptions();
     else if (onMidi)
@@ -9346,42 +9398,20 @@ bool MainComponent::padPuertasWraps (int rowWidth) const
 //  suficiente para que la cuenta dijera que caben y el banco midiera
 //  "PROYECTOS pide 56 y tiene 42". Una medida hecha con otra fuente no es una
 //  medida de esto.
-bool MainComponent::setTabsFit (int rowWidth) const
+bool MainComponent::setTabsFit (int rowWidth)
 {
-    //  Y LA ALTURA ES LA DE LA TAPA, no la de la FILA. Esa es la segunda mitad
-    //  del mismo fallo y la que quedaba: el cuerpo salia de Metrics::tab -44,
-    //  o sea 14.5 px tras el tope- y drawButtonText lo saca de `capaDe`, que es
-    //  max(26, alto*0.75) = 33, o sea 12.54. Un 16% mas de sitio del que el
-    //  rotulo ocupa, asi que las pestanas se partian en dos filas en pantallas
-    //  donde caben en una - y eso no lo caza ninguna regla del banco, porque no
-    //  produce ni TRUNC ni SQUEEZE: solo sobra tarjeta. Es exactamente lo que
-    //  ya costo 93 apretones inexistentes en UiAudit::captionOf.
-    const auto capH = ZatiLookAndFeel::capaDe (juce::Rectangle<float> (0.0f, 0.0f, 10.0f,
-                                                                       (float) Metrics::tab)).getHeight();
-    const auto capFont = ZatiLookAndFeel::letraDeTapa (capH);
-    const juce::TextButton* tabs[] = { &pageAudioBtn, &pageMidiBtn, &pageAspBtn,
-                                       &pageProjBtn, &pageGestBtn };
-
-    //  La mas ancha decide, porque las cinco reciben el MISMO quinto. Sumar
-    //  los cinco anchos seria la cuenta de un reparto proporcional, que no es
-    //  el que hace esta fila.
-    float widest = 0.0f;
-    for (const auto* b : tabs)
-        widest = juce::jmax (widest, juce::GlyphArrangement::getStringWidth (capFont, b->getButtonText()));
-
-    //  Lo que le queda a la letra dentro de un cuarto. El margen NO es
-    //  kTextPad: es el que `drawButtonText` deja por dentro, o sea
-    //  `Metrics::margenTapa`, y se pide de alli en vez de escribirlo aqui.
-    //  Estaba puesto a mano y la formula del dibujo era otra -`jlimit (3, 5,
-    //  ancho / 14)`-, que es como una fila cabe en la cuenta y no en la
-    //  pantalla: con un 3 escrito a mano contra un 4 dibujado, 344x882 pasaba
-    //  con PROYECTOS recortado mientras 280 y 360 salian bien.
-    //  Y la fila lleva ademas la x de cerrar, que no es una pestana pero se
-    //  lleva su ancho: preguntar por el ancho entero es como una fila cabe en
-    //  la cuenta y no en la pantalla.
-    const float tabW   = (float) (rowWidth - Metrics::hit - Metrics::xs) / 5.0f
-                           - 2.0f * (float) Metrics::halfGap;
-    return widest <= tabW - 2.0f * (float) Metrics::margenTapa;
+    //  Caben si cada una tiene su rotulo CON SU DIBUJO, que es lo que
+    //  `anchoJusto` cuenta: el reparto es por lo que pide cada una y no a
+    //  partes iguales. La marca `sinIcono` se quita antes, o la fila de la
+    //  pasada anterior contestaria por esta (ver filaDeIconos). Y la fila lleva
+    //  ademas la x de cerrar, que se lleva su ancho.
+    int pide = 0;
+    for (auto* b : { &pageAudioBtn, &pageMidiBtn, &pageAspBtn, &pageGestBtn })
+    {
+        b->getProperties().remove ("sinIcono");
+        pide += ZatiLookAndFeel::anchoJusto (*b, Metrics::tab) - 2 * Metrics::sm + 2 * Metrics::aireTapa + 2;
+    }
+    return pide <= rowWidth - Metrics::hit - Metrics::xs;
 }
 
 //  ¿Caben estas tapas en una fila de este ancho? Con margen, porque la fuente
@@ -9849,7 +9879,8 @@ void MainComponent::closeAllSheets()
     xyPanel.setVisible (false);
     xyButton.setToggleState (false, juce::dontSendNotification);
 
-    setButton.setToggleState (false, juce::dontSendNotification);
+    setButton .setToggleState (false, juce::dontSendNotification);
+    proyCabBtn.setToggleState (false, juce::dontSendNotification);
     repaint();
 }
 
@@ -12802,7 +12833,6 @@ void MainComponent::retranslateUi()
         if (auto* b = tomasButtons[i])
             b->setTitle (T ("Banco de tomas %1",
                             juce::String::charToString ((juce::juce_wchar) ('A' + i))));
-    pageProjBtn .setButtonText (T ("PROYECTOS"));
     //  AYUDA y no GESTOS: ver el parrafo de `paintSetTitle`. La pestana se
     //  llamaba por la mas pequena de las tres cosas que hay dentro.
     pageGestBtn .setButtonText (T ("AYUDA"));
@@ -17070,6 +17100,12 @@ void MainComponent::refreshProjectList()
         projNameBox.setText (currentProject, juce::dontSendNotification);
     projList.repaint();
 
+    //  Solo el DEMO: el resto de la lista dice para que es en vez de quedarse negra.
+    projVacio.setColour (juce::Label::textColourId, ZatiColours::lcdFg.withAlpha (0.75f));
+    projVacio.setText (T ("Aqui van los tuyos: GUARDAR deja el primero"), juce::dontSendNotification);
+    projVacio.setVisible (projList.isVisible() && projModel.names.size() <= 1);
+    projVacio.toFront (false);
+
     refrescaTapasProyecto();
 }
 
@@ -20754,7 +20790,7 @@ void MainComponent::tourPrepara (int paso)
         case 16: openSheet (songSheet, songButton); break;
         case 17: openSheet (songSheet, songButton); break;
         case 18: openExportSheet(); break;
-        case 19: showSetPage (pageProjects); openSheet (setSheet, setButton); break;
+        case 19: abreProyectos(); break;
         case 20: showSetPage (pageMidi);     openSheet (setSheet, setButton); break;
         case 21: showSetPage (pageAudio);    openSheet (setSheet, setButton); break;
         case 22: showSetPage (pageAspecto);  openSheet (setSheet, setButton); break;
