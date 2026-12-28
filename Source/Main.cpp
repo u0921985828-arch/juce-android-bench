@@ -227,6 +227,7 @@ public:
             const auto size = UiAudit::env ("ZATI_BANNER_SIZE");
             const int bw = size.contains ("x") ? size.upToFirstOccurrenceOf ("x", false, false).getIntValue() : 1024;
             const int bh = size.contains ("x") ? size.fromFirstOccurrenceOf ("x", false, false).getIntValue() : 500;
+            ZatiColours::setSkin (ZatiColours::kSkinDeFabrica);
             StoreArt::writeFeature (banner, juce::jmax (16, bw), juce::jmax (16, bh));
             quit();
             return;

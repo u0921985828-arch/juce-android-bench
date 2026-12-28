@@ -5,6 +5,8 @@
 #include "Zati.h"
 #include "Iconos.h"
 #include "PadArt.h"
+#include "PadButton.h"
+#include "Lang.h"
 #include "Kits.h"
 #include "AudioEngine.h"
 
@@ -26,123 +28,125 @@
 // ============================================================================
 namespace StoreArt
 {
+    //  tienda: la rejilla de la cara -sus dieciseis tapas, con el `PadButton` de la app y los sonidos de fabrica- y al lado
+    //  el nombre y lo que trae. Una por idioma: en arabe el texto va a la derecha.
     inline juce::Image featureGraphic (int w = 1024, int h = 500)
     {
-        juce::Image img (juce::Image::ARGB, w, h, true);
+        juce::Image img (juce::Image::RGB, w, h, true);   // tienda: Play no admite transparencia en esta imagen
         juce::Graphics g (img);
 
-        const auto b = juce::Rectangle<float> (0.0f, 0.0f, (float) w, (float) h);
+        const bool alReves = Lang::isRightToLeft (Lang::current());
+        const float u = (float) h / 500.0f;               // todo lo de abajo esta escrito para 500 de alto
 
-        //  El cuerpo, con el mismo degradado que la cara de la maquina.
-        g.setGradientFill (juce::ColourGradient (ZatiColours::chassisTop, 0.0f, 0.0f,
-                                                 ZatiColours::chassisBot, 0.0f, (float) h, false));
-        g.fillRect (b);
-
-        //  La tira de ocho colores, que es la firma de la caja: en la app va
-        //  bajo el nombre y aqui hace de borde superior.
+        //  El fondo de la cara, con su grano, a doble tamano para que se vea en una ficha de telefono.
         {
-            const float sw = (float) w / (float) Zati::kNumColours;
+            juce::Graphics::ScopedSaveState s (g);
+            g.addTransform (juce::AffineTransform::scale (2.0f * u));
+            ZatiColours::pintaFondo (g, (float) w / (2.0f * u), (float) h / (2.0f * u));
+        }
+
+        const float margen = 44.0f * u;
+        const float alto   = (float) h - margen * 2.0f;
+        const float ancho  = alto * 0.96f;                 // y asi cada tapa sale con la proporcion de la cara
+        const auto  pozo   = juce::Rectangle<float> (alReves ? margen : (float) w - margen - ancho, margen, ancho, alto);
+
+        //  EL POZO Y LAS TAPAS.
+        g.setColour (ZatiColours::chassisBot.darker (0.55f));
+        g.fillRoundedRectangle (pozo.expanded (10.0f * u), 8.0f * u);
+        g.setColour (ZatiColours::ink.withAlpha (0.18f));
+        g.drawRoundedRectangle (pozo.expanded (10.0f * u), 8.0f * u, 1.5f * u);
+        {
+            constexpr int lado = 4;
+            const float hueco = 11.0f * u;
+            const float cw = (pozo.getWidth()  - hueco * (float) (lado - 1)) / (float) lado;
+            const float ch = (pozo.getHeight() - hueco * (float) (lado - 1)) / (float) lado;
+            const float escala = cw / 78.0f;              // 78 de ancho es la tapa de un telefono de 360
+            for (int i = 0; i < lado * lado; ++i)
+            {
+                const int fila = lado - 1 - i / lado;     // el 01 abajo, como en la cara
+                const int col  = i % lado;                 // y en arabe igual: la rejilla de la cara no se da la vuelta
+
+                PadButton tapa (i);
+                tapa.setBounds (0, 0, 78, juce::roundToInt (ch / escala));
+                tapa.setZati (Zati::forPad (i));
+                tapa.setSampleInfo (Kits::render (i), Kits::table()[(size_t) i].name);
+                const bool suena = i == 0 || i == 6 || i == 11 || i == 13;
+                tapa.setPlaying (suena);
+                tapa.setFlash (suena ? 1.0f : 0.0f);
+
+                juce::Graphics::ScopedSaveState s (g);
+                g.addTransform (juce::AffineTransform::scale (escala)
+                                    .translated (pozo.getX() + (float) col  * (cw + hueco),
+                                                 pozo.getY() + (float) fila * (ch + hueco)));
+                tapa.paintEntireComponent (g, false);
+            }
+        }
+
+        //  EL TEXTO, en el hueco que queda y centrado en vertical: un bloque de 366 de los 500.
+        const float tx = alReves ? pozo.getRight() + margen + 10.0f * u : margen;
+        const float tw = (alReves ? (float) w - margen : pozo.getX() - margen - 10.0f * u) - tx;
+        float y = ((float) h - 366.0f * u) * 0.5f;
+
+        //  Cada linea se MIDE contra su hueco: la primera version fiaba el ancho a la cuenta de letras y salio "A..." por
+        //  ARTiFACTS en lo primero que se ve de la app en la tienda.
+        auto cabe = [] (juce::Font f, const juce::String& t, float anchoMax)
+        {
+            for (int i = 0; i < 40 && juce::GlyphArrangement::getStringWidth (f, t) > anchoMax; ++i)
+                f = f.withHeight (f.getHeight() * 0.97f);
+            return f;
+        };
+
+        //  El nombre COMPLETO, que es como se llama la app en la tienda, y la marca de la cara delante.
+        {
+            const float lado = 60.0f * u;
+            auto m = Iconos::marca();
+            m.applyTransform (juce::AffineTransform::scale (lado / 24.0f)
+                                  .translated (alReves ? tx + tw - lado : tx, y));
+            g.setColour (ZatiColours::ink);
+            g.fillPath (m);
+
+            const auto firma = juce::String ("ARTiFACTS");
+            g.setColour (ZatiColours::inkDim);
+            g.setFont (ZatiColours::displayFont (30.0f * u, true).withExtraKerningFactor (0.14f));
+            g.drawText (firma, juce::Rectangle<float> (alReves ? tx : tx + lado + 18.0f * u, y, tw - lado - 18.0f * u, lado),
+                        Lang::start(), false);
+            y += lado + 16.0f * u;
+
+            const auto nombre = juce::String ("ZATI SAMPLER");
+            g.setColour (ZatiColours::ink);
+            g.setFont (cabe (ZatiColours::displayFont (112.0f * u, true).withExtraKerningFactor (0.05f), nombre, tw));
+            g.drawText (nombre, juce::Rectangle<float> (tx, y, tw, 100.0f * u), Lang::start(), false);
+            y += 100.0f * u + 12.0f * u;
+        }
+
+        //  La tira de ocho colores, que en la app va justo debajo del nombre.
+        {
+            const float sw = tw / (float) Zati::kNumColours;
             for (int i = 0; i < Zati::kNumColours; ++i)
             {
                 g.setColour (Zati::colour (i));
-                g.fillRect (sw * (float) i, 0.0f, sw - 1.0f, 10.0f);
+                g.fillRect (tx + sw * (float) i, y, sw - 3.0f * u, 10.0f * u);
             }
+            y += 10.0f * u + 24.0f * u;
         }
 
-        //  Cada linea se MIDE contra el hueco que le queda y se encoge la
-        //  fuente hasta que cabe. La primera version fiaba el ancho a la
-        //  cuenta de los caracteres y salieron dos rotulos cortados con
-        //  puntos suspensivos - "A..." por ARTiFACTS - en lo primero que se ve
-        //  de la app en la tienda.
-        auto drawFitted = [&g] (const juce::String& text, juce::Rectangle<float> box,
-                                juce::Font font)
+        //  Lo que trae, con los dibujos de sus botones. Las cuentas salen de sus tablas: decia SEIS efectos con veintiuno.
+        const std::pair<Iconos::Id, juce::String> trae[] =
         {
-            for (int i = 0; i < 12; ++i)
-            {
-                if (juce::GlyphArrangement::getStringWidth (font, text) <= box.getWidth()) break;
-                font = font.withHeight (font.getHeight() * 0.94f);
-            }
-            g.setFont (font);
-            g.drawText (text, box, juce::Justification::topLeft, false);
+            { Iconos::Id::pads, juce::String (AudioEngine::kNumPads) + " " + T ("PADS") },
+            { Iconos::Id::sec,  T ("SECUENCIADOR") },
+            { Iconos::Id::rack, juce::String (AudioEngine::kNumFx) + " " + T ("EFECTOS") },
         };
-
-        //  El texto se para antes del bloque de tapas. Sin el tope, la primera
-        //  version escribia ARTiFACTS por debajo de la tapa 02.
-        const float artW = (float) h * 0.30f * 2.14f;
-        const float textX = (float) w * 0.055f;
-        const float textW = (float) w - artW - textX * 2.0f - 24.0f;
-
-        //  El nombre, con el mismo tipo y el mismo tracking que el de la cara.
-        g.setColour (ZatiColours::ink);
-        auto title = juce::Rectangle<float> (textX, (float) h * 0.20f, textW, (float) h * 0.30f);
-
-        //  LA MARCA, la misma que lleva la cara de la maquina. Un banner con
-        //  un dibujo que la app no tiene es un banner de otra app.
+        for (const auto& [id, texto] : trae)
         {
-            const float lado = (float) h * 0.13f;
-            auto m = Iconos::marca();
-            m.applyTransform (juce::AffineTransform::scale (lado / 24.0f)
-                                  .translated (textX, title.getY() - lado - (float) h * 0.045f));
-            g.fillPath (m);
-        }
-        //  El nombre COMPLETO, que es como se llama la app en la tienda -y
-        //  desde la tanda de la cabecera, tambien en la cara-. Este comentario
-        //  decia lo contrario ("ahi es la marca serigrafiada en el chasis, y
-        //  ZATI SAMPLER cruzado por la cabecera se comeria la fila entera") y
-        //  esa segunda mitad era una CIFRA SIN MEDIR: medida, la palabra corta
-        //  ocupa 47 px y la larga 152, y hasta la pantalla mas estrecha que
-        //  nadie fabrica -280x653- deja 172. La cara la dice entera por encima
-        //  de una ventana de 260 px y cae a "ZATI" por debajo, asi que la
-        //  tienda y la maquina dicen lo mismo.
-        drawFitted ("ZATI SAMPLER", title, ZatiColours::labelFont ((float) h * 0.26f, 0.20f));
-
-        g.setColour (ZatiColours::inkDim);
-        drawFitted (juce::String::fromUTF8 ("GROOVEBOX  \xc2\xb7  ARTiFACTS"),
-                    title.translated (0.0f, (float) h * 0.30f),
-                    ZatiColours::monoFont ((float) h * 0.058f, true).withExtraKerningFactor (0.16f));
-
-        g.setColour (ZatiColours::ink.withAlpha (0.75f));
-        //  Y LA CUENTA DE EFECTOS SE INTERPOLA, no se escribe. Decia SEIS con
-        //  veintiuno en la tabla: se quedo vieja el dia que entro el septimo y
-        //  nadie la volvio a mirar, que es el mismo fallo que la regla 3 de
-        //  `Tests/marcas.md` cometio dos veces y el subtitulo del manual una.
-        //  Una cifra escrita al lado de una tabla no es la tabla.
-        drawFitted (juce::String::fromUTF8 ("64 PADS  \xc2\xb7  SECUENCIADOR  \xc2\xb7  ")
-                      + juce::String (AudioEngine::kNumFx)
-                      + juce::String::fromUTF8 (" EFECTOS"),
-                    title.translated (0.0f, (float) h * 0.44f),
-                    ZatiColours::monoFont ((float) h * 0.050f, false).withExtraKerningFactor (0.10f));
-
-        //  Cuatro tapas de pad a la derecha, con su relieve: dicen lo que es
-        //  la app sin tener que leer nada, y son el unico dibujo del banner.
-        //
-        //  Y SON LAS TAPAS DE LA APP, no unas parecidas. Este bloque llevaba
-        //  su propio dibujo -sombra, relleno y numero escritos aqui- porque se
-        //  escribio antes de que `PadArt` existiera, y nunca se migro: un
-        //  TERCER dibujo de la misma cosa, que es justo lo que PadArt se
-        //  extrajo para evitar. El sintoma ya estaba: pintaba el zati A PLENO,
-        //  o sea C* 59.4 de croma contra los 39.3 que mide un pad de la cara -
-        //  el grafico de la ficha de Play saliendo x1.51 mas saturado que la
-        //  maquina que vende.
-        {
-            const float side = (float) h * 0.30f;
-            const float gap  = side * 0.14f;
-            const float x0   = (float) w - (2.0f * side + gap) - (float) w * 0.055f;
-            const float y0   = (float) h * 0.5f - (side + gap * 0.5f);
-            const float escala = side / PadArt::kAltoRef;
-
-            for (int i = 0; i < 4; ++i)
-            {
-                const auto r = juce::Rectangle<float> (
-                                   x0 + (float) (i % 2) * (side + gap),
-                                   y0 + (float) (i / 2) * (side + gap), side, side);
-                const auto frag = Zati::colour (i * 2);
-                const auto cuerpo = PadArt::cuerpoDe (frag, true);
-
-                PadArt::fondo  (g, r, cuerpo, frag, PadArt::Banda::solida, escala);
-                PadArt::numero (g, r, i + 1, ZatiColours::textOn (cuerpo).withAlpha (0.92f), escala);
-                PadArt::borde  (g, r, PadArt::bordeDe (frag, true), true, escala);
-            }
+            const float lado = 38.0f * u;
+            g.setColour (ZatiColours::ink);
+            Iconos::dibuja (g, id, juce::Rectangle<float> (alReves ? tx + tw - lado : tx, y, lado, lado), ZatiColours::accent);
+            g.setColour (ZatiColours::ink);
+            g.setFont (ZatiColours::displayFont (38.0f * u, true).withExtraKerningFactor (alReves ? 0.0f : 0.06f));
+            g.drawText (texto, juce::Rectangle<float> (alReves ? tx : tx + lado + 18.0f * u, y - 4.0f * u,
+                                                       tw - lado - 18.0f * u, lado + 8.0f * u), Lang::start(), false);
+            y += 50.0f * u;
         }
 
         return img;

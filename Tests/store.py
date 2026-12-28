@@ -26,6 +26,7 @@
 #      python3 Tests/store.py [carpeta]
 # ============================================================================
 import os, re, shutil, struct, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert (0, os.path.dirname (os.path.abspath (__file__)))
 from kits import PANTALLA                                          # noqa: E402
@@ -35,17 +36,19 @@ APP  = os.path.join (ROOT, "build", "Zati_artefacts", "Release", "Zati")
 OUT  = sys.argv[1] if len (sys.argv) > 1 else os.path.join (ROOT, "store")
 
 #  Que se enseña y en que orden. El orden importa: en la ficha se ven las dos
-#  primeras sin desplazar, asi que van la maquina entera y el secuenciador.
+#  primeras sin desplazar, asi que van la maquina entera y la cancion.
+#  Y CON EL DEMO SONANDO en el estribillo («muestra-», ver muestraDePrueba): vacia, la
+#  ficha enseñaba «PON UN EFECTO», un XY sin nada y el medidor en -inf. Es lo que trae
+#  la app, abierto por PROYECTOS, no un montaje.
 SHOTS = [
-    ("",      "01-maquina"),
-    ("sec",   "02-secuenciador"),
-    ("pad2",  "03-recorte"),
-    ("pads",  "04-sonido"),
-    ("xy",    "05-xy"),
-    ("mix",   "06-mezcla"),
-    ("pad3",  "07-envios"),
-    #  AUTO CHOP no: con la fabrica cargada no quedan pads libres y la foto lo decia.
-    ("inst",  "08-instrumentos"),
+    ("muestra",       "01-maquina"),
+    ("muestra-song",  "02-cancion"),
+    ("muestra-sec",   "03-secuenciador"),
+    ("muestra-piano", "04-piano"),
+    ("muestra-mix",   "05-mezcla"),
+    ("muestra-pad2",  "06-recorte"),
+    ("muestra-xy",    "07-xy"),
+    ("muestra-inst",  "08-instrumentos"),
 ]
 
 #  nombre, ancho logico, alto logico, escala. El alto logico no pasa nunca del
@@ -56,7 +59,7 @@ FORMATS = [
     ("tablet10",  800, 1280, 2.0),      # 1600 x 2560
 ]
 
-TABLET_SHOTS = {"", "sec", "pad2", "mix"}
+TABLET_SHOTS = {"muestra", "muestra-song", "muestra-sec", "muestra-mix"}
 #  LOS CUATRO IDIOMAS QUE LA APP HABLA, y no dos.
 #
 #  Esto generaba capturas en es/en mientras la app se compila en cuatro
@@ -67,7 +70,7 @@ TABLET_SHOTS = {"", "sec", "pad2", "mix"}
 #
 #  Y en arabe la maqueta va espejada, asi que no son las mismas capturas con
 #  otro rotulo: son otra pantalla.
-LANGS = ["es", "en", "zh", "ar"]
+LANGS = os.environ.get ("ZATI_TIENDA_IDIOMAS", "es,en,zh,ar").split (",")
 
 
 def png_size (path):
@@ -100,41 +103,42 @@ def main():
 
     made = []
     faltan = 0
+    #  Las de una corrida anterior fuera: si no, una foto que esta vez no sale -o que
+    #  ya no se hace- pasa por la de ayer (auditoria 2026-10, codigo#0).
     for lang in LANGS:
-        for fmt, lw, lh, scale in FORMATS:
-            for sheet, name in SHOTS:
-                if fmt != "telefono" and sheet not in TABLET_SHOTS:
-                    continue
+        for fmt, *_ in FORMATS: shutil.rmtree (os.path.join (OUT, lang, fmt), ignore_errors=True)
 
-                #  Casa limpia en cada corrida. Con una sesion guardada dentro,
-                #  la app la restaura y la foto sale con los pads de la corrida
-                #  anterior y un "Sesion recuperada [40 pads]" en la barra.
-                shutil.rmtree (home, ignore_errors=True)
-                os.makedirs (home, exist_ok=True)
+    #  Y TRES A LA VEZ, cada una con SU casa: con una sesion guardada dentro, la app la
+    #  restaura y la foto sale con los pads de la corrida anterior.
+    def una (tarea):
+        lang, (fmt, lw, lh, scale), (sheet, name) = tarea
+        casa = os.path.join (home, "%s-%s-%s" % (lang, fmt, name))
+        os.makedirs (casa, exist_ok=True)
+        d = os.path.join (OUT, lang, fmt)
+        os.makedirs (d, exist_ok=True)
+        path = os.path.join (d, name + ".png")
+        run ({"ZATI_AUDIT": "1", "ZATI_FOTO": "1", "ZATI_SONANDO": "1",
+              "ZATI_LANG": lang, "ZATI_OPEN": sheet,
+              "ZATI_SIZE": "%dx%d" % (lw, lh),
+              "ZATI_SHOT": path, "ZATI_SHOT_SCALE": "%.4f" % scale}, casa)
+        shutil.rmtree (casa, ignore_errors=True)
+        return path
 
-                d = os.path.join (OUT, lang, fmt)
-                os.makedirs (d, exist_ok=True)
-                path = os.path.join (d, name + ".png")
-                #  La de la corrida anterior fuera: si no, una foto que esta vez
-                #  no sale pasa por la de ayer (auditoria 2026-10, codigo#0).
-                if os.path.exists (path): os.remove (path)
+    tareas = [(l, f, s) for l in LANGS for f in FORMATS for s in SHOTS
+              if f[0] == "telefono" or s[0] in TABLET_SHOTS]
+    os.makedirs (home, exist_ok=True)
+    with ThreadPoolExecutor (3) as pool:
+        for path in pool.map (una, tareas):
+            if os.path.exists (path): made.append (path)
+            else: faltan += 1; print ("FALLA   %s" % os.path.relpath (path, OUT))
 
-                run ({"ZATI_AUDIT": "1", "ZATI_FOTO": "1",
-                      "ZATI_LANG": lang, "ZATI_OPEN": sheet,
-                      "ZATI_SIZE": "%dx%d" % (lw, lh),
-                      "ZATI_SHOT": path, "ZATI_SHOT_SCALE": "%.4f" % scale}, home)
-
-                if not os.path.exists (path):
-                    faltan += 1
-                    print ("FALLA   %s/%s/%s" % (lang, fmt, name)); continue
-                made.append (path)
-
-    #  El grafico destacado, dibujado por la app con la paleta de la app.
-    feature = os.path.join (OUT, "grafico-destacado-1024x500.png")
-    if os.path.exists (feature): os.remove (feature)
-    run ({"ZATI_BANNER": feature, "ZATI_BANNER_SIZE": "1024x500"}, home)
-    if os.path.exists (feature): made.append (feature)
-    else: faltan += 1; print ("FALLA   grafico destacado")
+    #  El grafico destacado, dibujado por la app con la paleta de la app. Uno por idioma: Play los admite por ficha.
+    for lang in LANGS:
+        feature = os.path.join (OUT, lang, "grafico-destacado-1024x500.png")
+        if os.path.exists (feature): os.remove (feature)
+        run ({"ZATI_BANNER": feature, "ZATI_BANNER_SIZE": "1024x500", "ZATI_AUDIT": "1", "ZATI_LANG": lang}, home)
+        if os.path.exists (feature): made.append (feature)
+        else: faltan += 1; print ("FALLA   grafico destacado (%s)" % lang)
 
     #  El icono. El del repositorio es de 1024 y la tienda lo quiere de 512: se
     #  reduce, no se vuelve a dibujar, para que el de la ficha y el del cajon

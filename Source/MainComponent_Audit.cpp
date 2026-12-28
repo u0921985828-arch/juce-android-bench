@@ -3411,6 +3411,13 @@ void MainComponent::auditOpen (const juce::String& pedido)
                      .trimCharactersAtStart ("-");
     }
 
+    //  LA FOTO DE LA TIENDA: el proyecto DEMO abierto por su puerta y sonando en el estribillo. Mismo prefijo que «llena».
+    if (which == "muestra" || which.startsWith ("muestra-"))
+    {
+        which = which.fromFirstOccurrenceOf ("muestra", false, false).trimCharactersAtStart ("-");
+        muestraDePrueba (which);
+    }
+
     if (which.isEmpty()) return;
 
     if      (which == "pads") { showPadPage (padPageSound); openSheet (padSheet, padsButton); }
@@ -5902,6 +5909,38 @@ void MainComponent::auditPiano()
 //  El mismo camino que el boton, no un atajo al motor: si arrancar la
 //  reproduccion desde fuera se saltase el rotulo y el estado de la tapa, la
 //  medida de CPU seria la de una cara que no existe.
+void MainComponent::muestraDePrueba (const juce::String& ficha)
+{
+    auto acaba = [this]
+    {
+        const auto tope = juce::Time::getMillisecondCounter() + 60000u;
+        while ((padJob != nullptr || fabricaJob != nullptr) && juce::Time::getMillisecondCounter() < tope)
+        {
+            if (padJob != nullptr)     stepPadJob();
+            if (fabricaJob != nullptr) stepFabricaJob();
+            juce::Thread::sleep (1);
+        }
+    };
+    acaba();
+    loadProject (kProyectoDemo);
+    acaba();
+    //  El piano, con la melodia del estribillo; lo demas, con el bombo. Y el canal melodico a la vista, que es el que lleva eco.
+    if (ficha == "piano") { patternSlider.setValue (6.0, juce::sendNotificationSync); selectPad (62); }
+    else selectPad (0);
+    ponCanalActual (1);
+    refrescaRanuras();
+    //  La cancion, por la entrada del estribillo: del compas 13 al 28.
+    if (ficha == "song") { ponVistaCompases (16); songPrimerCompas = 12; }
+    if (dispositivo() == nullptr)
+    {
+        auditPlay (true);
+        for (int i = 0; i < 20000 && engine.getSongBar() < 17; ++i) bombeaAudioDePrueba();
+    }
+    //  Al final, que PLAY sin tarjeta de sonido escribe su aviso; y DESHACER, el de abrir encima de lo de antes, fuera.
+    vaciaDeshacer();
+    status.setText (T ("Toca un pad para sonar"), juce::dontSendNotification);
+}
+
 void MainComponent::auditPlay (bool on)
 {
     playButton.setToggleState (on, juce::dontSendNotification);

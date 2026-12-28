@@ -310,7 +310,7 @@ public:
         //  pantalla que dice algo que YA PASO, y por eso se queda: si has
         //  clipado, quieres enterarte aunque estuvieras mirando los pads.
         g.setColour (clipMs > 0.0 ? ZatiColours::redLcd : ZatiColours::lcdDim);
-        g.drawText (Lang::ltr (holdDb()), top, Lang::start (juce::Justification::topRight));
+        g.drawText (Lang::ltr (holdDb()), top, Lang::end (juce::Justification::top));
         if (sinSalida)
         {
             g.setColour (ZatiColours::redLcd);

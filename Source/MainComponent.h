@@ -3646,6 +3646,7 @@ private:
     void repartePorBanco (const juce::Array<juce::File>& files, const juce::String& motivo);
     //  LA APP CON TRABAJO DENTRO, para el banco. Ver llenaDePrueba.
     void llenaDePrueba();
+    void muestraDePrueba (const juce::String& ficha);   // el DEMO sonando, para la foto de la tienda
     void plantaPacksDePrueba();
     void openInstSheet();
     void refreshInst();
