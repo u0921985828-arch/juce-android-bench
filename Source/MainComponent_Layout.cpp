@@ -236,6 +236,61 @@ static void reparteSinPerderDibujo (juce::Rectangle<int> fila, const std::vector
                                .reduced (Metrics::aireTapa, 0));
 }
 
+//  LA FILA ENTERA CON SU DIBUJO: baja la letra lo justo -nunca por debajo de kLetraMin- hasta que caben los dibujos al
+//  lado de sus palabras, y el aire que sobra va a partes iguales. Del telefono: «si tienen iconos mejor». Con la letra
+//  a 18 la fila de PAD, SEC, CANCION... se habia quedado sin ellos a 412. false si ni asi caben, y la coloca quien llama.
+static bool filaConDibujo (juce::Rectangle<int> fila, const std::vector<juce::TextButton*>& tapas)
+{
+    for (auto* b : tapas) { b->getProperties().remove ("letraFila"); b->getProperties().remove ("sinAire"); }
+
+    const auto caja  = juce::Rectangle<float> (0.0f, 0.0f, 400.0f, (float) fila.getHeight());
+    const auto capa  = ZatiLookAndFeel::capaDe (caja);
+    const auto llena = ZatiLookAndFeel::letraDeTapa (capa.getHeight());
+    const float suelo = juce::jmin (1.0f, ZatiColours::displayFont (ZatiColours::kLetraMin, false).getHeight() / llena.getHeight());
+    const int chrome = (int) std::ceil (caja.getWidth() - capa.getWidth()) + 2 * Metrics::margenTapa + 2 * Metrics::aireTapa
+                     + ZatiLookAndFeel::iconoLado() + Metrics::halfGap;
+    const auto dada = fila;
+    fila = fila.expanded (Metrics::aireTapa, 0);
+
+    //  Primero cede la letra; ya en su suelo, el espaciado, que es adorno, y al final un diez por ciento de anchura.
+    struct Paso { float de; bool sinAire; float ancho; int holgura; };
+    std::vector<Paso> pasos;
+    for (float de = 1.0f; de > suelo; de -= 0.03f) pasos.push_back ({ de, false, 1.0f, 2 });
+    for (const auto& p : { Paso { suelo, false, 1.0f, 2 }, Paso { suelo, true, 1.0f, 2 }, Paso { suelo, true, 1.0f, 0 },
+                           Paso { suelo, true, 0.95f, 0 }, Paso { suelo, true, 0.9f, 0 } })
+        pasos.push_back (p);
+
+    const int n = (int) tapas.size();
+    for (const auto& p : pasos)
+    {
+        auto f = llena.withHeight (llena.getHeight() * p.de);
+        if (p.sinAire) f = f.withExtraKerningFactor (0.0f).withHorizontalScale (p.ancho);
+        std::vector<int> pide;
+        int total = 0;
+        for (auto* b : tapas)
+        {
+            pide.push_back (juce::jmax (Metrics::hit + 2 * Metrics::aireTapa, chrome + p.holgura
+                                          + (int) std::ceil (juce::GlyphArrangement::getStringWidth (f, b->getButtonText()))));
+            total += pide.back();
+        }
+        const int sobra = fila.getWidth() - total;
+        if (sobra < 0) continue;
+
+        for (int i = 0; i < n; ++i)
+        {
+            auto& q = tapas[(size_t) i]->getProperties();
+            q.remove ("sinIcono");
+            if (p.de < 1.0f || p.sinAire) q.set ("letraFila", p.de);
+            if (p.sinAire) q.set ("sinAire", p.ancho);
+            const int w = pide[(size_t) i] + sobra * (i + 1) / n - sobra * i / n;
+            tapas[(size_t) i]->setBounds (Lang::takeStart (fila, w).reduced (Metrics::aireTapa, 0));
+        }
+        UiAudit::fila (dada, tapas.front()->getBounds().getUnion (tapas.back()->getBounds()));
+        return true;
+    }
+    return false;
+}
+
 //  EL ANCHO DE LA COLUMNA DE NOMBRE de la mesa, en un sitio y no en tres.
 //
 //  Lo usan el rotulo MASTER, la fila de cada canal y la cabecera, y tiene que
@@ -896,7 +951,7 @@ void MainComponent::maquetaCromo (Cara& c)
             //  a partes iguales entre seis, CANCION pedia 36 px y tenia 32 en el
             //  unico sitio donde la barra comparte fila con el transporte.
             auto tabs = row.removeFromLeft (row.getWidth() * 6 / 10);
-            layoutModuleBar (tabs, mb, ZatiLookAndFeel::kAir / 2);
+            if (! filaConDibujo (tabs, { mb, mb + 6 })) layoutModuleBar (tabs, mb, ZatiLookAndFeel::kAir / 2);
         }
         else
         {
@@ -904,7 +959,7 @@ void MainComponent::maquetaCromo (Cara& c)
             //  Ver caraUnaFila: en 640x360 el 60 % de la columna son 184 px
             //  para seis rotulos y AJUSTES salia a 0x40.
             tabBarArea = area.removeFromTop (moduleH);
-            layoutModuleBar (tabBarArea, mb, 0);
+            if (! filaConDibujo (tabBarArea, { mb, mb + 6 })) layoutModuleBar (tabBarArea, mb, 0);
             row = area.removeFromTop (ZatiLookAndFeel::kTransport);
         }
 
@@ -953,8 +1008,14 @@ void MainComponent::maquetaCromo (Cara& c)
         if (cabeSolo) puestas.push_back (&soloButton);
         if (cabeModo) puestas.push_back (&modoBtn);
         puestas.push_back (&playButton);
+        for (auto* b : puestas) { b->getProperties().remove ("letraFila"); b->getProperties().remove ("sinAire"); }
         reparteSinPerderDibujo (row, puestas);
         filaDeIconos (puestas.data(), (int) puestas.size());
+        if ((int) loadButton.getProperties().getWithDefault ("sinIcono", 0) != 0 && ! filaConDibujo (dada, puestas))
+        {
+            reparteSinPerderDibujo (row, puestas);
+            filaDeIconos (puestas.data(), (int) puestas.size());
+        }
         UiAudit::fila (dada, loadButton.getBounds().getUnion (playButton.getBounds()));
     }
     else
@@ -963,7 +1024,7 @@ void MainComponent::maquetaCromo (Cara& c)
     {
         auto row = tabBarArea;
         juce::TextButton* mb[6] = { &padsButton, &secButton, &songButton, &mixButton, &xyButton, &setButton };
-        layoutModuleBar (row, mb, 0);
+        if (! filaConDibujo (row, { mb, mb + 6 })) layoutModuleBar (row, mb, 0);
     }
     //  SIN AIRE DE MAQUETA ENTRE ESTAS DOS FILAS, porque ya lo traen puesto:
     //  cada tapa se pinta tres cuartos de alta y centrada, o sea con cinco px
@@ -1014,8 +1075,14 @@ void MainComponent::maquetaCromo (Cara& c)
         if (cabeSolo) puestas.push_back (&soloButton);
         if (cabeModo) puestas.push_back (&modoBtn);
         puestas.push_back (&playButton);
+        for (auto* b : puestas) { b->getProperties().remove ("letraFila"); b->getProperties().remove ("sinAire"); }
         reparteSinPerderDibujo (row, puestas);
         filaDeIconos (puestas.data(), (int) puestas.size());
+        if ((int) loadButton.getProperties().getWithDefault ("sinIcono", 0) != 0 && ! filaConDibujo (dada, puestas))
+        {
+            reparteSinPerderDibujo (row, puestas);
+            filaDeIconos (puestas.data(), (int) puestas.size());
+        }
         UiAudit::fila (dada, loadButton.getBounds().getUnion (playButton.getBounds()));
     }
     }

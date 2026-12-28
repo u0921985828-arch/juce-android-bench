@@ -2356,6 +2356,13 @@ public:
         //  Ver drawButtonText: el rotulo pertenece a la TAPA, no al componente.
         const auto tapa = capaDe (b.getLocalBounds().toFloat());
         r.fuente = letraDeTapa (tapa.getHeight());
+        //  La letra que eligio su FILA para que salgan todos los dibujos. Ver filaConDibujo.
+        if (const float de = (float) (double) b.getProperties().getWithDefault ("letraFila", 0.0); de > 0.0f)
+        {
+            r.fuente = r.fuente.withHeight (r.fuente.getHeight() * de);
+            if (const float w = (float) (double) b.getProperties().getWithDefault ("sinAire", 0.0); w > 0.0f)
+                r.fuente = r.fuente.withExtraKerningFactor (0.0f).withHorizontalScale (w);
+        }
 
         r.texto = tapa.getSmallestIntegerContainer().reduced (Metrics::margenTapa, Metrics::keyAir);
 
