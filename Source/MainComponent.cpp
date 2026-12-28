@@ -17102,7 +17102,7 @@ void MainComponent::refreshProjectList()
 
     //  Solo el DEMO: el resto de la lista dice para que es en vez de quedarse negra.
     projVacio.setColour (juce::Label::textColourId, ZatiColours::lcdFg.withAlpha (0.75f));
-    projVacio.setText (T ("Aqui van los tuyos: GUARDAR deja el primero"), juce::dontSendNotification);
+    projVacio.setText (T ("GUARDAR deja aqui el primero"), juce::dontSendNotification);
     projVacio.setVisible (projList.isVisible() && projModel.names.size() <= 1);
     projVacio.toFront (false);
 

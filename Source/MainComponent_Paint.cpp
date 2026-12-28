@@ -2726,7 +2726,10 @@ void MainComponent::paintProjSheetContent (juce::Graphics& g)
                              ? T ("abierto: %1", currentProject)
                              : T ("elige uno de la lista");
     //  Sin condensar, por lo mismo que la ayuda del piano: ver la tanda 33.
-    pintaAyuda (g, subRow, subProj, Lang::start(), Metrics::apretonAyuda);
+    //  Y un nombre largo se acorta en vez de caerse: sin su renglon, el titulo
+    //  se queda subido y no se sabe que proyecto esta abierto.
+    if (! pintaAyuda (g, subRow, subProj, Lang::start(), Metrics::apretonAyuda))
+        pintaTitulo (g, subRow, subProj, "dato", true);
 
     //  NAME, and under it the folder these projects actually live in. The
     //  path is there because when a save goes missing the answer is almost
