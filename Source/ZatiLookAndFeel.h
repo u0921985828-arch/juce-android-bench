@@ -2827,7 +2827,8 @@ public:
         //  sobre GRAFITO; esto se dibuja, asi que hereda el color que ya se
         //  eligio midiendo contra la tapa que se esta pintando. Ver Iconos.h.
         if (rep.id != Iconos::Id::ninguno)
-            Iconos::dibuja (g, rep.id, rep.icono.toFloat().translated (0.0f, sube),
+            //  Medio pixel abajo con palabra al lado: las mayusculas de Oswald caen ahi (iconos.py, renglon).
+            Iconos::dibuja (g, rep.id, rep.icono.toFloat().translated (0.0f, sube + (t.isEmpty() ? 0.0f : 0.5f)),
                             col.withMultipliedAlpha (peso));
 
         if (! rep.pie.isEmpty())

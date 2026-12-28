@@ -922,7 +922,8 @@ namespace
             nullptr }, 15, 15 },
         { "CANCION", {
             "Los patrones se colocan en el tiempo, en cuatro carriles",
-            "La tijera parte un bloque y la lupa acerca un tramo",
+            "CORTAR parte un bloque, MUDO lo calla y la LUPA acerca un tramo",
+            "IZQ y DER mueven el bloque elegido; CORTO y LARGO le quitan o le dan un compas",
             "CICLO, en la cara, repite el patron; tocala y pasa a ARREGLO, que toca la cancion",
             "GRABAR, en la vista de audio, graba lo que suena encima del arreglo",
             "Con un tramo marcado, A AUDIO convierte sus patrones en un clip de audio",   // PP4
