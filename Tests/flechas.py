@@ -40,7 +40,9 @@ def foto (tam, que):
     return W, H, (lambda x, y: tuple (raw[3 * (y * W + x): 3 * (y * W + x) + 3]))
 
 
-AMBAR = lambda r, g, b: r > 170 and g > 110 and b < 110
+#  El ambar tiene el verde MUY por encima del azul. Sin pedirlo, el borde suavizado del punto rojo de una aguja (rojo
+#  mezclado con hueso) pasaba por ambar, y dos agujas a la misma altura se media como si fueran las flechas.
+AMBAR = lambda r, g, b: r > 170 and g > 110 and b < 110 and g - b > 45
 CLARO = lambda r, g, b: r > 150 and g > 150 and b > 140 and abs (r - g) < 30
 
 

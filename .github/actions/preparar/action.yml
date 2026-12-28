@@ -18,7 +18,8 @@ runs:
           libx11-dev libxcomposite-dev libxcursor-dev libxext-dev \
           libxinerama-dev libxrandr-dev libxrender-dev \
           libcurl4-openssl-dev libgl1-mesa-dev mesa-common-dev libglu1-mesa-dev \
-          libwebkit2gtk-4.1-dev ninja-build xvfb x11-utils imagemagick strace ffmpeg
+          libwebkit2gtk-4.1-dev ninja-build xvfb x11-utils imagemagick strace ffmpeg \
+          python3-pil
 
     #  LAS FUENTES NO SON UN ADORNO: el banco mide ANCHOS DE TEXTO, asi que sin
     #  las mismas caras la misma app da otro veredicto. Con otras instaladas
