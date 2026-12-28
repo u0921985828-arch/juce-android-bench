@@ -12,8 +12,7 @@ runs:
     - name: Dependencias de JUCE en Linux
       shell: bash
       run: |
-        sudo apt-get update -qq
-        sudo apt-get install -y -qq --no-install-recommends \
+        "$GITHUB_ACTION_PATH/instala.sh" \
           libasound2-dev libfreetype6-dev libfontconfig1-dev \
           libx11-dev libxcomposite-dev libxcursor-dev libxext-dev \
           libxinerama-dev libxrandr-dev libxrender-dev \
@@ -28,7 +27,7 @@ runs:
     - name: Las mismas fuentes que la maquina de trabajo
       shell: bash
       run: |
-        sudo apt-get install -y -qq --no-install-recommends \
+        "$GITHUB_ACTION_PATH/instala.sh" \
           fonts-dejavu-core fonts-dejavu-mono fonts-freefont-ttf \
           fonts-liberation fonts-ipafont-gothic fonts-wqy-zenhei \
           fonts-unifont fonts-noto-color-emoji fonts-tlwg-loma-otf
