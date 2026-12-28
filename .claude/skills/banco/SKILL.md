@@ -32,6 +32,7 @@ codigo.
 | el PRESUPUESTO de una ficha -cuantas filas se piden- | `expo.py` en los CUATRO idiomas: la regla `CELDA` solo lo caza en el idioma cuyos rotulos parten la fila |
 | textos, rotulos, `T()` | `Tests/lang.py` **y** `expo.py` |
 | colores, tokens, pieles | `Tests/skins.py` |
+| tamano de letra, tinta sobre tapa, contraste en la foto | `Tests/legible.py` |
 | motor, voces, efectos, envios | `build/StressTest_artefacts/Release/StressTest` |
 | el GENERADOR de instrumentos: zonas, capas, octavas, costura, memoria | `Tests/instr.py` (mide muestras rendidas; **no** hay motor dentro, a proposito) |
 | COMO SE TOCA un instrumento: suelta, sosten, caida, SENS, ESCALA, pedal CC 64, NoteOff por tecla, barrido de fuerza | `StressTest`, bloque «la suelta es la del preset» — pasa por `AudioEngine` y `Voice`, asi que no cabe en `instr.py` |

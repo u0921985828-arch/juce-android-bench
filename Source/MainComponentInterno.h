@@ -1423,20 +1423,20 @@ namespace ZatiTour
 //  tienen que viajar juntos. Escribirlos en dos sitios ya costo una medida: la
 //  tapa de MOVER armaba el LAPIZ y el banco saco `estirado [7,2]`, que es
 //  exactamente lo que pinta un lapiz arrastrado.
-struct HerramientaCancion { const char* nombre; Iconos::Id ico; int id; };
+struct HerramientaCancion { const char* nombre; Iconos::Id ico; int id; const char* pie; };   // el pie: su nombre corto, debajo del dibujo
 
 inline constexpr HerramientaCancion kHerramientas[] = {
-    { "MOVER",     Iconos::Id::mano,   Playlist::hMano  },
-    { "LAPIZ",     Iconos::Id::lapiz,  Playlist::hLapiz },
-    { "GOMA",      Iconos::Id::goma,   Playlist::hGoma  },
-    { "SILENCIAR", Iconos::Id::apagar, Playlist::hMute  },
-    { "TIJERAS",   Iconos::Id::tijeras, Playlist::hTijeras },
+    { "MOVER",     Iconos::Id::mano,   Playlist::hMano, "MOVER" },
+    { "LAPIZ",     Iconos::Id::lapiz,  Playlist::hLapiz, "LAPIZ" },
+    { "GOMA",      Iconos::Id::goma,   Playlist::hGoma, "GOMA" },
+    { "SILENCIAR", Iconos::Id::apagar, Playlist::hMute, "MUDO|pie" },
+    { "TIJERAS",   Iconos::Id::tijeras, Playlist::hTijeras, "CORTAR|pie" },
     //  Y LAS DOS DE LA TANDA DE LA SELECCION. SEL marca una banda de carriles
     //  por pasos -es lo que hace que copiar medio patron no pida virguerias- y
     //  LUPA acerca el tramo que se arrastra. Las dos son MODOS ARMADOS y no
     //  gestos nuevos, que es la regla de esta casa para un lienzo: un gesto sin
     //  tapa no se puede medir por la tapa, y por eso el pellizco se descarto.
-    { "SEL",       Iconos::Id::seleccion, Playlist::hSel  },
-    { "LUPA",      Iconos::Id::lupa,      Playlist::hLupa },
+    { "SEL",       Iconos::Id::seleccion, Playlist::hSel, "ELEGIR|pie" },
+    { "LUPA",      Iconos::Id::lupa,      Playlist::hLupa, "LUPA" },
 };
 inline constexpr int kNumHerramientas = (int) (sizeof (kHerramientas) / sizeof (kHerramientas[0]));

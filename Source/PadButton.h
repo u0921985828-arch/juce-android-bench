@@ -343,7 +343,11 @@ public:
         //  estado nuevo que inventar, es el que ya dice «de este color, y sin
         //  nada que suene».
         const bool suena = loaded && ! mudo;
+        //  UNA SOLA TINTA EN LOS DIECISEIS, la que contrasta con el plato: el cuerpo se corre lo justo para que su numero
+        //  se lea (4.5 a 1, que es letra grande) y la banda del nombre, para 7.
+        const auto tintaPad = ZatiColours::textOn (ZatiColours::plate);
         juce::Colour base   = PadArt::cuerpoDe (frag, suena);
+        if (suena) base = ZatiColours::aparta (ZatiColours::plate.overlaidWith (base), tintaPad, ZatiColours::kAA);
         juce::Colour edge   = PadArt::bordeDe  (frag, suena);
         //  The number on an empty pad was ink at 30%, on a tint that was barely
         //  there, on a plate the same value as everything else - three weak
@@ -365,6 +369,7 @@ public:
         //  Ink at 0.75 clears it on the worst (5.84:1) and still reads as
         //  secondary against the pad's own numeral.
         juce::Colour nmCol  = ZatiColours::textOn (fondo);
+        if (suena) idxCol = nmCol = tintaPad;
         juce::Colour sparkCol = loaded ? frag.darker (0.35f)
                                        : ZatiColours::textOn (base).withAlpha (0.30f);
         bool onAccent = false;
@@ -447,28 +452,24 @@ public:
         //  dos tintas pase de 4,5:1 contra lo que queda debajo.
         //  Y EN DOS RENGLONES SI NO CABE EN UNO, donde la tapa da para ello: un
         //  proyecto de verdad ensenaba «VOCAL CHO...» en los dieciseis pads.
-        const auto fuenteNombre = ZatiColours::monoFont (Metrics::fMeta).withExtraKerningFactor (0.06f);
-        auto cajaNombre = r.reduced (10.0f, 7.0f);
-        const auto renglones = enRenglones (loaded ? padName.toUpperCase() : juce::String(), fuenteNombre,
+        const auto nombre = loaded ? padName.toUpperCase() : juce::String();
+        auto cajaNombre = r.withTrimmedLeft (10.0f).withTrimmedRight (r.getWidth() < 72.0f ? 4.0f : 10.0f).reduced (0.0f, 7.0f);
+        auto fuenteNombre = ZatiColours::monoFont (Metrics::fMeta).withExtraKerningFactor (0.06f);
+        if (r.getHeight() < kAltoDosRenglones) fuenteNombre = ZatiColours::encajada (fuenteNombre, nombre, cajaNombre.getWidth());
+        const auto renglones = enRenglones (nombre, fuenteNombre,
                                             cajaNombre.getWidth(), r.getHeight() >= kAltoDosRenglones ? 2 : 1);
         const auto rNombre = cajaNombre.removeFromBottom (kAltoRenglon * (float) juce::jmax (1, renglones.size()));
         if (loaded && ! onAccent && padName.isNotEmpty())
         {
-            const auto bajo = ZatiColours::plate.overlaidWith (base);
-            float k = 0.0f;
-            //  Contra la mejor de las dos tintas: cual es la clara depende de
-            //  la carcasa -en las oscuras `ink` es la crema-.
-            auto mejor = [] (juce::Colour c) { return juce::jmax (ZatiColours::contrastRatio (ZatiColours::ink, c),
-                                                                  ZatiColours::contrastRatio (ZatiColours::inkLight, c)); };
-            while (k < 1.0f && mejor (bajo.interpolatedWith (ZatiColours::plate, k)) < 4.8f)
-                k += 0.05f;
-            if (k > 0.0f)
+            const auto bajo  = ZatiColours::plate.overlaidWith (base);
+            nmCol = suena ? tintaPad : ZatiColours::textOn (bajo);
+            const auto banda = ZatiColours::aparta (bajo, nmCol);
+            if (banda != bajo)
             {
-                g.setColour (ZatiColours::plate.withAlpha (juce::jmin (1.0f, k)));
+                g.setColour (banda);
                 g.fillRect (r.reduced (Metrics::filo + 1.0f, 0.0f)
                              .withTop (rNombre.getY() - 4.0f)
                              .withBottom (r.getBottom() - Metrics::filo - 1.0f));
-                nmCol = ZatiColours::textOn (bajo.interpolatedWith (ZatiColours::plate, k));
             }
         }
         g.setColour (nmCol);

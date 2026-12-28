@@ -4384,10 +4384,12 @@ void MainComponent::cableaPads()
     //  es la otra ficha con dos vistas de la misma rejilla.
     styleButton (mixVistaBtn, kKey);
     litAccent (mixVistaBtn);
-    mixVistaBtn.onClick = [this]
-    {
-        showMixPage (mixPage == mixPageCanales ? mixPagePads : mixPageCanales);
-    };
+    mixVistaBtn.onClick = [this] { showMixPage (mixPageCanales); };
+    styleButton (mixPadsBtn, kKey);
+    litAccent (mixPadsBtn);
+    mixPadsBtn.setToggleState (true, juce::dontSendNotification);
+    mixPadsBtn.onClick = [this] { showMixPage (mixPagePads); };
+    mixSheet.addAndMakeVisible (mixPadsBtn);
 }
 
 void MainComponent::cableaMezcla()
@@ -4526,7 +4528,7 @@ void MainComponent::cableaMezcla()
     //  RECORRER TODO y un ENSENAMELO por capitulo. Las de capitulo viven en
     //  el cuerpo que se desplaza, al lado de su titulo: una lista de
     //  dieciocho tapas aparte seria el indice escrito dos veces.
-    styleButton (guiaTodoBtn, kKey);
+    styleButton (guiaTodoBtn, kAccent);
     litAccent (guiaTodoBtn);
     guiaTodoBtn.onClick = [this] { tourButton.onClick(); tourCorto = false; showTour (0); };
     manualSheet.addAndMakeVisible (guiaTodoBtn);
@@ -5515,7 +5517,10 @@ void MainComponent::cableaXy()
             b->onClick = [this, r]
             {
                 const int fx = enRanura (r);
-                if (fx >= 0) selectXyFx (fx);
+                if (fx >= 0) { selectXyFx (fx); return; }
+                //  Vacia, pone uno: el titulo dice PON UN EFECTO y estas tapas salian apagadas.
+                xyFxButtons[r]->setToggleState (false, juce::dontSendNotification);
+                abreMenuRanura (r);
             };
             xyPanel.addAndMakeVisible (b);
             xyFxButtons.add (b);
@@ -5707,6 +5712,7 @@ void MainComponent::ponIconos()
         { &songLoopBtn, Iconos::Id::loop },       { &songLeftBtn, Iconos::Id::atras },
         { &songRightBtn, Iconos::Id::adelante },  { &songShortBtn, Iconos::Id::acortar },
         { &songLongBtn, Iconos::Id::alargar },
+        { &songZoomBtn, Iconos::Id::lupa }, { &seqZoomBtn, Iconos::Id::lupa }, { &seqPistasBtn, Iconos::Id::pads },
 
         //  Proyectos y ficheros.
         { &projSaveButton, Iconos::Id::guardar }, { &projLoadButton, Iconos::Id::abrir },
@@ -5916,6 +5922,7 @@ void MainComponent::applySkin()
         //  After styleButton, never before: styleButton derives the lit-state
         //  TEXT from whatever the lit-state CAP currently is, so re-lighting
         //  the cap first would leave the text measured against the old accent.
+        else if (props.contains ("deSlider")) styleButton (b, kKey);
         if ((int) props.getWithDefault ("lit", 0) == 1) litAccent (b);
     });
 
@@ -7922,7 +7929,6 @@ void MainComponent::refrescaRanuras()
                 xb->getProperties().set ("icono", (int) iconoDeFx (fx));
                 xb->getProperties().remove ("valor");
             }
-            xb->setEnabled (fx >= 0);
         }
     }
 
@@ -9419,7 +9425,7 @@ bool MainComponent::setTabsFit (int rowWidth)
 bool MainComponent::padRowFits (int rowWidth,
                                 std::initializer_list<const juce::TextButton*> bs) const
 {
-    const auto capFont = ZatiColours::monoFont (11.0f, true).withExtraKerningFactor (0.06f);
+    const auto capFont = ZatiLookAndFeel::letraDeFila();
     int need = 0;
     for (const juce::TextButton* b : bs)
         need += (int) std::ceil (juce::GlyphArrangement::getStringWidth (capFont, b->getButtonText()))
@@ -9501,8 +9507,8 @@ void MainComponent::showPadPage (int page)
 void MainComponent::showMixPage (MixPage p)
 {
     mixPage = p;
-    mixVistaBtn.setButtonText (T (p == mixPageCanales ? "CANALES" : "PADS"));
     mixVistaBtn.setToggleState (p == mixPageCanales, juce::dontSendNotification);
+    mixPadsBtn .setToggleState (p != mixPageCanales, juce::dontSendNotification);
 
     for (int c = 0; c < kNumCanales; ++c)
     {
@@ -10195,7 +10201,7 @@ void MainComponent::ponModoCancion (bool on)
 }
 
 juce::Rectangle<int> MainComponent::pintaTitulo (juce::Graphics& g, juce::Rectangle<int> caja,
-                                                 const juce::String& texto, const char* tipo,
+                                                 const juce::String& entero, const char* tipo,
                                                  bool elipsis, float apretar)
 {
     //  LO QUE SE APUNTA ES LO QUE OCUPA EL TEXTO, no la banda que se le dio.
@@ -10206,6 +10212,8 @@ juce::Rectangle<int> MainComponent::pintaTitulo (juce::Graphics& g, juce::Rectan
     //  control. "AJUSTES - AUDIO" pasaba por debajo de la tapa de CUADRAR y por
     //  debajo de la x, y ninguna de las reglas del banco podia verlo porque un
     //  rotulo pintado no es un componente y la banda solapaba de todas formas.
+    const auto texto = elipsis ? ZatiColours::loQueCabe (ZatiLookAndFeel::cabeEn (g.getCurrentFont(), entero, caja.getWidth()),
+                                                            entero, (float) caja.getWidth()) : entero;
     g.setFont (ZatiLookAndFeel::cabeEn (g.getCurrentFont(), texto,   // accesibilidad#26
                                         (int) ((float) caja.getWidth() / (apretar > 0.0f ? apretar : 1.0f))));
     const auto real = apunta (g, caja, texto, tipo,
@@ -10258,7 +10266,7 @@ void MainComponent::pintaPaneles (juce::Graphics& g,
     //  un color TRANSLUCIDO -blanco o negro con alfa- asi que preguntarle su
     //  brillo daria el del blanco o el del negro y no el de la superficie.
     //  Pintado encima del relleno, el resultado compuesto es el mismo.
-    auto filo = ZatiColours::groupOn (ZatiColours::chassisTop, Metrics::panelBorde);
+    auto filo = ZatiColours::markOn (ZatiColours::chassisTop, Metrics::panelBorde);
 
     //  Y EL FILO PUEDE DECIR DE QUE PAD ES LA FICHA.
     //
@@ -10410,7 +10418,7 @@ bool MainComponent::moduleBarFits (int rowWidth, juce::TextButton** mb, int coun
     //  tapas mas estrechas y mas bajas justo en las pantallas que ya iban
     //  justas. Es el tercer arreglo de maquetado que esta casa deshace por
     //  medirlo, y va escrito para no volver a intentarlo.
-    const auto capFont = ZatiColours::monoFont (11.0f, true).withExtraKerningFactor (0.06f);
+    const auto capFont = ZatiLookAndFeel::letraDeFila();
     constexpr int kChrome = 2 * Metrics::sm + 2 * Metrics::aireTapa + 2 * Metrics::margenTapa;
     int total = 0;
     //  Doce, el mismo tope que layoutModuleBar: si esta contase ocho y aquella
@@ -10426,7 +10434,7 @@ bool MainComponent::moduleBarFits (int rowWidth, juce::TextButton** mb, int coun
 //  Con holgura: la tapa dibuja en `capaDe` (2 px por lado menos) y con letra de 11.4, no 11 (+4 %).
 bool MainComponent::filaSinApretar (int rowWidth, juce::TextButton** mb, int count) const
 {
-    const auto capFont = ZatiColours::monoFont (11.0f, true).withExtraKerningFactor (0.06f);
+    const auto capFont = ZatiLookAndFeel::letraDeFila();
     const int n = juce::jlimit (1, 12, count);
     int t[12] {}, total = 0;
     for (int i = 0; i < n; ++i)
@@ -11282,7 +11290,12 @@ void MainComponent::selectPad (int index)
         pianoPadPickBtn.setButtonText (dosCifras);
         padPadPickBtn  .setButtonText (dosCifras);
         chopPadPickBtn .setButtonText (dosCifras);
-        for (auto* b : { &pianoPadPickBtn, &padPadPickBtn, &chopPadPickBtn }) b->setTitle (T ("PAD") + " " + dosCifras);   // accesibilidad#23
+        for (auto* b : { &pianoPadPickBtn, &padPadPickBtn, &chopPadPickBtn })
+        {
+            b->setTitle (T ("PAD") + " " + dosCifras);   // accesibilidad#23
+            b->getProperties().set ("franja", (juce::int64) Zati::colour (padZati[(size_t) index]).getARGB());   // de que pad se habla, por su color
+            b->repaint();
+        }
     }
     updateControlsFromPad (index);
     waveform.setSample (uiSample[(size_t) index]);
@@ -12896,7 +12909,8 @@ void MainComponent::retranslateUi()
     //  jamas, que es el fallo de las tres pestañas de AJUSTES y el que el banco
     //  ya canto tres veces en dos tandas.
     refrescaCanalDelPad();
-    mixVistaBtn.setButtonText (T (mixPage == mixPageCanales ? "CANALES" : "PADS"));
+    mixVistaBtn.setButtonText (T ("CANALES"));
+    mixPadsBtn .setButtonText (T ("PADS"));
     nivelesButton.setButtonText (T ("16 NIVELES"));
     pianoButton  .setButtonText (T ("PIANO"));
     //  SOLO EL SIGNO, como las flechas del preset en la ficha del instrumento
@@ -16493,7 +16507,7 @@ void MainComponent::miraContinuidad()
     const auto linea = lineaDeContinuidad (cajaContinuidad.getWidth(), fuenteContinuidad());
     if (linea == lineaVista) return;
     lineaVista = linea;
-    repaint (cajaContinuidad);
+    repaint (cajaContinuidad.withRight (getWidth()));   // la tapa cambia de ancho con ella, flecha incluida
 }
 
 //  Y LA BANDA DE LOS OCHO COLORES, que se enciende por lo que hay en los pads

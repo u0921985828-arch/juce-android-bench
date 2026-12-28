@@ -2974,9 +2974,8 @@ namespace Cifras
         {
             case '0':
                 caja (p);
-                //  La barra: sin ella un 0 a trece pixeles es una D o una O.
-                p.startNewSubPath (x0 + 1.4f, y1 - 1.4f);
-                p.lineTo (x1 - 1.4f, y0 + 1.4f);
+                //  SIN BARRA: con ella un 0 y un 8 a diez pixeles eran el mismo dibujo, y aqui solo hay cifras: no hay O con
+                //  la que confundirlo.
                 break;
 
             case '1':
@@ -3045,10 +3044,21 @@ namespace Cifras
                 break;
 
             case '8':
-                caja (p);
-                p.startNewSubPath (x0, ym - 0.6f);
-                p.lineTo (x1, ym - 0.6f);
+            {
+                //  CON CINTURA, que es lo que hace a un 8: dos cajas que se estrechan donde se juntan.
+                const float cin = ym - 0.5f, m = 2.0f, a = 0.6f;
+                p.startNewSubPath (x0 + ch + a, y0);
+                p.lineTo (x1 - ch - a, y0);  p.lineTo (x1 - a, y0 + ch);
+                p.lineTo (x1 - a, cin - m);  p.lineTo (x1 - m, cin);
+                p.lineTo (x1, cin + m);      p.lineTo (x1, y1 - ch);
+                p.lineTo (x1 - ch, y1);      p.lineTo (x0 + ch, y1);
+                p.lineTo (x0, y1 - ch);      p.lineTo (x0, cin + m);
+                p.lineTo (x0 + m, cin);      p.lineTo (x0 + a, cin - m);
+                p.lineTo (x0 + a, y0 + ch);  p.closeSubPath();
+                p.startNewSubPath (x0 + m, cin);
+                p.lineTo (x1 - m, cin);
                 break;
+            }
 
             case '9':
                 p.startNewSubPath (x0 + 0.6f, y1);
@@ -3094,7 +3104,7 @@ namespace Cifras
     //  cuentas son la misma y el suelo tambien es el de `grosorPara`.
     inline float grosor (float alto) noexcept
     {
-        return juce::jlimit (1.05f, 3.4f, alto * 0.072f);
+        return juce::jlimit (1.6f, 3.4f, alto * 0.072f);
     }
 
     //  DIBUJA `s` EN `r`, con el ancho que la FUENTE le habria dado.
@@ -3115,8 +3125,9 @@ namespace Cifras
         //  El glifo ocupa el 82% de su celda a lo ancho: el resto es el hueco
         //  entre cifras, que en una fuente vive dentro del avance y aqui
         //  tambien. Sin el, «11» sale pegado y se lee como una H.
-        float alto = celda * 0.82f * (kH / kW);
-        alto = juce::jmin (alto, r.getHeight());
+        //  Tan alta como la mayuscula de su fuente mas un pelo; `Tests/legible.py` pide 8 px.
+        float alto = juce::jmax (celda * 0.82f * (kH / kW), f.getHeight() * 0.60f);
+        alto = juce::jmin (alto, r.getHeight(), r.getWidth() / (float) s.length() * 0.82f * (kH / kW));
         const float ancho = alto * (kW / kH) / 0.82f * (float) s.length();
 
         float x = r.getX();

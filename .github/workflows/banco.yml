@@ -162,6 +162,7 @@ jobs:
           - grupo: los limites en la tinta
             pruebas: |
               limites
+              legible
           - grupo: los 384 instrumentos
             pruebas: |
               instr

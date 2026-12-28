@@ -113,7 +113,7 @@ namespace
         //  DICE, no quien la usa.
         { "MOVIMIENTO",         "",  "MOTION",    "动效",   "الحركة" },
         { "SI|chip",            "SÍ",  "ON",        "开",     "تشغيل" },
-        { "NO|chip",            "",  "OFF",       "关",     "إيقاف" },
+        { "NO|chip",            "",  "OFF",       "关",     "مطفأ" },
         //  EL MONITOR: oirte por los cascos mientras grabas. Rotulo de seccion
         //  en AJUSTES - AUDIO, al lado de CUENTA. Ver AudioEngine::setMonitor.
         { "MONITOR",            "",  "MONITOR",   "监听",   "المراقبة" },
@@ -153,7 +153,7 @@ namespace
         //  Lo que la ficha de un efecto ensena cuando lo que suena ya no es
         //  ningun preset: se ha movido un mando. Ver FxPresets.h — un rotulo
         //  que dice «PLACA» con el audio cambiado miente.
-        { "MOVIDO",      "",  "EDITED",     "已改",   "معدّل" },
+        { "MOVIDO",      "A MANO",  "EDITED",     "已改",   "معدّل" },
         //  Lo que DESHACER dice que va a deshacer al poner un preset.
         { "PRESET",      "",  "PRESET",     "预设",   "إعداد مسبق" },
         { "Preset guardado", "", "Preset saved", "预设已保存", "تم حفظ الإعداد المسبق" },
@@ -998,7 +998,7 @@ namespace
         { "AZUL",           "",         "BLUE",       "蓝",         "أزرق" },
         { "VIOLETA",        "",         "VIOLET",     "紫",         "بنفسجي" },
         { "MAGENTA",        "",         "MAGENTA",    "洋红",       "أرجواني" },
-        { "off",            "no",         "off",        "关",         "مغلق" },
+        { "off",            "no",         "off",        "关",         "لا" },
         //  La vista previa del troceado cuando el pad no tiene sonido: sin
         //  esto, la unica ficha que se abre vacia lo decia en ingles.
         { "sin muestra",    "",         "no sample",  "无采样",     "لا توجد عينة" },
@@ -1029,7 +1029,7 @@ namespace
         //  pintan a mano en paint() - un punto ciego que ahora esta anotado en
         //  Tests/expo.py.
         { "BARRIDO",        "",         "SWEEP",      "扫频",       "مسح" },
-        { "fuera",          "",         "off",        "关闭",       "إيقاف" },
+        { "fuera",          "",         "off",        "关闭",       "مطفأ" },
         { "RESO",           "",         "RESO",       "共振",       "رنين" },
         { "FREQ",           "FREC",         "FREQ",       "频率",       "تردد" },
         { "DRIVE",          "SATURA",         "DRIVE",      "驱动",       "إشباع" },
@@ -1813,7 +1813,7 @@ namespace
           "«التصدير» يُخرج المزيج كاملًا أو مسارًا لكل باد، بصيغة WAV أو OGG. "
           "والمشروع يحفظ نفسه، وفي «الإعدادات» تجد اللغة والهياكل الأربعة "
           "و«الدليل» الذي يشرح هذا كله على مهل." },
-        { "recto",          "",         "straight",   "平直",       "مستقيم" },
+        { "recto",          "",         "straight",   "平直",       "عادي" },
         { "COMPAS",         "COMPÁS",         "BAR",        "小节",       "مازورة" },
         { "TEMPO",          "",         "TEMPO",      "速度",       "التمبو" },
         { "TAP",            "",         "TAP",        "敲击",       "نقر" },
@@ -1835,7 +1835,7 @@ namespace
         //  EL BANCO DONDE CAEN LAS TOMAS, la tercera fila de la misma pregunta.
         //  La letra del banco viaja como argumento y no se traduce: son las
         //  mismas cuatro que la fila de bancos de la cara.
-        { "TOMAS",          "",         "TAKES",      "录音片段",   "التسجيلات" },
+        { "TOMAS",          "",         "TAKES",      "录音片段",   "تسجيلات" },
         { "Banco de tomas %1", "",      "Takes bank %1","录音音色库 %1", "بنك التسجيلات %1" },
         { "Las tomas van al banco %1", "", "Takes go to bank %1", "录音进入音色库 %1", "تذهب التسجيلات إلى البنك %1" },
         { "La toma va al pad %1", "",   "The take goes to pad %1", "录音将进入音垫 %1", "سيذهب التسجيل إلى الباد %1" },
@@ -1862,9 +1862,9 @@ namespace
         { "Con un tramo marcado, AUTO SUBE o AUTO BAJA escribe una rampa del ultimo mando tocado", "Con un tramo marcado, AUTO SUBE o AUTO BAJA escribe una rampa del último mando tocado", "With a range selected, AUTO UP or AUTO DOWN writes a ramp of the last knob you touched", "选中一段后，自动化上升或下降会为最后触碰的旋钮写入渐变", "مع مقطع محدد، تكتب أتمتة صاعدة أو هابطة منحدراً لآخر مقبض لمسته" },
         { "LAPIZ AUTO la dibuja con el dedo dentro del tramo", "LÁPIZ AUTO la dibuja con el dedo dentro del tramo", "AUTO PEN draws it with your finger inside the range", "自动化画笔让你用手指在该段内绘制", "قلم الأتمتة يرسمها بإصبعك داخل المقطع" },
         { "La linea fuerte es la del ultimo mando tocado", "La línea fuerte es la del último mando tocado", "The bold line belongs to the last knob you touched", "粗线属于最后触碰的旋钮", "الخط العريض هو خط آخر مقبض لمسته" },
-        { "VEL SUBE", "", "VEL UP", "力度渐强", "سرعة صاعدة" },
-        { "VEL BAJA", "", "VEL DOWN", "力度渐弱", "سرعة هابطة" },
-        { "VEL ONDA", "", "VEL WAVE", "力度波形", "سرعة موجة" },
+        { "VEL SUBE", "", "VEL UP", "力度渐强", "شدة صاعدة" },
+        { "VEL BAJA", "", "VEL DOWN", "力度渐弱", "شدة هابطة" },
+        { "VEL ONDA", "", "VEL WAVE", "力度波形", "شدة موجة" },
         { "Hacen falta dos notas", "", "Two notes are needed", "需要两个音符", "تلزم نوتتان" },
         { "Fuerza en rampa que sube en %1 notas", "", "Rising velocity ramp on %1 notes", "%1 个音符力度渐强", "منحدر سرعة صاعد · النوتات: %1" },
         { "Fuerza en rampa que baja en %1 notas", "", "Falling velocity ramp on %1 notes", "%1 个音符力度渐弱", "منحدر سرعة هابط · النوتات: %1" },
@@ -1926,8 +1926,8 @@ namespace
         //  Aqui es una FRASE -«EQ apagado»- y una frase se dice en cada lengua.
         { "ENCENDIDO",      "",         "ON",         "开",          "تشغيل" },
         { "Encendido",      "",         "On",         "开",          "تشغيل" },
-        { "Apagado",        "",         "Off",        "关",          "إيقاف" },
-        { "APAGADO",        "",         "OFF",        "关",          "إيقاف" },
+        { "Apagado",        "",         "Off",        "关",          "مطفأ" },
+        { "APAGADO",        "",         "OFF",        "关",          "مطفأ" },
         { "UMBRAL",         "",         "THRESHOLD",  "阈值",        "العتبة" },
         { "RATIO",          "",         "RATIO",      "比率",        "النسبة" },
         { "CIERRE",         "",         "CLOSE",      "关闭",        "الإغلاق" },
@@ -2651,8 +2651,7 @@ namespace
         { "aun sin sonidos: toca EXTRAS", "aún sin sonidos: toca EXTRAS", "no sounds yet: tap EXTRAS", "还没有声音：点“附加”", "لا أصوات بعد: المس إضافات" },
         { "prueba en otra carpeta", "", "try another folder", "请试其他文件夹", "جرّب مجلدًا آخر" },
         { "vacia, pero vale",      "vacía, pero vale", "empty, but it works", "为空，但可用", "فارغ، لكنه يعمل" },
-        { "toca una ranura de la cara para poner uno", "",
-          "tap a slot on the machine to add one", "点击面板上的插槽来添加", "المس خانة في الواجهة لإضافة واحد" },
+        { "toca un + para poner uno", "", "tap a + to add one", "点击 + 来添加", "المس + لإضافة واحد" },
         { "COMPARTIR",      "",         "SHARE",      "分享",        "مشاركة" },
         { "compartir es del telefono", "compartir es del teléfono", "sharing is a phone thing", "分享需要手机", "المشاركة من الهاتف" },
         { "grabando en vivo...", "",    "recording live...", "正在实时录制…",
@@ -2686,7 +2685,7 @@ namespace
         //  duplicada, la segunda no se usa nunca». T() busca por la cadena
         //  en espanol, asi que una fila sirve a los dos sitios.
         { "%1 compases",    "",         "%1 bars",    "%1 小节",    "%1 مازورة" },
-        { "1 compas",       "1 compás",         "1 bar",      "1 小节",     "مازورة واحدة" },
+        { "1 compas",       "1 compás",         "1 bar",      "1 小节",     "1 مازورة" },
         { "vacio",          "vacío",         "empty",      "空",         "فارغ" },
         { "%1 pads que suenan", "",     "%1 pads that play", "%1 个音垫发声", "%1 باد يصدر صوتا" },
         { "1 pad que suena", "",        "1 pad that plays", "1 个音垫发声", "باد واحد يصدر صوتا" },
@@ -2775,6 +2774,17 @@ namespace
         //  del secuenciador- y la cifra INTERPOLADA: una sola fila para los
         //  tres pasos, que es lo que hace que anadir un cuarto no cueste tres
         //  traducciones. Es la misma decision que el subtitulo del manual.
+        { "IZQ|pie",        "IZQ",      "LEFT",       "前移",       "قبل" },
+        { "DER|pie",        "DER",      "RIGHT",      "后移",       "بعد" },
+        { "CORTO|pie",      "CORTO",    "SHORT",      "缩短",       "أقصر" },
+        { "LARGO|pie",      "LARGO",    "LONG",       "加长",       "أطول" },
+        { "METER|pie",      "METER",    "ADD",        "插入",       "إدراج" },
+        { "QUITAR|pie",     "QUITAR",   "REMOVE",     "删除",       "حذف" },
+        { "BUCLE|pie",      "BUCLE",    "LOOP",       "循环",       "تكرار" },
+        { "DOBLAR|pie",     "DOBLAR",   "DOUBLE",     "加倍",       "ضعف" },
+        { "MUDO|pie",       "MUDO",     "MUTE",       "静音",       "كتم" },
+        { "CORTAR|pie",     "CORTAR",   "CUT",        "剪切",       "قص" },
+        { "ELEGIR|pie",     "ELEGIR",   "SELECT",     "选择",       "تحديد" },
         { "%1 COMPASES|zoom", "",       "%1 BARS",    "%1 小节",    "%1 مازورة" },
         //  La cuarta herramienta de la linea de tiempo, y las dos lineas que
         //  dice al usarla. SILENCIAR y no MUTE: la app dice SIN SOLO, VACIAR y

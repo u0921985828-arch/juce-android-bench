@@ -3760,7 +3760,7 @@ private:
     //  fila de chips de los bancos deja los cuatro en 29 px de ancho en
     //  280x653 -medido: 35 TOUCH nuevos en pantallas que ya estaban-. La tapa
     //  dice el ESTADO -PADS o CANALES-, como `songVistaBtn` y `modoTapa`.
-    Boton mixVistaBtn { "PADS" };
+    Boton mixPadsBtn { "PADS" }, mixVistaBtn { "CANALES" };
     void showMixPage (MixPage p);
     juce::OwnedArray<juce::Slider>     canFaders;
     juce::OwnedArray<Boton> canMutes;
@@ -4232,6 +4232,7 @@ private:
     //  algo se tiene que caer, y lo prescindible es lo que actua sobre lo que
     //  ya esta puesto -no lo que lo pone-.
     bool songUtilAqui = true;
+    bool songPieAqui = false;   // herramientas y arreglo con su nombre debajo del dibujo
     //  Y el segundo escalon de la misma escalera: la fila de MODOS. Ver donde
     //  se decide.
     bool songModosAqui = true;

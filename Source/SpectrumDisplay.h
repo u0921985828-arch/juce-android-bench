@@ -474,7 +474,7 @@ public:
             band.removeFromRight (8.0f);
             auto gutter = band.removeFromLeft (10.0f);
 
-            g.setColour (ZatiColours::lcdFg.withAlpha (0.55f));
+            g.setColour (ZatiColours::lcdDim);
             g.setFont (ZatiColours::monoFont (Metrics::fTiny, true));
             g.drawText ("L", gutter.withHeight (kMeterFila).withY (band.getY()), juce::Justification::centredLeft);
             g.drawText ("R", gutter.withHeight (kMeterFila).withY (band.getY() + kMeterFila), juce::Justification::centredLeft);
@@ -592,7 +592,7 @@ public:
                 const auto nn = Lang::ltr (juce::String (canalNum + 1).paddedLeft ('0', 2));
                 const auto entera = T ("CANAL") + " " + nn;
 
-                g.setColour (ZatiColours::lcdFg.withAlpha (0.55f));
+                g.setColour (ZatiColours::lcdDim);
                 g.setFont (ZatiColours::monoFont (Metrics::fTiny, true));
 
                 const auto cajaFila = bpmCell.withHeight (kMeterFila).withY (filaY (2) - 1.0f);
@@ -656,7 +656,7 @@ private:
     //  y no la hizo nadie. Ahora sale de las piezas y no de un numero escrito
     //  a mano, asi que una cuarta fila -si algun dia la hay- no puede volver a
     //  salirse en silencio.
-    static constexpr float kMeterFila = 7.0f;    // el paso de una fila
+    static constexpr float kMeterFila = 9.0f;    // el paso de una fila
     static constexpr float kMeterSeg  = 5.0f;    // el alto de sus segmentos
     static constexpr float kMeterAire = 3.0f;    // arriba y abajo de la banda
     static constexpr int   kMeterFilas = 3;      // L, R y el canal

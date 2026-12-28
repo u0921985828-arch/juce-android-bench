@@ -129,7 +129,7 @@ _m = re.search (r'alfaCapitulo\s*=\s*([0-9.]+)f', re.sub (r'//[^\n]*', '', open 
 CHAPTER_ALPHA = float (_m.group (1)) if _m else SECTION_ALPHA
 KNOB_ALPHA    = 0.85   # drawRotarySlider
 #  ...y el del PANEL que agrupa varios controles. Ver MainComponent::pintaPaneles.
-PANEL_ALPHA   = 0.16
+PANEL_ALPHA   = 0.10
 #  ...y el de su BORDE, que se pinta ENCIMA del relleno y en la misma direccion.
 #  Un panel relleno y nada mas se lee como una mancha; con un filo se lee como
 #  una placa. Si esto se queda corto, el borde existe en la tabla y no en la
@@ -224,7 +224,7 @@ def signal_colours():
 #  Los alfas con los que StepGrid dibuja el hueco de una celda vacia. Mismo
 #  contrato que SHADOW_ALPHA: si cambian alli, cambian aqui.
 CELL_EMPTY   = 0.28
-CELL_BEAT    = 0.48
+CELL_BEAT    = 0.52
 
 
 def parse():
@@ -348,12 +348,12 @@ def main():
         #  que ser mas oscura, y un panel va detras de varios y solo tiene que
         #  separarse - asi que se va hacia el lado que tenga MAS SITIO, con el
         #  corte en la mitad.
-        haciaDonde = 0xffffff if brillo (d['top']) < 0.5 else 0x000000
-        panel  = over (haciaDonde, d['top'], PANEL_ALPHA)
+        oscura = brillo (d['top']) < 0.5
+        panel  = over (0x000000, d['top'], PANEL_ALPHA * (4 if oscura else 1))
         #  El borde compone sobre el RELLENO, no sobre la tarjeta: se dibuja
         #  despues y encima. Medirlo contra la tarjeta diria que se ve
         #  estupendamente cuando lo que hay que separar es del relleno.
-        bordeP = over (haciaDonde, panel, BORDE_ALPHA)
+        bordeP = over (0xffffff if oscura else 0x000000, panel, BORDE_ALPHA)
         shadow = over (into, d['top'], SHADOW_ALPHA)
         empty  = over (into, d['top'], CELL_EMPTY)
         beat   = over (into, d['top'], CELL_BEAT)
@@ -403,6 +403,8 @@ def main():
             #  que NO es el chasis, asi que ninguna de las medidas de arriba
             #  la cubre.
             "texto de la pantalla":     (ratio (d['lcdFg'], d['lcd']), MIN_LCD),
+            #  Y EL TENUE, contra el cristal y contra el azul de la onda, que es mas claro: es letra de 11 sp.
+            "texto tenue de pantalla":  (min (ratio (d['lcdDim'], d['lcd']), ratio (d['lcdDim'], 0x112232)), 7.0),
             #  EL ROTULO DE UNA SECCION, que se pinta con la tinta al 55%
             #  sobre la tarjeta. Un alfa es una decision de contraste
             #  disfrazada de decision de estilo, y nadie la habia medido.
@@ -469,4 +471,5 @@ def main():
     print ("las cuatro carcasas pasan")
 
 
-main()
+if __name__ == "__main__":
+    main()

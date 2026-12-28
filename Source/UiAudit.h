@@ -1046,6 +1046,13 @@ namespace UiAudit
             //  funcion entera. Una tapa que solo lleva dibujo no pinta su
             //  rotulo en ningun sitio, y contarlo aqui lo daria por CORTADO:
             //  dieciseis hallazgos por rejilla de un texto que nadie ve.
+            if (! rep.pie.isEmpty())
+            {
+                r.text  = tb->getProperties()["pie"].toString();
+                r.needW = juce::GlyphArrangement::getStringWidth (rep.fuente, r.text);
+                r.haveW = (float) rep.pie.getWidth();
+                return r;
+            }
             if (rep.texto.isEmpty())
             {
                 r.has = false;

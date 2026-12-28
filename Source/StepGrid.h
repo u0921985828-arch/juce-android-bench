@@ -423,11 +423,12 @@ public:
             // Gutter: the pad's colour and number, so a lane is identified the
             // same way the pad is.
             auto gut = juce::Rectangle<float> ((float) r.getX(), y, (float) gutter, laneH).reduced (1.0f, 0.5f);
-            g.setColour (has ? frag.withMultipliedAlpha (pad == selPad ? 0.95f : 0.55f)
-                             : ZatiColours::markOn (ZatiColours::chassisTop, 0.18f));
+            const auto tira = ZatiColours::conRotulo (ZatiColours::chassisTop.overlaidWith (
+                                  has ? frag.withMultipliedAlpha (pad == selPad ? 0.95f : 0.45f)
+                                      : ZatiColours::markOn (ZatiColours::chassisTop, 0.10f)));
+            g.setColour (tira);
             g.fillRect (gut);
-            g.setColour (has ? ZatiColours::textOn (frag)
-                             : ZatiColours::inkDim.withAlpha (0.6f));
+            g.setColour (ZatiColours::textOn (tira));
             g.setFont (ZatiColours::monoFont (Metrics::fMeta, true));
             g.drawText (juce::String (laneBase + pad + 1).paddedLeft ('0', 2), gut, juce::Justification::centred);
 
@@ -507,7 +508,7 @@ public:
                     //  del lado equivocado: la rejilla se leia como si todos los
                     //  pasos estuvieran puestos a medias.
                     const bool beat = (step % celdasTiempo) == 0;   // rejilla#pulso
-                    g.setColour (ZatiColours::groove (beat ? 0.48f : 0.28f));
+                    g.setColour (ZatiColours::groove (beat ? 0.52f : 0.28f));
                     g.fillRect (cell);
                 }
 

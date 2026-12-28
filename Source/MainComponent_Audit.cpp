@@ -7315,7 +7315,7 @@ void MainComponent::auditCanales()
             canCierra = (canEditado < 0 && ! canNomSheet.isVisible()) ? 1 : 0;
         }
         canalesPorDefecto();
-        pulsaTapa (&mixVistaBtn);
+        pulsaTapa (&mixPadsBtn);
     }
 
     //  20. LA MUESTRA MONO SE ABRE, medido en el motor y no en el mando.

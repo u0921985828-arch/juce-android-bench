@@ -576,7 +576,7 @@ public:
 
                 const bool mudo  = (mute & (1u << (unsigned) b.lane)) != 0;
                 const bool mudoB = mudo || b.mudo;
-                const auto col   = blockColour (b.bank);
+                const auto col   = ZatiColours::conRotulo (blockColour (b.bank));
                 auto cell = cajaPaso (b.lane, d, h);
                 cell = cell.reduced (juce::jmin (1.5f, cell.getWidth() * 0.25f), 1.5f);
                 //  Un carril silenciado ensena sus bloques HUECOS: siguen
@@ -627,8 +627,11 @@ public:
                     g.fillRect (cell.getRight() - 4.0f, cell.getY() + 3.0f, 2.0f, cell.getHeight() - 6.0f);
                 }
 
-                g.setColour (mudoB ? col.withAlpha (0.85f)
-                                   : ZatiColours::textOn (col));
+                //  Con miniatura el bloque va al 30 % sobre el hueco: la tinta se mide contra lo que se ve, no contra el color.
+                const auto debajo = b.bank >= 0 && cabeMini (cell)
+                                        ? ZatiColours::chassisTop.overlaidWith (ZatiColours::groove (0.28f)).overlaidWith (col.withAlpha (0.30f)) : col;
+                g.setColour (mudoB ? ZatiColours::textOn (ZatiColours::chassisTop)
+                                   : ZatiColours::textOn (debajo));
                 g.setFont (ZatiColours::monoFont (Metrics::fMeta, true));
                 g.drawText (b.bank >= 0 ? "P" + juce::String (b.bank + 1)
                                         : juce::String (-b.bank).paddedLeft ('0', 2),
@@ -1177,9 +1180,9 @@ public:
             //  un clip que no se puede agarrar para deshacerlo.
             auto caja = cajaPaso (c.pista, d, h);
             caja = caja.reduced (juce::jmin (1.5f, caja.getWidth() * 0.25f), 1.5f);
-            const auto col = c.toma >= 0 ? ZatiColours::accentBright   // tomas#lista
+            const auto col = ZatiColours::conRotulo (c.toma >= 0 ? ZatiColours::accentBright   // tomas#lista
                            : (zati != nullptr && juce::isPositiveAndBelow (c.pad, zatis))
-                                 ? Zati::colour (zati[c.pad]) : Zati::colour (c.pad);
+                                 ? Zati::colour (zati[c.pad]) : Zati::colour (c.pad));
             const bool mudo = (mudoAudio & (1u << (unsigned) c.pista)) != 0;
 
             if (mudo)
@@ -1242,8 +1245,7 @@ public:
                 }
             }
 
-            g.setColour (mudo ? col.withAlpha (0.85f)
-                              : ZatiColours::textOn (col));
+            g.setColour (ZatiColours::textOn (mudo ? ZatiColours::chassisTop : col));
             g.setFont (ZatiColours::monoFont (Metrics::fMeta, true));
             const auto rot = c.toma >= 0 ? "T" + juce::String (c.toma + 1) + (c.capas > 1 ? " x" + juce::String (c.capas) : juce::String())
                                          : juce::String (c.pad + 1).paddedLeft ('0', 2);

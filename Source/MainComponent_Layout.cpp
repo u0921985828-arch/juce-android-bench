@@ -35,7 +35,7 @@ void MainComponent::layoutModuleBar (juce::Rectangle<int> row, juce::TextButton*
     //  La MISMA fuente con la que drawButtonText va a dibujar la tapa. Medir
     //  con otra es como se responde "cabe" a una pregunta que no se ha hecho:
     //  ya paso una vez en este proyecto, con getTextButtonFont.
-    const auto capFont = ZatiColours::monoFont (11.0f, true).withExtraKerningFactor (0.06f);
+    const auto capFont = ZatiLookAndFeel::letraDeFila();
 
     //  EL REPARTO PROPORCIONAL VA CON EL AIRE CORTO, y no es un descuido.
     //
@@ -212,6 +212,30 @@ void MainComponent::layoutModuleBar (juce::Rectangle<int> row, juce::TextButton*
     filaDeIconos (mb, kMods);
 }
 
+//  A PARTES IGUALES, y a la palabra larga lo que le falte para llevar su dibujo: con la letra a 11 sp
+//  CARGAR pedia dos pixeles mas que su quinto y salia sola, sin icono, entre cuatro que lo tenian.
+static void reparteSinPerderDibujo (juce::Rectangle<int> fila, const std::vector<juce::TextButton*>& tapas)
+{
+    const int igual = fila.getWidth() / juce::jmax (1, (int) tapas.size());
+    std::vector<int> pide;
+    int libres = 0, mayorLibre = 0, resto = fila.getWidth();
+    for (auto* b : tapas)
+    {
+        b->getProperties().remove ("sinIcono");      // la marca de la pasada anterior no contesta por esta: ver filaDeIconos
+        pide.push_back (ZatiLookAndFeel::anchoJusto (*b, fila.getHeight()) - 2 * Metrics::sm + 2 * Metrics::aireTapa + 2);
+        if (pide.back() > igual) resto -= pide.back();
+        else { ++libres; mayorLibre = juce::jmax (mayorLibre, pide.back()); }
+    }
+    //  Si las cortas no pueden ceder sin perder el suyo, partes iguales y ya decide la fila.
+    const int  suelto = libres > 0 ? resto / libres : 0;
+    const bool caben  = libres > 0 && suelto >= mayorLibre;
+
+    for (size_t i = 0; i < tapas.size(); ++i)
+        tapas[i]->setBounds ((i + 1 == tapas.size() ? fila
+                                : Lang::takeStart (fila, ! caben ? igual : pide[i] > igual ? pide[i] : suelto))
+                               .reduced (Metrics::aireTapa, 0));
+}
+
 //  EL ANCHO DE LA COLUMNA DE NOMBRE de la mesa, en un sitio y no en tres.
 //
 //  Lo usan el rotulo MASTER, la fila de cada canal y la cabecera, y tiene que
@@ -219,7 +243,7 @@ void MainComponent::layoutModuleBar (juce::Rectangle<int> row, juce::TextButton*
 //  los otros dieciseis: una mesa se lee por donde estan los pomos, y uno
 //  desalineado se lee como otra cosa.
 //
-//  CINCUENTA Y OCHO DE SUELO, no 48. El 48 se eligio contra la palabra corta:
+//  SESENTA Y OCHO DE SUELO -con 58 SNARE salia «SNA...»-, y antes 48. El 48 se eligio contra la palabra corta:
 //  «الماستر» mide 42.2 px con la fuente con la que se dibuja y una Label se
 //  cobra diez de borde, asi que en 280x653 el rotulo tenia 40 utiles para 42.2
 //  de palabra. Tres corridas de SQUEEZE que nadie veia porque el banco media
@@ -227,7 +251,7 @@ void MainComponent::layoutModuleBar (juce::Rectangle<int> row, juce::TextButton*
 //  mono de 13 con el que `drawLabel` escribe. Ver ZatiLookAndFeel::kRotuloMargen.
 static int anchoNombreCanal (int anchoFila)
 {
-    return juce::jlimit (58, 92, anchoFila * 24 / 100);
+    return juce::jlimit (68, 92, anchoFila * 24 / 100);
 }
 
 // Flat-style overlay rings (drawn over the step buttons' plain fill, never
@@ -925,15 +949,12 @@ void MainComponent::maquetaCromo (Cara& c)
         const auto dada = row;
         row = row.expanded (Metrics::aireTapa, 0);
 
-        const int n = 3 + (cabeSolo ? 1 : 0) + (cabeModo ? 1 : 0);
-        const int u = row.getWidth() / n;
-        loadButton.setBounds (Lang::takeStart (row, u).reduced (Metrics::aireTapa, 0));
-        recButton.setBounds  (Lang::takeStart (row, u).reduced (Metrics::aireTapa, 0));
-        if (cabeSolo)
-            soloButton.setBounds (Lang::takeStart (row, u).reduced (Metrics::aireTapa, 0));
-        if (cabeModo)
-            modoBtn.setBounds (Lang::takeStart (row, u).reduced (Metrics::aireTapa, 0));
-        playButton.setBounds (row.reduced (Metrics::aireTapa, 0));
+        std::vector<juce::TextButton*> puestas { &loadButton, &recButton };
+        if (cabeSolo) puestas.push_back (&soloButton);
+        if (cabeModo) puestas.push_back (&modoBtn);
+        puestas.push_back (&playButton);
+        reparteSinPerderDibujo (row, puestas);
+        filaDeIconos (puestas.data(), (int) puestas.size());
         UiAudit::fila (dada, loadButton.getBounds().getUnion (playButton.getBounds()));
     }
     else
@@ -989,15 +1010,12 @@ void MainComponent::maquetaCromo (Cara& c)
         const auto dada = row;
         row = row.expanded (Metrics::aireTapa, 0);
 
-        const int n = 3 + (cabeSolo ? 1 : 0) + (cabeModo ? 1 : 0);
-        const int u = row.getWidth() / n;
-        loadButton.setBounds (Lang::takeStart (row, u).reduced (Metrics::aireTapa, 0));
-        recButton.setBounds  (Lang::takeStart (row, u).reduced (Metrics::aireTapa, 0));
-        if (cabeSolo)
-            soloButton.setBounds (Lang::takeStart (row, u).reduced (Metrics::aireTapa, 0));
-        if (cabeModo)
-            modoBtn.setBounds (Lang::takeStart (row, u).reduced (Metrics::aireTapa, 0));
-        playButton.setBounds (row.reduced (Metrics::aireTapa, 0));
+        std::vector<juce::TextButton*> puestas { &loadButton, &recButton };
+        if (cabeSolo) puestas.push_back (&soloButton);
+        if (cabeModo) puestas.push_back (&modoBtn);
+        puestas.push_back (&playButton);
+        reparteSinPerderDibujo (row, puestas);
+        filaDeIconos (puestas.data(), (int) puestas.size());
         UiAudit::fila (dada, loadButton.getBounds().getUnion (playButton.getBounds()));
     }
     }
@@ -3062,7 +3080,7 @@ void MainComponent::maquetaManual()
                                         .withSizeKeepingCentre (Metrics::hit, Metrics::hit));
         //  RECORRER TODO va en el renglon del titulo, medido por su TEXTO: a
         //  ojo es como se cortaron los rotulos de la fila de IDIOMA.
-        const auto capFont = ZatiColours::monoFont (11.0f, true).withExtraKerningFactor (0.06f);
+        const auto capFont = ZatiLookAndFeel::letraDeFila();
         auto anchoDe = [&] (const juce::TextButton& b)
         {
             const auto texto = b.getButtonText();
@@ -3078,7 +3096,7 @@ void MainComponent::maquetaManual()
         //  bandaTitulo del titulo: bajaba hasta el subtitulo y lo tapaba
         //  (expo: TAPADO 10), y recortar el subtitulo antes de ella lo dejaba
         //  en 87 px de los 175 que pide en 280x653 (CORTADO 6).
-        guiaTodoBtn.setBounds (inner.removeFromTop (Metrics::hit).reduced (0, Metrics::margenTapa));
+        guiaTodoBtn.setBounds (inner.removeFromTop (Metrics::btn));
         inner.removeFromTop (Metrics::sm);
 
         //  LA BARRA DE LA CASA al lado de la lista, con el grosor que tenia
@@ -5424,6 +5442,30 @@ void MainComponent::maquetaSong (juce::Rectangle<int> full)
             //  depende del carril, y repartirlo desde veinte daba 28 px donde
             //  el codigo de antes daba 42. Se pide lo comodo y se reparte la
             //  diferencia, que puede ser negativa: eso es ceder.
+            //  EL NOMBRE DEBAJO DE CADA DIBUJO, donde caben los quince en su idioma y la rejilla no baja de comoda.
+            {
+                juce::TextButton* su[8] = { &songLeftBtn, &songRightBtn, &songShortBtn, &songLongBtn,
+                                            &songInsertBtn, &songRemoveBtn, &songLoopBtn, &songDoubleBtn };
+                static const char* kPie[8] = { "IZQ|pie", "DER|pie", "CORTO|pie", "LARGO|pie", "METER|pie", "QUITAR|pie", "BUCLE|pie", "DOBLAR|pie" };
+                const auto letra = ZatiLookAndFeel::letraDePie();
+                const auto ancho = [&letra] (const juce::String& t) { return (int) std::ceil (juce::GlyphArrangement::getStringWidth (letra, t)); };
+                int pide = 0;
+                for (auto* k : kPie) pide = juce::jmax (pide, ancho (T (k)));
+                const int celda = (songDosCol ? colUtil : anchoPaleta - 2 * Metrics::panelSangria) / 8 - 2 * Metrics::aireTapa - 2;
+                int pideHerr = 0;
+                for (auto& h : kHerramientas) pideHerr = juce::jmax (pideHerr, ancho (T (h.pie)));
+                const int mas = Metrics::filaPie - Metrics::hit;
+                songPieAqui = songUtilAqui && filasUtil == Metrics::hit && filasHerr == Metrics::hit + Metrics::halfGap
+                           && pide <= celda && pideHerr <= celda
+                           && pideSong (filasUtil + 2 * mas, filasModo, laneComodo) <= topeCancion;
+                if (songPieAqui) { filasUtil += mas; filasHerr += mas; }
+                for (int i = 0; i < 8; ++i)
+                    if (songPieAqui) su[i]->getProperties().set ("pie", T (kPie[i])); else su[i]->getProperties().remove ("pie");
+                for (int i = 0; i < songToolBtns.size() && i < kNumHerramientas; ++i)
+                    if (songPieAqui) songToolBtns[i]->getProperties().set ("pie", T (kHerramientas[i].pie));
+                    else             songToolBtns[i]->getProperties().remove ("pie");
+                songDoubleBtn.setButtonText (songPieAqui ? juce::String() : T ("DOBLAR"));
+            }
             const int pedidoConSuelo = pideSong (songUtilAqui ? filasUtil : 0,
                                                  songModosAqui ? filasModo : 0, laneComodo);
             //  Y CUANDO NO SOBRA, SE CEDE: el reparto es el mismo en los dos
@@ -5614,7 +5656,7 @@ void MainComponent::maquetaSong (juce::Rectangle<int> full)
                 //  se probo la primera vez y devolvio 222 TOUCH.
                 const int celdaHerr = Metrics::hit + 2 * Metrics::aireTapa;
                 const int filasHerrAqui = (panel.getWidth() >= n * celdaHerr) ? 1 : 2;
-                auto fila = panel.removeFromTop (Metrics::hit);
+                auto fila = panel.removeFromTop (songPieAqui ? Metrics::filaPie : Metrics::hit);
                 if (n > 0)
                 {
                     //  A `Metrics::hit` por tapa y NO estirada: cuatro iconos
@@ -5651,7 +5693,7 @@ void MainComponent::maquetaSong (juce::Rectangle<int> full)
                     //  a dedo clavado la tira se quedaba 27 px corta de sus dos
                     //  hermanas de panel y se leia como un hueco (visual#22).
                     const int anchoCelda = fila.getWidth() / porFila;
-                    const bool reparte = filasHerrAqui == 1 && anchoCelda < celdaHerr + Metrics::sm;
+                    const bool reparte = filasHerrAqui == 1 && (songPieAqui || anchoCelda < celdaHerr + Metrics::sm);
                     const int celda = juce::jmin (celdaHerr, anchoCelda);
                     //  Por el borde de ENTRADA y no por la izquierda: en
                     //  arabe la fila empieza a la DERECHA, y leer siempre la
@@ -5760,12 +5802,18 @@ void MainComponent::maquetaSong (juce::Rectangle<int> full)
             const int filas = (panel.getWidth() >= 8 * Metrics::hit) ? 1
                             : (panel.getWidth() >= 4 * Metrics::hit) ? 2 : 4;
             int puesto = 0;
+            if (songPieAqui)   // ocho iguales, cada una con su nombre
+            {
+                auto zona = panel.removeFromTop (Metrics::filaPie).expanded (Metrics::aireTapa, 0);
+                for (int i = 0; i < 8; ++i)
+                    su[i]->setBounds (zona.removeFromLeft (zona.getWidth() / (8 - i)).reduced (Metrics::aireTapa, 0));
+            }
             //  Y donde la fila se cayo no se recorre: un bucle que coloca cero
             //  tapas sigue gastando `removeFromTop (hit)` por vuelta, o sea
             //  que la ficha reservaria el alto que la cuenta ya no pide - la
             //  misma figura de reservar y tirar que esta ficha ya pago dos
             //  veces.
-            for (int f = 0; songUtilAqui && f < filas; ++f)
+            for (int f = 0; songUtilAqui && ! songPieAqui && f < filas; ++f)
             {
                 const int quedan = 8 - puesto;
                 const int enEsta = (quedan + (filas - f) - 1) / (filas - f);
@@ -5934,10 +5982,10 @@ void MainComponent::maquetaMix()
         //  pintada y una cruz, asi que una tapa corta cabe ahi sin costar un
         //  pixel de alto. El titulo se aparta solo con `antesDe`.
         {
-            auto zona = Lang::takeEnd (titleRow, juce::jmin (titleRow.getWidth() / 2,
-                                                             Metrics::hit * 2));
-            juce::TextButton* vb[1] = { &mixVistaBtn };
-            layoutModuleBar (zona, vb, 2, 1);
+            //  LAS DOS VISTAS, LAS DOS A LA VISTA: una sola tapa que decia PADS no contaba si era donde estas o a donde vas.
+            juce::TextButton* vb[2] = { &mixPadsBtn, &mixVistaBtn };
+            auto zona = Lang::takeEnd (titleRow, juce::jmin (titleRow.getWidth() * 3 / 5, Metrics::hit * 4));
+            layoutModuleBar (zona, vb, 2, 2);
         }
 
         {
@@ -6370,7 +6418,7 @@ void MainComponent::maquetaXy()
             //  siete pantallas. La fuente con la que se mide aqui no es
             //  exactamente la que dibuja la tapa, asi que el margen se pone
             //  por arriba y no se afina al pixel.
-            const auto capFont = ZatiColours::monoFont (11.0f, true).withExtraKerningFactor (0.06f);
+            const auto capFont = ZatiLookAndFeel::letraDeFila();
             const int w = juce::jlimit (88, juce::jmax (88, titleRow.getWidth() / 2),
                                         (int) std::ceil (juce::GlyphArrangement::getStringWidth (
                                             capFont, xyLatchButton.getButtonText())) + 2 * Metrics::md);
@@ -7092,8 +7140,14 @@ void MainComponent::maquetaSeq (juce::Rectangle<int> full)
             if (cabe)
             {
                 Lang::takeEnd (titleRow, Metrics::xs);
-                midiBtn.setBounds (Lang::takeEnd (titleRow, Metrics::hit)
-                                     .withSizeKeepingCentre (Metrics::hit, Metrics::hit));
+                //  Con su dibujo si el titulo sigue entero; si no, la palabra sola y sus hermanas tampoco lo llevan.
+                const int justo   = ZatiLookAndFeel::anchoJusto (midiBtn, Metrics::hit) - 2 * Metrics::sm + 2;
+                const bool dibujo = titleRow.getWidth() >= justo + parDelPiano + Metrics::sm
+                                                             + juce::jmax (pideTitulo, pideCadena);
+                midiBtn.setBounds (Lang::takeEnd (titleRow, dibujo ? justo : Metrics::hit)
+                                     .withSizeKeepingCentre (dibujo ? justo : Metrics::hit, Metrics::hit));
+                for (auto* b : { &seqZoomBtn, &seqPistasBtn })
+                    if (dibujo) b->getProperties().remove ("sinIcono"); else b->getProperties().set ("sinIcono", 1);
             }
             else
             {
@@ -7424,7 +7478,7 @@ void MainComponent::maquetaSeq (juce::Rectangle<int> full)
             //  TRUNC: y nunca mas estrecha que el rotulo mas largo; ese ancho lo paga la rejilla, que girada sobra.
             int pideCol = 0;
             {
-                const auto capFont = ZatiColours::monoFont (11.0f, true).withExtraKerningFactor (0.06f);
+                const auto capFont = ZatiLookAndFeel::letraDeFila();
                 for (auto* b2 : pbCol)
                     if (b2->isVisible())
                         pideCol = juce::jmax (pideCol, (int) std::ceil (juce::GlyphArrangement::getStringWidth (capFont, b2->getButtonText()))

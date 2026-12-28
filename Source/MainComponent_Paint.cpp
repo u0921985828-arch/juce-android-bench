@@ -523,14 +523,7 @@ void MainComponent::paint (juce::Graphics& g)
             //  other, both anchored. That is how a piece of gear labels
             //  itself, and it stops moving when the name changes.
             const int nameX = xTitulo + wTitulo + Metrics::md;
-            const int nameW = h.getRight() - nameX - Metrics::md;   // y la flecha: el nombre se toca
-            {
-                juce::Path f;
-                const float fx = (float) h.getRight() - 9.0f, fy = (float) h.getBottom() - 9.0f;
-                f.addTriangle (fx, fy, fx + 8.0f, fy, fx + 4.0f, fy + 5.0f);
-                g.setColour (ZatiColours::ink.withAlpha (0.85f));
-                g.fillPath (f);
-            }
+            const int nameW = h.getRight() - nameX - Metrics::md - 2 * Metrics::sm;   // la flecha y el aire de la tapa
             if (nameW > 40)
             {
                 //  EL RENGLON DE CONTINUIDAD. Aqui decia el nombre del
@@ -538,12 +531,26 @@ void MainComponent::paint (juce::Graphics& g)
                 //  dentro y de cuando es. Lo compone `lineaDeContinuidad`, que
                 //  es quien sabe que campos caben — con el TEXTO puesto, no con
                 //  el ancho de la ventana.
-                const bool named = currentProject.isNotEmpty();
                 const auto fuenteMeta = fuenteContinuidad();
                 const auto texto = lineaDeContinuidad (nameW, fuenteMeta);
 
-                g.setColour (ZatiColours::ink.withAlpha (named ? 0.85f : 0.70f));   // feria J3: 0.55 y 0.28 median 2,9 y 1,8:1
+                //  SE TOCA, ASI QUE PARECE UNA TAPA: era un texto suelto con una flecha y nadie sabia que abria PROYECTOS.
                 g.setFont (fuenteMeta);
+                const int wTexto = juce::jmin (nameW, (int) std::ceil (juce::GlyphArrangement::getStringWidth (fuenteMeta, texto)) + 2);
+                const auto tapa = juce::Rectangle<int> (h.getRight() - wTexto - Metrics::md - 2 * Metrics::sm, h.getY() - 2,
+                                                        wTexto + Metrics::md + 2 * Metrics::sm, h.getHeight() + 1).toFloat();
+                g.setColour (ZatiColours::groove (0.42f));
+                g.fillRoundedRectangle (tapa.translated (0.0f, 2.0f), Metrics::radio);
+                const auto cara = ZatiColours::aparta (ZatiColours::key, ZatiColours::textOn (ZatiColours::key));
+                g.setColour (cara);
+                g.fillRoundedRectangle (tapa, Metrics::radio);
+                g.setColour (ZatiColours::textOn (cara));
+                {
+                    juce::Path f;
+                    const float fx = tapa.getRight() - 8.0f - Metrics::sm * 0.75f, fy = tapa.getCentreY() - 2.0f;
+                    f.addTriangle (fx, fy, fx + 8.0f, fy, fx + 4.0f, fy + 5.0f);
+                    g.fillPath (f);
+                }
 
                 //  APUNTADO, que es lo que no estaba. Esta linea se dibuja con
                 //  `drawText` a pelo igual que su vecina de arriba: no es un
@@ -553,8 +560,9 @@ void MainComponent::paint (juce::Graphics& g)
                 //  que dice algo que CAMBIA — y acaba de pasar de una palabra a
                 //  tres campos, o sea exactamente el caso en que eso importa:
                 //  si se metiera debajo de algo no fallaria, se publicaria.
-                const auto cajaProy = juce::Rectangle<int> (nameX, h.getY(), nameW, h.getHeight());
-                cajaContinuidad = cajaProy;
+                const auto cajaProy = juce::Rectangle<int> ((int) tapa.getX() + Metrics::sm, h.getY() - 2, wTexto, h.getHeight() + 1);
+                //  El ancho que HAY, no el que ocupa hoy la linea: con el se decide que campos caben.
+                cajaContinuidad = juce::Rectangle<int> (nameX, h.getY() - 2, nameW, h.getHeight() + 4);
                 //  Marcada como ELIDIBLE: esta linea se corta con puntos
                 //  suspensivos a proposito -un nombre de proyecto no tiene
                 //  largo con el que contar, y cortado a media letra se lee como
@@ -563,7 +571,7 @@ void MainComponent::paint (juce::Graphics& g)
                 //  script, que solo sabria medir una de las cuatro
                 //  compilaciones.
                 UiAudit::rotulo (cajaProy, texto, "proyecto", 0, g.getCurrentFont().getHeight());
-                g.drawText (texto, cajaProy, juce::Justification::bottomRight, true);
+                g.drawText (texto, cajaProy, juce::Justification::centredRight, true);
             }
         }
 
@@ -1342,8 +1350,10 @@ void MainComponent::paintExportSheetContent (juce::Graphics& g)
         g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.08f));
         g.drawText (k, Lang::takeStart (r, 76), Lang::start());
         g.setColour (vc);
-        g.setFont (ZatiColours::monoFont (Metrics::fValue, true));
-        g.drawText (v, r, Lang::start());
+        const auto fv = ZatiColours::monoFont (Metrics::fValue, true);
+        const auto cabe = ZatiColours::loQueCabe (fv, v, (float) r.getWidth());
+        g.setFont (ZatiColours::encajada (fv, cabe, (float) r.getWidth()));
+        g.drawText (cabe, r, Lang::start());
     };
 
     line (T ("fuente"), exportSourceLabel(), ZatiColours::ink);
@@ -1894,7 +1904,7 @@ void MainComponent::paintMidiPage (juce::Graphics& g, juce::Rectangle<int> area)
 //  EL CHIP DE UN CANAL: su icono -de la tabla o dibujado- o su numero.
 void MainComponent::pintaChipCanal (juce::Graphics& g, int c, juce::Rectangle<int> chip, bool lleno)
 {
-    const auto frag = Zati::colour (c);
+    const auto frag = ZatiColours::conRotulo (Zati::colour (c));
     g.setColour (lleno ? frag : ZatiColours::markOn (ZatiColours::chassisTop, 0.20f));
     g.fillRect (chip);
     const auto tinta = lleno ? ZatiColours::textOn (frag)
@@ -1938,19 +1948,22 @@ void MainComponent::pintaRotuloCanal (juce::Graphics& g, int c, juce::Rectangle<
     }
 
     const auto fila = r.reduced (0, Metrics::aireTapaDensa);
-    const auto chip = juce::Rectangle<int> (r.getX() + 4, fila.getY() + 4, 22, juce::jmax (8, fila.getHeight() - 8));
+    const int  aireChip = fila.getHeight() >= 24 ? 4 : 1;      // como en la fila de un pad
+    const bool estrecha = r.getWidth() < 76;
+    const auto chip = juce::Rectangle<int> (r.getX() + (estrecha ? 2 : 4), fila.getY() + aireChip,
+                                            estrecha ? 19 : 22, juce::jmax (8, fila.getHeight() - 2 * aireChip));
     pintaChipCanal (g, c, chip, has);
 
     const auto& nombre = canNombre[(size_t) c];
     g.setColour (has || nombre.isNotEmpty() ? ZatiColours::ink.withAlpha (0.8f) : ZatiColours::inkDim.withAlpha (0.5f));
-    g.setFont (ZatiColours::monoFont (Metrics::fMeta));
-    const int nameX = chip.getRight() + 6;
-    g.drawText (nombre.isNotEmpty() ? nombre
-                                    : engine.recibeEnvios (c) ? T ("RETORNO")   // efectos#rutas: a quien le mandan hace de retorno
-                                    : has ? padsTexto (cuenta)
-                                          : juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x94")),
-                nameX, fila.getY(), juce::jmax (24, r.getRight() - nameX), fila.getHeight(),
-                Lang::start(), true);
+    const int nameX = chip.getRight() + (estrecha ? 5 : 6);
+    const auto dice = nombre.isNotEmpty() ? nombre
+                                          : engine.recibeEnvios (c) ? T ("RETORNO")   // efectos#rutas: a quien le mandan hace de retorno
+                                          : has ? padsTexto (cuenta)
+                                                : juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x94"));
+    const int ancho = juce::jmax (24, r.getRight() - nameX);
+    g.setFont (ZatiColours::encajada (ZatiColours::monoFont (Metrics::fMeta), dice, (float) ancho));
+    g.drawText (dice, nameX, fila.getY(), ancho, fila.getHeight(), Lang::start(), true);
 }
 
 //  LA FICHA DEL CANAL: el titulo, que dice que canal se esta cambiando.
@@ -2053,10 +2066,14 @@ void MainComponent::paintMixRows (juce::Graphics& g)
     {
         if (mixFaders[i] == nullptr) continue;
         const auto fr = mixFaders[i]->getBounds();
-        const auto frag = Zati::colour (padZati[(size_t) i]);
+        const auto frag = ZatiColours::conRotulo (Zati::colour (padZati[(size_t) i]));
         const bool has = padHasSample[(size_t) i];
 
-        auto chip = juce::Rectangle<int> (mixRowX[(size_t) i] + 4, fr.getY() + 4, 22, fr.getHeight() - 8);
+        //  En la fila baja el chip es la fila entera: con el aire de la alta le quedaban ocho pixeles a una cifra de quince.
+        const int aireChip = fr.getHeight() >= 24 ? 4 : 0;
+        const bool estrecha = fr.getX() - mixRowX[(size_t) i] < 76;
+        auto chip = juce::Rectangle<int> (mixRowX[(size_t) i] + (estrecha ? 2 : 4), fr.getY() + aireChip,
+                                          estrecha ? 19 : 22, fr.getHeight() - 2 * aireChip);
         //  El chip de un canal sin sonido: marca medida contra la tarjeta, no
         //  el borde de la placa de pads - que en carcasa oscura sale mas claro
         //  que el fondo y hace que un canal vacio destaque mas que uno cargado.
@@ -2068,15 +2085,15 @@ void MainComponent::paintMixRows (juce::Graphics& g)
         g.drawText (juce::String (i + 1).paddedLeft ('0', 2), chip, juce::Justification::centred);
 
         g.setColour (has ? ZatiColours::ink.withAlpha (0.8f) : ZatiColours::inkDim.withAlpha (0.5f));
-        g.setFont (ZatiColours::monoFont (Metrics::fMeta));
         //  The name gets everything between its colour chip and the fader,
         //  rather than a fixed 40 px that left a gap on one side and cut the
         //  name to eight characters on the other.
-        const int nameX = chip.getRight() + 6;
-        g.drawText (has && padName[(size_t) i].isNotEmpty() ? padName[(size_t) i].toUpperCase()
-                                                            : juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x94")),
-                    nameX, fr.getY(), juce::jmax (24, fr.getX() - 6 - nameX), fr.getHeight(),
-                    Lang::start(), true);
+        const int nameX = chip.getRight() + (estrecha ? 5 : 6);
+        const auto nombre = has && padName[(size_t) i].isNotEmpty() ? padName[(size_t) i].toUpperCase()
+                                                                    : juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x94"));
+        const int anchoNombre = juce::jmax (24, fr.getX() - (estrecha ? 3 : 6) - nameX);
+        g.setFont (ZatiColours::encajada (ZatiColours::monoFont (Metrics::fMeta), nombre, (float) anchoNombre));
+        g.drawText (nombre, nameX, fr.getY(), anchoNombre, fr.getHeight(), Lang::start(), true);
     }
 }
 
@@ -2111,7 +2128,7 @@ void MainComponent::paintMixSheetContent (juce::Graphics& g)
         const auto caja = dejaSitio (centraEnRenglon (mixSheet.sheetBounds
                                          .reduced (Metrics::margenFichaX, Metrics::margenFichaY)
                                          .removeFromTop (Metrics::bandaTitulo)),
-                                     { &mixCloseButton, &mixVistaBtn });
+                                     { &mixCloseButton, &mixPadsBtn, &mixVistaBtn });
         //  Y EN CANALES, CUANTOS PADS NO ESTAN EN NINGUNA TIRA.
         //
         //  La tira ya dice lo suyo -la cuenta de los que le entran, o una raya
@@ -2321,7 +2338,7 @@ void MainComponent::paintPresetContent (juce::Graphics& g)
     g.setColour (ZatiColours::ink.withAlpha (0.9f));
     g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.14f));
     pintaTitulo (g, titulo,
-                 juce::String (fxDefs[presetEditado].name) + "  " + dot + "  "
+                 T (nombreLargoFx (presetEditado)) + "  " + dot + "  "
                    + fxPresetNombre (presetEditado),
                  "titulo", true);
 }
@@ -2431,11 +2448,16 @@ void MainComponent::paintPadSheetContent (juce::Graphics& g)
     //  Ellipsised rather than squeezed: a name long enough to need shrinking
     //  is long enough that shrinking will not save it, and a sentence cut off
     //  mid-letter reads as a bug where "..." reads as a long name.
-    pintaTitulo (g, padTitleRow,
-                 //  «PAD» sin el numero: lo lleva la tapa del selector de al lado,
-                 //  y el renglon decia «PAD 64 · ARP» y luego «64».
-                 T ("PAD")
-                + (padName[(size_t) sp].isNotEmpty() ? "  " + dot + "  " + padName[(size_t) sp].toUpperCase() : juce::String()), "titulo", true);
+    //  «PAD» sin el numero: lo lleva la tapa del selector de al lado, y el
+    //  renglon decia «PAD 64 · ARP» y luego «64». Y donde no caben los dos
+    //  manda el nombre, que es lo que no dice nadie mas en la fila.
+    {
+        const auto nombre = padName[(size_t) sp].toUpperCase();
+        const auto entero = T ("PAD") + (nombre.isNotEmpty() ? "  " + dot + "  " + nombre : juce::String());
+        const bool caben  = nombre.isEmpty()
+                              || juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), entero) <= (float) padTitleRow.getWidth();
+        pintaTitulo (g, padTitleRow, caben ? entero : nombre, "titulo", true);
+    }
 
     //  ...y los grupos, HUNDIDOS y debajo de todo lo demas. Los titulos de
     //  seccion con su raya ya decian donde empieza cada bloque y no donde
@@ -3678,13 +3700,17 @@ void MainComponent::paintXySheetContent (juce::Graphics& g)
         int entran = 0;
         for (int i = 0; i < kNumPads; ++i)
             if (padHasSample[(size_t) i] && engine.getPadCanal (i) == canalActual) ++entran;
-        pintaTitulo (g, row,
-                 hayQueTocar
-                   ? T ("XY") + "  " + dot + "  " + juce::String (fxDefs[xyFx].name)
-                       + "  " + dot + "  " + (! fxEncendido (xyFx) ? T ("EN ESPERA")
-                                                   : entran > 0       ? T ("SUENA")
-                                                                      : T ("%1 PADS", "0"))
-                   : T ("XY") + "  " + dot + "  " + T ("PON UN EFECTO"), "titulo", true);
+        const auto punto = "  " + juce::String (dot) + "  ";
+        const auto dice  = hayQueTocar ? T (nombreLargoFx (xyFx))
+                                           + punto + (! fxEncendido (xyFx) ? T ("EN ESPERA")
+                                                          : entran > 0       ? T ("SUENA")
+                                                                             : T ("%1 PADS", "0"))
+                                       : T ("PON UN EFECTO");
+        //  LO QUE CABE ENTERO, y no el largo cortado: en 280 decia «XY . PON ...».
+        juce::String titulo = T ("XY");
+        for (const auto& t : { T ("XY") + punto + dice, dice, hayQueTocar ? T (nombreLargoFx (xyFx)) : T ("XY") })
+            if (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), t) <= (float) row.getWidth()) { titulo = t; break; }
+        pintaTitulo (g, row, titulo, "titulo", true);
     }
 
     g.setColour (ZatiColours::inkDim);
@@ -3694,7 +3720,7 @@ void MainComponent::paintXySheetContent (juce::Graphics& g)
         //  al soltar» describe algo que no va a pasar. Se dice como se llega a
         //  que pase, que es lo que hace falta en esa pantalla.
         const auto ayuda = ! fxEstaPuesto (xyFx)
-                             ? T ("toca una ranura de la cara para poner uno")
+                             ? T ("toca un + para poner uno")
                              : xyLatch ? T ("se queda donde lo dejes")
                                        : T ("entra al tocar y sale al soltar");
         //  Y en la banda que el maquetado le reservo DEBAJO del renglon del

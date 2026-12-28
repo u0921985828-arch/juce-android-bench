@@ -157,11 +157,11 @@ namespace ZatiColours
             //  by accident, with near-black ink on it.
             { 0xfff5eedc, 0xffede5d0, 0xffe2d8c0,
               0xffeee9dc, 0xfffffdf7, 0xffc7bfac,
-              0xffded7c6, 0xffcfc7b4, 0xffb3ab98,
+              0xfffcf8ee, 0xffe6dfcd, 0xffb3ab98,
               0xffb3aa93, 0xff8f8774,
-              0xff26221b, 0xff6b6355, 0xfff4efe3, 0xfffffdf7,
+              0xff26221b, 0xff463f34, 0xfff4efe3, 0xfffffdf7,
               0xffded7c6, 0xffe9e3d4, 0xffcdc5b2,
-              0xff14120f, 0xffece7d9, 0xff8b8375,
+              0xff14120f, 0xffece7d9, 0xffb8b09e,
               0xff26221b, 0xff4a4438, 0xff14120e },
 
             //  GRAFITO — the same machine cast in graphite instead of printed
@@ -173,11 +173,11 @@ namespace ZatiColours
             //  the tone rule survives, it just points the other way.
             { 0xff222120, 0xff1a1a19, 0xff131313,
               0xff262421, 0xff35322d, 0xff0f0e0d,
-              0xff302d29, 0xff3d3934, 0xff4a4640,
+              0xff37332f, 0xff45403a, 0xff4a4640,
               0xff383430, 0xff4d4842,
-              0xffe8e3d7, 0xff9a9384, 0xff1b1a17, 0xfff4efe3,
+              0xffece7dc, 0xffc2bbac, 0xff1b1a17, 0xfff4efe3,
               0xff302d29, 0xff2a2724, 0xff45403a,
-              0xff0c0b0a, 0xffe8e3d7, 0xff8b8375,
+              0xff0c0b0a, 0xffe8e3d7, 0xffb8b09e,
               0xffe8e3d7, 0xfffffdf7, 0xffbdb7a8 },
 
             //  ACERO — brushed steel, cool where the other two are warm. A
@@ -186,11 +186,11 @@ namespace ZatiColours
             //  the panel reads as machined rather than printed.
             { 0xffeef0f2, 0xffe2e5e9, 0xffd2d6db,
               0xffe8ebee, 0xfffbfcfd, 0xffb4bac1,
-              0xffd6dae0, 0xffc6cbd2, 0xffa3a9b1,
+              0xfffbfcfd, 0xffdfe3e8, 0xffa3a9b1,
               0xffa8aeb6, 0xff868c94,
-              0xff1e2328, 0xff5c646d, 0xffeef0f2, 0xffffffff,
+              0xff1e2328, 0xff353c44, 0xffeef0f2, 0xffffffff,
               0xffd6dae0, 0xffe0e4e8, 0xffbcc2ca,
-              0xff10141a, 0xffe4e9ee, 0xff828b95,
+              0xff10141a, 0xffe4e9ee, 0xffb0b9c3,
               0xff1e2328, 0xff3d454e, 0xff11151a },
             //  LACA — the one that breaks the rule, on purpose and once.
             //
@@ -207,8 +207,8 @@ namespace ZatiColours
             //  one pairing that makes a lit key unmistakable here: on the
             //  other three a pressed cap is a step of TONE, and on a coloured
             //  body tone alone is not enough to carry it.
-            { 0xff1a4b52, 0xff133a40, 0xff0d2d33,
-              0xff1a4247, 0xff2a5b61, 0xff081f22,
+            { 0xff143c43, 0xff0e2f35, 0xff0a2429,
+              0xff153a40, 0xff265158, 0xff061a1d,
               //  La tapa, un paso mas clara que el cuerpo. A 0xff235055 el
               //  contraste contra la tarjeta era 1.10 a 1 - por debajo de lo
               //  que el ojo separa como dos superficies - asi que una ficha
@@ -219,11 +219,11 @@ namespace ZatiColours
               //  desde 4.40 pero sigue siendo un salto claro, y ademas aqui el
               //  encendido es ambar CALIDO contra petroleo FRIO, y esa parte
               //  no la mide un ratio de luminancia.
-              0xff33666f, 0xff3d7580, 0xff4d8a95,
+              0xff28565f, 0xff32656f, 0xff4d8a95,
               0xff11201f, 0xff2a4a48,
-              0xfff2e8d5, 0xffa0bbb9, 0xff0d2d33, 0xfffffdf7,
+              0xfff8f0df, 0xffc4d9d7, 0xff0a2429, 0xfffffdf7,
               0xff1c2b2b, 0xff172525, 0xff35514f,
-              0xff08191c, 0xffe9f2ee, 0xff7fa39f,
+              0xff08191c, 0xffe9f2ee, 0xffa3c0bc,
               //  EL AMBAR, CON EL CROMA MEDIDO CONTRA LOS ZATIS.
               //
               //  Estaba en 0xfff0a830, o sea C* 69.7 - por encima del rojo,
@@ -273,7 +273,7 @@ namespace ZatiColours
     //  Raised from 0xff5c5c56: that was 2.83:1 on the LCD, below the 4.5
     //  minimum, and it carries real information (ruler, cut lines, fragment
     //  numbers, empty-state text), not decoration. Now 5.48:1.
-    inline juce::Colour lcdDim     { 0xff8b8375 };
+    inline juce::Colour lcdDim     { 0xffb8b09e };
 
     // --- Pads (neutral when empty; a loaded pad wears its zati colour) ---
     inline juce::Colour padTop     { 0xffded7c6 };
@@ -484,9 +484,15 @@ namespace ZatiColours
     {
         return juce::Font (juce::FontOptions (bold ? oswaldBold() : oswaldMedium()).withHeight (h * escalaTexto.load()));   // estabilidad#17
     }
+    //  LA LETRA MAS PEQUENA DE LA CASA: una mayuscula de 8 px, que son 11 sp de Roboto. La mide `Tests/legible.py`.
+    inline constexpr float kLetraMin = 14.7f;
+
     // Monospaced UI/LCD face (JetBrains Mono).
+    //  POR DEBAJO DE 14.5 LA MONO NO SE LEE -a 11 la mayuscula mide 6 px y un 8 es un 0- y ahi manda la condensada: a
+    //  igual ancho es un 45 % mas alta, asi que crece un 25 % y aun sobra sitio.
     inline juce::Font monoFont (float h, bool bold = false)
     {
+        if (h < 14.5f) return displayFont (juce::jmax (kLetraMin, h * 1.25f), bold);
         return juce::Font (juce::FontOptions (bold ? monoBold() : monoRegular()).withHeight (h * escalaTexto.load()));   // estabilidad#17
     }
 
@@ -516,9 +522,31 @@ namespace ZatiColours
         //  pad came out as three loose letters, which is not a spaced word, it
         //  is a different thing that does not read.
         if (Lang::isRightToLeft (Lang::current()))
-            return displayFont (h + labelExtra, true);
+            return displayFont (juce::jmax (kLetraMin, h + labelExtra), true);
 
-        return displayFont (h + labelExtra, true).withExtraKerningFactor (tracking);
+        return displayFont (juce::jmax (kLetraMin, h + labelExtra), true).withExtraKerningFactor (tracking);
+    }
+
+    //  LOS TROZOS DE UN TITULO QUE CABEN ENTEROS: «RACK . CANAL 1» y no «RACK . CANAL 1 . 0 PA...».
+    inline juce::String loQueCabe (const juce::Font& f, juce::String t, float ancho)
+    {
+        while (juce::GlyphArrangement::getStringWidth (f, t) > ancho)
+        {
+            const int corte = t.lastIndexOfChar ((juce::juce_wchar) 0x00B7);
+            if (corte <= 0) break;
+            t = t.substring (0, corte).trimEnd();
+        }
+        return t;
+    }
+
+    //  UN NOMBRE CORTO SE LEE ENTERO ANTES QUE CORTADO: primero cede el espaciado y luego, hasta un quinto, el ancho.
+    //  La altura no se toca. En 280 de ancho SPLASH salia «SPLA...» y SNARE «SNA...».
+    inline juce::Font encajada (juce::Font f, const juce::String& t, float ancho)
+    {
+        if (juce::GlyphArrangement::getStringWidth (f, t) <= ancho) return f;
+        f = f.withExtraKerningFactor (0.0f);
+        const float w = juce::GlyphArrangement::getStringWidth (f, t);
+        return w <= ancho ? f : f.withHorizontalScale (juce::jmax (0.8f, (ancho - 0.5f) / w));
     }
 }
 
@@ -548,6 +576,7 @@ namespace Metrics
     //  phone; this is a phone. Where sixteen of something have to fit at
     //  once the card grows instead of the rows shrinking.
     static constexpr int hit = 40;
+    static constexpr int filaPie = 52;   // una tapa con su dibujo y su nombre debajo: 39 de plastico
     static constexpr int dedoPrincipal = 44;   // visual#5: pestanas, transporte y switches de la mesa donde caben
 
     // ------------------------------------------------------------------
@@ -1065,7 +1094,7 @@ namespace Metrics
     static constexpr float radio     = 3.0f;   // una tarjeta, un plato, una tapa
     static constexpr float radioChip = 2.0f;   // la chapa de una cifra, una celda
 
-    static constexpr float panelHondura = 0.16f;
+    static constexpr float panelHondura = 0.10f;
 
     //  ...y EL BORDE. Un panel relleno y nada mas se lee como una mancha; con
     //  un filo de un pixel se lee como una placa, que es lo que es. Va en la
@@ -1104,7 +1133,7 @@ namespace Metrics
     //  sobre la tapa mas pequena que se puede tocar: ver iconoLado. Lo que
     //  gobierna es la misma idea -un dibujo pesa lo mismo que su palabra- y lo
     //  que cambia es que la respuesta ya no depende de en que fila caiga.
-    static constexpr float iconoPorLetra = 1.45f;
+    static constexpr float iconoPorLetra = 1.07f;
 
     //  LA PESTANA DE UNA FICHA TAMBIEN SE TOCA.
     //
@@ -1192,6 +1221,9 @@ namespace ZatiColours
     //  measuring, not by assuming. This is the only test that survives a skin.
     inline juce::Colour textOn (juce::Colour surface);
 
+    //  WCAG: AA en letra corriente (y AAA en la grande), y AAA.
+    inline constexpr float kAA = 4.5f, kAAA = 7.0f;
+
     //  The legible one of two candidates against a background.
     inline juce::Colour bestOn (juce::Colour bg, juce::Colour a, juce::Colour b)
     {
@@ -1202,8 +1234,24 @@ namespace ZatiColours
     {
         //  Si ninguna tinta llega a AA -el rojo de grabar-, blanco o negro (accesibilidad#13).
         const auto c = bestOn (surface, ink, inkLight);
-        return contrastRatio (c, surface) >= 4.5f ? c : bestOn (surface, juce::Colours::white, juce::Colours::black);
+        return contrastRatio (c, surface) >= kAA ? c : bestOn (surface, juce::Colours::white, juce::Colours::black);
     }
+
+    //  LA SUPERFICIE SE APARTA DE SU TINTA hasta que el rotulo pasa. Un color que manda la casa -un zati, el rojo de
+    //  grabar- no siempre deja sitio para 7 a 1: se corre lo justo hacia el lado contrario y sigue siendo ese color.
+    inline juce::Colour aparta (juce::Colour superficie, juce::Colour tinta, float pide = kAAA)
+    {
+        const auto hacia = contrastRatio (tinta, juce::Colours::black) > contrastRatio (tinta, juce::Colours::white)
+                             ? juce::Colours::black : juce::Colours::white;
+        for (float k = 0.0f; k < 1.0f; k += 0.02f)
+        {
+            const auto c = superficie.interpolatedWith (hacia, k);
+            if (contrastRatio (tinta, c) >= pide + 0.05f) return c;
+        }
+        return hacia;
+    }
+    //  Un zati que lleva un rotulo encima.
+    inline juce::Colour conRotulo (juce::Colour c) { return aparta (c, textOn (c)); }
 
     //  HUNDIR UNA SUPERFICIE. Estructura, no tinta.
     //
@@ -1255,9 +1303,9 @@ namespace ZatiColours
     //  agrupaban nada.
     inline juce::Colour groupOn (juce::Colour surface, float depth)
     {
-        const auto target = surface.getPerceivedBrightness() < 0.5f
-                              ? juce::Colours::white : juce::Colours::black;
-        return target.withAlpha (depth);
+        //  SIEMPRE HACIA ABAJO, y mas hondo en las oscuras: un panel que aclara se come la tapa que lleva encima (LACA
+        //  se quedaba en 1.1 a 1) y a su rotulo, que daba 3.2. Hundido, la tapa sale y el rotulo pasa de 7.
+        return juce::Colours::black.withAlpha (surface.getPerceivedBrightness() < 0.5f ? depth * 4.0f : depth);
     }
 
     //  ...y una MARCA neutra sobre una superficie si es tinta, asi que se mide
@@ -1606,8 +1654,9 @@ public:
         //  pico en una celda de 34- la L quedaba a dos pixeles del circulo y
         //  la R a uno, porque el pixel que la R empezaba a medias ya es tinta
         //  (medido en 393x851 antes de esto: 2 y 1).
-        b.wL    = (int) std::ceil (b.tL.getWidth());
-        b.wR    = (int) std::ceil (b.tR.getWidth());
+        //  Menos de un cuarto de pixel no se ve, y reservarlo era un hueco de cinco entre cuatro de cuatro.
+        b.wL    = (int) std::ceil (b.tL.getWidth() - 0.25f);
+        b.wR    = (int) std::ceil (b.tR.getWidth() - 0.25f);
         b.ancho = b.wL + b.aire + (int) (b.R * 2.0f) + b.aire + b.wR;
         return b;
     }
@@ -1754,7 +1803,7 @@ public:
 
             //  La L a la izquierda del dial y la R a la derecha, cada una a
             //  `aire` del circulo y con su tinta centrada en el centro del dial.
-            g.setColour (ZatiColours::ink.withAlpha (0.6f));
+            g.setColour (ZatiColours::inkDim);
             g.fillPath (bl.pL, juce::AffineTransform::translation ((x0 + (float) bl.wL) - bl.tL.getRight(),
                                                                    cy - bl.tL.getCentreY()));
             g.fillPath (bl.pR, juce::AffineTransform::translation ((cx + R + (float) bl.aire) - bl.tR.getX(),
@@ -2120,9 +2169,11 @@ public:
     juce::Button* createSliderButton (juce::Slider&, bool isIncrement) override
     {
         auto* b = new juce::TextButton (isIncrement ? "+" : "-", juce::String());
-        b->setColour (juce::TextButton::buttonColourId,  ZatiColours::screenBg);
-        b->setColour (juce::TextButton::textColourOffId, ZatiColours::lcdFg);
-        b->setColour (juce::TextButton::textColourOnId,  ZatiColours::lcdFg);
+        //  Una tapa como las demas: del negro de la pantalla se leian como dos huecos.
+        b->setColour (juce::TextButton::buttonColourId,  ZatiColours::key);
+        b->setColour (juce::TextButton::textColourOffId, ZatiColours::textOn (ZatiColours::key));
+        b->setColour (juce::TextButton::textColourOnId,  ZatiColours::textOn (ZatiColours::key));
+        b->getProperties().set ("deSlider", 1);   // applySkin las vuelve a vestir: no pasan por styleButton
         return b;
     }
 
@@ -2191,9 +2242,12 @@ public:
     //  a proposito y con su medida al lado: igualarlo salio PEOR.
     static juce::Font letraDeTapa (float altoTapa)
     {
-        return ZatiColours::monoFont (juce::jlimit (10.0f, 14.5f, altoTapa * 0.38f), true)
-                 .withExtraKerningFactor (0.06f);
+        const auto f = ZatiColours::displayFont (juce::jlimit (ZatiColours::kLetraMin, 18.5f, altoTapa * 0.56f), false);
+        return Lang::isRightToLeft (Lang::current()) ? f : f.withExtraKerningFactor (0.05f);
     }
+
+    //  Con la que se presupuesta una FILA de tapas antes de saber su alto: la de una tapa de 28.
+    static juce::Font letraDeFila() { return letraDeTapa (28.0f); }
 
     //  UN SOLO LADO DE ICONO EN TODA LA APP.
     //
@@ -2234,6 +2288,8 @@ public:
     struct Reparto
     {
         juce::Rectangle<int> icono, texto;
+        //  EL NOMBRE DEBAJO DEL DIBUJO, en una fila de `Metrics::filaPie`: un icono solo hay que aprenderselo.
+        juce::Rectangle<int> pie;
         //  LA COLA: la banda de abajo de la tapa que NO es del rotulo.
         //
         //  La pide la ficha de presets, donde cada celda dice dos cosas —el
@@ -2277,6 +2333,9 @@ public:
         return juce::jmax (Metrics::hit, w);
     }
 
+    static constexpr int kPieAlto = 13;
+    static juce::Font letraDePie() { return ZatiColours::displayFont (ZatiColours::kLetraMin, false); }
+
     static Reparto reparteTapa (const juce::TextButton& b)
     {
         Reparto r;
@@ -2306,6 +2365,9 @@ public:
         if (const int cola = (int) b.getProperties().getWithDefault ("cola", 0); cola > 0)
             r.cola = r.texto.removeFromBottom (juce::jmin (cola, r.texto.getHeight()));
         r.fuente = cabeEn (r.fuente, texto, r.texto.getWidth());
+        //  El espaciado es adorno: cede antes de que la palabra se apriete.
+        if (juce::GlyphArrangement::getStringWidth (r.fuente, texto) > (float) r.texto.getWidth())
+            r.fuente = r.fuente.withExtraKerningFactor (0.0f);
 
         const auto id = (Iconos::Id) (int) b.getProperties().getWithDefault ("icono", 0);
         if (id == Iconos::Id::ninguno || id == Iconos::Id::kNum) return r;
@@ -2314,7 +2376,8 @@ public:
         //  lleva: una barra con cinco iconos y un hueco se lee como una tapa
         //  rota, no como una que no tenia sitio. Lo decide layoutModuleBar,
         //  que es quien sabe cuales son hermanas.
-        if ((int) b.getProperties().getWithDefault ("sinIcono", 0) != 0) return r;
+        //  Y SIN ROTULO EL DIBUJO SE QUEDA: en arabe y a 280 tres herramientas del arreglo salian en blanco.
+        if ((int) b.getProperties().getWithDefault ("sinIcono", 0) != 0 && texto.isNotEmpty()) return r;
         //  Y NO HAY VUELTA A ESTO POR EL OTRO LADO.
         //
         //  Hubo un "soloIcono" que hacia justo lo contrario -quedarse con el
@@ -2352,7 +2415,14 @@ public:
         if (texto.isEmpty())
         {
             r.id = id;
-            r.icono = r.texto.withSizeKeepingCentre (lado0, lado0);
+            if (b.getProperties().contains ("pie") && r.texto.getHeight() >= lado0 + kPieAlto + (int) kCapLift)
+            {
+                auto caja = r.texto.withTrimmedBottom ((int) kCapLift);
+                r.pie    = caja.removeFromBottom (kPieAlto).expanded (Metrics::margenTapa - 1, 0);
+                r.icono  = caja.withSizeKeepingCentre (lado0, lado0);
+                r.fuente = letraDePie();
+            }
+            else r.icono = r.texto.withSizeKeepingCentre (lado0, lado0);
             r.texto = {};
             return r;
         }
@@ -2431,6 +2501,13 @@ public:
     }
 
     //  LA TAPA APAGADA, en un sitio: la pinta el fondo y la mide el rotulo.
+    //  CON QUE TINTA SE ESCRIBE UNA TAPA de este color. La saben los dos: quien pinta la tapa y quien pinta el rotulo.
+    static juce::Colour tintaDeTapa (const juce::Button& b, juce::Colour tapa)
+    {
+        const auto col = b.findColour (b.getToggleState() ? juce::TextButton::textColourOnId : juce::TextButton::textColourOffId);
+        return ZatiColours::contrastRatio (col, tapa) < ZatiColours::kAA ? ZatiColours::textOn (tapa) : col;
+    }
+
     static juce::Colour tapaInerte (juce::Colour c)
     {
         return c.withSaturation (c.getSaturation() * 0.25f).interpolatedWith (ZatiColours::chassis, 0.55f);
@@ -2506,6 +2583,8 @@ public:
 
         auto base = backgroundColour;
         if (over && ! down) base = base.brighter (0.05f);
+        if (b.isEnabled() && b.getButtonText().isNotEmpty())
+            base = ZatiColours::aparta (base, tintaDeTapa (b, backgroundColour));
         // A disabled cap reads as inert: desaturated and washed toward the face.
         if (! b.isEnabled())
             base = tapaInerte (base);
@@ -2709,22 +2788,30 @@ public:
         //  blanco del rojo de CORTAR quedaba sobre rosa palo (visual#29).
         if (! b.isEnabled()) cap = tapaInerte (cap);
 
-        if (std::abs (cap.getPerceivedBrightness() - col.getPerceivedBrightness()) < 0.30f)
-            col = ZatiColours::textOn (cap);
+        col = tintaDeTapa (b, cap);
 
         const float peso = b.isEnabled() ? 1.0f : kTintaInerte;
         g.setColour (col.withMultipliedAlpha (peso));
 
         //  LA × DE CERRAR SE DIBUJA. Como letra median 3.5 pt en una tapa de
         //  38: la tapa que mas se busca era la mas pequena (visual#13).
-        if (t == Metrics::cruz)
+        //  El menos y el mas, dibujados como la cruz: el signo de la fuente mide 5 px y es lo unico que dice la tapa.
+        if (t == Metrics::cruz || t == "+" || t == "-")
         {
             const auto c = capaDe (b.getLocalBounds().toFloat().reduced (0.5f)).withTrimmedBottom (kCapLift)
                                .translated (0.0f, b.isDown() ? kCapLift : 0.0f).getCentre();
             const float m = 4.5f;
             juce::Path x;
-            x.startNewSubPath (c.x - m, c.y - m); x.lineTo (c.x + m, c.y + m);
-            x.startNewSubPath (c.x + m, c.y - m); x.lineTo (c.x - m, c.y + m);
+            if (t == Metrics::cruz)
+            {
+                x.startNewSubPath (c.x - m, c.y - m); x.lineTo (c.x + m, c.y + m);
+                x.startNewSubPath (c.x + m, c.y - m); x.lineTo (c.x - m, c.y + m);
+            }
+            else
+            {
+                x.startNewSubPath (c.x - m - 1.0f, c.y); x.lineTo (c.x + m + 1.0f, c.y);
+                if (t == "+") { x.startNewSubPath (c.x, c.y - m - 1.0f); x.lineTo (c.x, c.y + m + 1.0f); }
+            }
             g.strokePath (x, juce::PathStrokeType (1.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
             return;
         }
@@ -2743,6 +2830,11 @@ public:
             Iconos::dibuja (g, rep.id, rep.icono.toFloat().translated (0.0f, sube),
                             col.withMultipliedAlpha (peso));
 
+        if (! rep.pie.isEmpty())
+        {
+            g.setColour (col.withMultipliedAlpha (peso));
+            g.drawText (b.getProperties()["pie"].toString(), rep.pie.toFloat().translated (0.0f, sube), juce::Justification::centred, false);
+        }
         if (t.isEmpty()) return;
 
         auto area = b.isDown() ? rep.texto.withTrimmedTop ((int) kCapLift)

@@ -153,40 +153,11 @@ REJILLAS = ("StepGrid", "Playlist", "PianoRoll")
 #  plano: los dieciseis pads, los trece mandos y las seis pestanas salian
 #  iguales, o sea la lista de numeros otra vez pero en colores. Un plano se
 #  lee como la pagina o no sirve para decidir nada sobre la pagina.
-CARCASAS = {
-  0: dict (nombre="PAPEL", top="#f4efe3", mid="#ece6d8", bot="#e0d9c8",
-           panel="#eee9dc", panelHi="#fffdf7", panelLo="#c7bfac",
-           key="#ded7c6", keyLit="#cfc7b4", screw="#b3ab98",
-           plate="#b3aa93", plateEdge="#8f8774",
-           ink="#26221b", inkDim="#6b6355", inkLight="#f4efe3", white="#fffdf7",
-           padTop="#ded7c6", padBg2="#e9e3d4", padBorder="#cdc5b2",
-           lcd="#14120f", lcdFg="#ece7d9", lcdDim="#8b8375",
-           accent="#26221b", accentBright="#4a4438", accentDim="#14120e"),
-  1: dict (nombre="GRAFITO", top="#23211e", mid="#1b1a17", bot="#141311",
-           panel="#262421", panelHi="#35322d", panelLo="#0f0e0d",
-           key="#302d29", keyLit="#3d3934", screw="#4a4640",
-           plate="#383430", plateEdge="#4d4842",
-           ink="#e8e3d7", inkDim="#9a9384", inkLight="#1b1a17", white="#f4efe3",
-           padTop="#302d29", padBg2="#2a2724", padBorder="#45403a",
-           lcd="#0c0b0a", lcdFg="#e8e3d7", lcdDim="#8b8375",
-           accent="#e8e3d7", accentBright="#fffdf7", accentDim="#bdb7a8"),
-  2: dict (nombre="ACERO", top="#eef0f2", mid="#e2e5e9", bot="#d2d6db",
-           panel="#e8ebee", panelHi="#fbfcfd", panelLo="#b4bac1",
-           key="#d6dae0", keyLit="#c6cbd2", screw="#a3a9b1",
-           plate="#a8aeb6", plateEdge="#868c94",
-           ink="#1e2328", inkDim="#5c646d", inkLight="#eef0f2", white="#ffffff",
-           padTop="#d6dae0", padBg2="#e0e4e8", padBorder="#bcc2ca",
-           lcd="#10141a", lcdFg="#e4e9ee", lcdDim="#828b95",
-           accent="#1e2328", accentBright="#3d454e", accentDim="#11151a"),
-  3: dict (nombre="LACA", top="#1b4a4f", mid="#14393d", bot="#0e2c30",
-           panel="#1a4247", panelHi="#2a5b61", panelLo="#081f22",
-           key="#33666f", keyLit="#3d7580", screw="#4d8a95",
-           plate="#11201f", plateEdge="#2a4a48",
-           ink="#f2e8d5", inkDim="#9ab5b3", inkLight="#0e2c30", white="#fffdf7",
-           padTop="#1c2b2b", padBg2="#172525", padBorder="#35514f",
-           lcd="#08191c", lcdFg="#e9f2ee", lcdDim="#7fa39f",
-           accent="#f0a830", accentBright="#ffc35c", accentDim="#c1811f"),
-}
+#  Y SE LEEN DE LA CABECERA, con el lector de skins.py: aqui habia una copia a
+#  mano de las cuatro y se quedo dos paletas atras sin que fallara nada.
+from skins import parse as _lee, SKINS as _NOMBRES                 # noqa: E402
+CARCASAS = { n: dict ({ k: "#%06x" % (v & 0xffffff) for k, v in d.items() }, nombre=nombre)
+             for n, (nombre, d) in enumerate (zip (_NOMBRES, _lee())) }
 
 #  QUE ES CADA COSA, por su clase de C++: el volcado trae el `path` con el
 #  nombre del tipo, asi que un pad se dibuja como un pad y un mando como un

@@ -775,9 +775,13 @@ public:
         auto nameRow = top2.withTrimmedLeft (12.0f);
         if (infoRight.isNotEmpty())
         {
-            auto rightRow = nameRow.removeFromRight (juce::GlyphArrangement::getStringWidth (infoFont, infoRight) + 8.0f);
+            //  Donde no caben los dos cede la ficha y no el nombre: queda la duracion, que es lo que se mira al recortar.
+            auto ancho = [&infoFont] (const juce::String& t) { return juce::GlyphArrangement::getStringWidth (infoFont, t) + 8.0f; };
+            const auto dato = ancho (infoName) + ancho (infoRight) <= nameRow.getWidth() ? infoRight
+                                : infoRight.fromLastOccurrenceOf (juce::String::charToString ((juce::juce_wchar) 0x00B7), false, false).trim();
+            auto rightRow = nameRow.removeFromRight (ancho (dato));
             g.setColour (lcdDim);
-            g.drawText (Lang::ltr (infoRight), rightRow, juce::Justification::topRight);
+            g.drawText (Lang::ltr (dato), rightRow, juce::Justification::topRight);
         }
 
         g.setColour (lcdFg);
