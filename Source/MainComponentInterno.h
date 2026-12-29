@@ -95,6 +95,9 @@ inline double dbFromGain (float g) noexcept
                          juce::Decibels::gainToDecibels ((double) g, kGainMinDb));
 }
 
+//  Lo que lee TalkBack en una ranura de efecto vacia: con «VACIA» a secas eran seis iguales seguidas y no se sabia de que.
+inline juce::String ranuraVacia (int s) { return T ("EFECTO") + " " + juce::String (s + 1) + ", " + T ("VACIA"); }
+
 //  El rotulo del mando: "-inf dB" abajo del todo, y signo siempre, porque
 //  un "3 dB" sin signo no dice si sube o baja.
 //  Y EL ENVOLTORIO DE DIRECCION AQUI DENTRO, que es donde esta escrito el

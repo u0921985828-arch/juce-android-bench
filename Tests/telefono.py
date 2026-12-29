@@ -7,7 +7,7 @@ La abre, entra en cada ficha tocando su boton por el NOMBRE que lee TalkBack, la
 mata y la reabre, y al final le echa 4000 toques al azar. Falla si se cae, si se cuelga o si un boton no aparece.
 La cuenta que no miente es el PID: si la app muere y el sistema la relanza, el numero cambia.
 """
-import os, re, subprocess, sys, time
+import os, re, subprocess, sys, threading, time
 
 PKG = "com.artifacts.zati"
 APK, OUT = sys.argv[1], sys.argv[2]
@@ -42,14 +42,15 @@ def nodos ():
     for _ in range (3):                               # con el metro en marcha la pantalla no para y el volcado se niega
         sh ("rm -f /sdcard/v.xml; uiautomator dump /sdcard/v.xml", t=40); x = sh ("cat /sdcard/v.xml")
         if "<node" in x: break
-    sal = {}
+    sal = {}; CAJAS.clear()
     for n in re.findall (r"<node [^>]*>", x):
         nom = re.search (r'content-desc="([^"]*)"', n)[1] or re.search (r' text="([^"]*)"', n)[1]
         a, b, c, d = map (int, re.search (r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', n).groups())
-        if nom and c > a and d > b: sal.setdefault (nom.upper(), ((a + c) // 2, (b + d) // 2))
+        if nom and c > a and d > b: CAJAS.setdefault (nom.upper(), (a, b, c, d)); sal.setdefault (nom.upper(), ((a + c) // 2, (b + d) // 2))
     return sal
 
 
+CAJAS = {}                                            # (izquierda, arriba, derecha, abajo) de cada nombre del ultimo volcado
 DONDE = {}                                            # el ultimo sitio de cada nombre: STOP es la tecla de PLAY
 
 
@@ -66,7 +67,10 @@ def toca (*nombres):
 
 def viva (donde, antes):
     p = pid()
-    if p != antes: falla ("%s: la app ha muerto (pid %s -> %s)" % (donde, antes, p or "ninguno"))
+    if p != antes:
+        falla ("%s: la app ha muerto (pid %s -> %s)" % (donde, antes, p or "ninguno"))
+        print ("\n".join ("   por que: " + l.strip()[:260] for l in sh ("dumpsys activity exit-info " + PKG).splitlines()
+                          if re.search (r"reason=|pss=|description=", l))[:1500], flush=True)
     return p
 
 
@@ -90,7 +94,7 @@ def registro (n=40):
     for l in sh ("logcat -d", t=60).splitlines():
         if re.search (r"WindowManager|CoreBackPreview|Monkey|ActivityTaskManager: |ziparchive|ImeTracker|InputManager-JNI|AppsFilter|avc: |TopTaskTracker|"
                       r"AppWidgetService|CarrierSvc|MediaFocusControl", l): continue
-        if re.search (r"am_proc_died|has died|Fatal signal|tombstoned|F DEBUG|FATAL|ANR|Undefined|ndk_translation|berberis|nativebridge|"
+        if re.search (r"am_proc_died|has died|lmkd|lowmemorykiller|Fatal signal|tombstoned|F DEBUG|FATAL|ANR|Undefined|ndk_translation|berberis|nativebridge|"
                       r"AndroidRuntime|JUCE|" + re.escape (PKG), l):
             c = re.sub (r"^\S+ \S+ +\d+ +\d+ ", "", l)[:230]
             if c not in vistos: vistos.append (c)
@@ -107,7 +111,14 @@ if not v: foto ("01-abre-tarde"); falla ("abre y no dibuja nada"); registro (60)
 if "SKIP" in v:                                       # la guia del primer arranque
     toca ("NEXT"); foto ("01-guia"); p = viva ("la guia", p); toca ("SKIP"); foto ("01-sin-guia")
 v = nodos(); print ("TalkBack lee %d nombres:" % len (v), ", ".join (list (v)[:60]))
-if "EMPTY" in v: falla ("recien instalada, TalkBack dice que hay un pad vacio")
+if any (re.match (r"PAD \d+,EMPTY", n) for n in v): falla ("recien instalada, TalkBack dice que hay un pad vacio")
+#  NADA DE LA APP DEBAJO DE LA HORA NI DE LA PILDORA: en Android 14 la cabecera salia tapada y en el 15 no.
+for tipo, choca in (("statusBars", lambda c, f: c[1] < f[3]), ("navigationBars", lambda c, f: c[3] > f[1])):
+    m = re.search (r"type=%s,? frame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]" % tipo, sh ("dumpsys window"))
+    if not m: print ("sin barra que mirar:", tipo); continue
+    f = tuple (map (int, m.groups())); mal = [n for n, c in CAJAS.items() if choca (c, f)]
+    print ("%s en %s, tapa %d nombres" % (tipo, f, len (mal)))
+    if mal: falla ("%s tapa: %s" % (tipo, ", ".join (mal[:6])))
 
 for i, n in enumerate (["PAD", "SEQ", "SONG", "MIX", "XY", "SETUP"]):
     if toca (n):
@@ -130,9 +141,21 @@ sh ("am start -n " + ACT); time.sleep (4); foto ("11-vuelve"); p = viva ("ir a c
 sh ("am force-stop " + PKG); time.sleep (1); abre(); p = pid(); foto ("12-reabre")
 if not p: falla ("no vuelve a arrancar")
 
+cima, sigue = [0], [True]
+
+
+def mide ():
+    while sigue[0]:
+        r = re.search (r"TOTAL PSS:\s+(\d+)|TOTAL\s+(\d+)", sh ("dumpsys meminfo " + PKG))
+        if r: cima[0] = max (cima[0], int (r[1] or r[2]) // 1024)
+        time.sleep (6)
+
+
+reloj = threading.Thread (target=mide, daemon=True); reloj.start()
 m = sh ("monkey -p %s -s 7 --throttle 25 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 "
         "--pct-touch 60 --pct-motion 30 --pct-majornav 5 --pct-nav 5 -v 4000" % PKG, t=300)
-print ("aporreo:", " ".join (re.findall (r"Events injected: \d+|Monkey finished|Monkey aborted.*", m)) or m[-200:]); time.sleep (3); foto ("13-aporreada")
+print ("aporreo:", " ".join (re.findall (r"Events injected: \d+|Monkey finished|Monkey aborted.*", m)) or m[-200:]); sigue[0] = False
+print ("memoria en la cima del aporreo: %d MB; el telefono: %s" % (cima[0], sh ("grep -E 'MemTotal|MemAvailable' /proc/meminfo | tr -s ' \\n' ' '"))); time.sleep (3); foto ("13-aporreada")
 if "CRASH" in m or "NOT RESPONDING" in m: falla ("el aporreo la tumba")
 viva ("4000 toques al azar", p)
 

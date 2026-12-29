@@ -7815,8 +7815,8 @@ void MainComponent::refrescaRanuras()
         b->setToggleState (fx >= 0 && fxEncendido (fx), juce::dontSendNotification);
 
         //  Y EL NOMBRE PARA QUIEN NO VE LA PANTALLA: el rotulo, menos el «+»,
-        //  que no dice nada y se lee «ranura vacia».
-        b->setTitle (fx < 0 ? T ("VACIA") : juce::String());
+        //  que no dice nada: se lee cual es y que esta vacia.
+        b->setTitle (fx < 0 ? ranuraVacia (s) : juce::String());
 
         //  Y EL CANALON DEL RACK, la MISMA ranura y la misma tabla. Eran dos
         //  sitios que decian lo que hay en una ranura y solo uno se
@@ -7855,7 +7855,7 @@ void MainComponent::refrescaRanuras()
             //  donde «REP» ya lo llena- y por eso va aqui y no en el rotulo:
             //  *donde no cabe, no sale*, que es la misma decision que
             //  `reparteTapa` toma con el dibujo.
-            rb->setTitle (fx < 0 ? T ("VACIA")
+            rb->setTitle (fx < 0 ? ranuraVacia (s)
                                  : juce::String (fxDefs[fx].name) + " "
                                    + juce::String::charToString ((juce::juce_wchar) 0x00B7) + " "
                                    + fxPresetNombre (fx));
@@ -7900,7 +7900,7 @@ void MainComponent::refrescaRanuras()
             //  Y EN PALABRAS PARA QUIEN NO VE LA PANTALLA: sin rotulo esta tapa
             //  se anuncia como «boton» seis veces seguidas, que es lo que la
             //  tanda de la feria subio del 18 % al 79 %.
-            m->setTitle (fx < 0 ? T ("VACIA")
+            m->setTitle (fx < 0 ? ranuraVacia (s)
                                 : T (nombreLargoFx (fx)) + " "
                                   + juce::String::charToString ((juce::juce_wchar) 0x00B7) + " "
                                   + T (fxEncendido (fx) ? "ENCENDIDO" : "APAGADO"));
@@ -13233,8 +13233,7 @@ juce::BorderSize<int> MainComponent::margenesDeAhora() const
 //  SI YA CONTESTAN, que es una pregunta distinta de cuanto valen — y es la que
 //  se equivoco primero. En Android «contesta» es «la ventana esta enganchada»:
 //  getRootWindowInsets devuelve nulo antes y el valor de verdad despues, y ese
-//  valor puede ser CERO y ser correcto (cualquier aparato anterior a Android 15
-//  coloca la ventana debajo de las barras). Asi que la condicion no puede ser
+//  valor puede ser CERO y ser correcto (pantalla partida, barras escondidas). Asi que la condicion no puede ser
 //  «los margenes no son cero».
 //
 //  Y por eso el banco tiene que simular el SILENCIO y no un cero: con
@@ -13248,8 +13247,8 @@ bool MainComponent::margenesContestan() const
 
 //  LAS DOS CONDICIONES, y hacen falta las dos. La geometria es definitiva
 //  cuando se ha preguntado por los margenes con la ventana ya enganchada -y no
-//  cuando valen algo distinto de cero, que en un aparato anterior a Android 15
-//  valen cero para siempre y es correcto- y la sesion ha vuelto.
+//  cuando valen algo distinto de cero, que puede no llegar nunca- y la sesion
+//  ha vuelto.
 //
 //  Con el TOPE por encima de las dos: un aparato que no conteste nunca no puede
 //  dejar la portada puesta. Es la hermana de «ningun camino puede dejar la app
@@ -13282,8 +13281,7 @@ void MainComponent::refreshSystemInsets()
 
     const auto now = margenesDeAhora();
     //  Que han CONTESTADO, que es la condicion de verdad: «los margenes no son
-    //  cero» seria falso para siempre en un aparato anterior a Android 15,
-    //  donde el sistema ya coloca la ventana por debajo de las barras.
+    //  cero» seria falso para siempre donde no hay barras encima.
     insetsPreguntados = true;
 
     if (now.getTop()    == systemInsets.getTop()
@@ -20061,7 +20059,7 @@ void MainComponent::refreshRack()
         //  Y EN PALABRAS PARA QUIEN NO VE LA PANTALLA, que es lo que lee
         //  TalkBack y no cuesta un pixel: sin esto la fila se anuncia como
         //  «deslizador» seis veces seguidas.
-        rackSends[s]->setTitle (fx < 0 ? T ("VACIA")
+        rackSends[s]->setTitle (fx < 0 ? ranuraVacia (s)
                                        : juce::String (fxDefs[fx].name) + " "
                                          + juce::String::charToString ((juce::juce_wchar) 0x00B7) + " "
                                          + T (AudioEngine::sustituye (fx) ? "SUSTITUYE" : "SUMA"));

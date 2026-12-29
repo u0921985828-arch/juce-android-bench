@@ -58,10 +58,16 @@ namespace juce
 
 juce::BorderSize<int> SystemInsets::get()
 {
-    //  Antes de Android 15 el sistema coloca la ventana por debajo de las
-    //  barras, asi que no son nuestras para restarlas.
-    if (juce::getAndroidSDKVersion() < 35)
-        return {};
+    //  EN TODOS LOS ANDROID, no solo desde el 15. JUCE 8.0.15 abre su propia
+    //  ventana de borde a borde en cualquier version, y aqui se devolvia cero
+    //  por debajo de la 35: en Android 14 la hora y la bateria caian encima del
+    //  nombre y del proyecto (telefono). Antes de la 30 no existe
+    //  `WindowInsets.getInsets`, y JUCE ya hace la cuenta con la API vieja.
+    if (juce::getAndroidSDKVersion() < 30)
+    {
+        const auto* pantalla = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay();
+        return pantalla != nullptr ? pantalla->safeAreaInsets : juce::BorderSize<int>();
+    }
 
     //  Las CUATRO que se van a llamar, y no tres: ZatiActivity.getWindow se
     //  quedaba fuera de la lista y su resultado se comprobaba mas abajo. Una
