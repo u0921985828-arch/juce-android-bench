@@ -14224,6 +14224,12 @@ void MainComponent::auditFeria()
             if (busyBar.isVisible() && busyBar.getBounds().intersects (f->cabeceraEnVentana())) xTapada = 1;
             f->setVisible (false);
         }
+        //  Ni la guia del primer arranque, en ninguno de sus pasos (telefono).
+        for (int paso = tourDesde; paso <= tourHasta; ++paso)
+        {
+            showTour (paso); colocaBusy();
+            if (busyBar.isVisible() && (busyBar.getBounds().intersects (tourDock) || busyBar.getBounds().intersects (tourBotonera))) xTapada = 1;
+        }
         endBusy(); closeAllSheets(); setBounds (tam); resized();
     }
 

@@ -146,6 +146,9 @@ jobs:
         # unpatched build cannot ship.
         run: python3 ci/patch_juce_oboe.py
 
+      - name: Abrir el audio no pregunta por el MIDI
+        run: python3 ci/patch_juce_midi.py
+
       - name: Build Projucer
         run: |
           cmake -B JUCE/cmake-build -S JUCE -DJUCE_BUILD_EXTRAS=ON -DCMAKE_BUILD_TYPE=Release

@@ -20148,10 +20148,19 @@ void MainComponent::colocaBusy()
     auto r = busyArea;
     bool ficha = false;
     for (auto* c : getChildren())
-        if (dynamic_cast<Sheet*> (c) != nullptr && c->isVisible()) { ficha = true; break; }
-    if (ficha && status.getWidth() >= kAnchoMinBusy)
+        if (c != &tourSheet && dynamic_cast<Sheet*> (c) != nullptr && c->isVisible()) { ficha = true; break; }
+
+    //  telefono: el pie lo tapa la GUIA, que es lo primero que ve quien instala la app, justo mientras se preparan los
+    //  sonidos: la barra caia sobre SALTAR y SIGUIENTE. La guia son dos piezas -tarjeta y botonera-, y si pisan las dos
+    //  casas de la barra se queda pegada a la tarjeta, por el lado de dentro.
+    const bool guia = tourSheet.isVisible();
+    auto pisaGuia = [&] (juce::Rectangle<int> c) { return guia && (tourDock.intersects (c) || tourBotonera.intersects (c)); };
+    if ((ficha || pisaGuia (r)) && status.getWidth() >= kAnchoMinBusy)
         r = status.getBounds().withSizeKeepingCentre (status.getWidth(), busyArea.getHeight())
                   .constrainedWithin (getLocalBounds());
+    if (pisaGuia (r))
+        r.setY (tourDock.getCentreY() > getHeight() / 2 ? tourDock.getY() - Metrics::xs - r.getHeight()
+                                                        : tourDock.getBottom() + Metrics::xs);
     if (busyBar.getBounds() == r) return;
     busyBar.setBounds (r);
     if (tapaCarga.isVisible()) { tapaCarga.hueco = r; tapaCarga.repaint(); }
