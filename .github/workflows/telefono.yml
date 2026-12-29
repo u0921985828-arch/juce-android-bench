@@ -36,6 +36,7 @@ jobs:
         env: { API: "${{ matrix.api }}" }
         run: |
           sudo chmod 666 /dev/kvm
+          export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p "$ANDROID_AVD_HOME"   # avdmanager lo guarda en otro sitio que mira el emulador
           B=$ANDROID_HOME/cmdline-tools/latest/bin
           IMG="system-images;android-$API;google_apis;x86_64"
           (yes || true) | $B/sdkmanager --licenses >/dev/null 2>&1 || true
@@ -43,12 +44,20 @@ jobs:
           echo no | $B/avdmanager create avd -n t -k "$IMG" -d pixel_6 --force >/dev/null
           (nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim \
              -no-snapshot -memory 4096 -cores 4 > emulador.txt 2>&1 &)
-          timeout 60 $ANDROID_HOME/platform-tools/adb wait-for-device
+          timeout 150 $ANDROID_HOME/platform-tools/adb wait-for-device || { tail -30 emulador.txt; exit 1; }
           for i in $(seq 1 120); do
             [ "$($ANDROID_HOME/platform-tools/adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 2; done
       - name: Usarla
         env: { API: "${{ matrix.api }}" }
         run: PATH=$ANDROID_HOME/platform-tools:$PATH timeout 780 python3 Tests/telefono.py Zati-release.apk telefono
+      #  Y LAS FOTOS POR EL REGISTRO, en una lamina: se leen con `gh api .../jobs/ID/logs`, sin pasar por el almacen de GitHub.
+      - name: La lamina
+        if: always()
+        run: |
+          ls telefono/*.png >/dev/null 2>&1 || exit 0
+          .github/actions/preparar/instala.sh imagemagick >/dev/null
+          montage telefono/*.png -resize 400x890 -tile 7x -geometry +4+4 -background white -quality 72 lamina.jpg
+          base64 -w 3000 lamina.jpg | sed 's/^/LAMINA:/'
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         with:
