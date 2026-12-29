@@ -74,6 +74,16 @@ def viva (donde, antes):
     return p
 
 
+def barras ():
+    """NADA DE LA APP DEBAJO DE LA HORA NI DE LA PILDORA: en Android 14 la cabecera salia tapada y en el 15 no."""
+    for tipo, choca in (("statusBars", lambda c, f: c[1] < f[3]), ("navigationBars", lambda c, f: c[3] > f[1])):
+        m = re.search (r"type=%s,? frame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]" % tipo, sh ("dumpsys window"))
+        if not m: print ("sin barra que mirar:", tipo); continue
+        f = tuple (map (int, m.groups())); mal = [n for n, c in CAJAS.items() if c[3] - c[1] < 1000 and choca (c, f)]   # la ventana entera no cuenta
+        print ("   %s en %s, tapa %d nombres" % (tipo, f, len (mal)))
+        if mal: falla ("%s tapa: %s" % (tipo, ", ".join (mal[:6])))
+
+
 print ("android", sh ("getprop ro.build.version.release"), "|", sh ("getprop ro.product.cpu.abilist"),
        "|", sh ("wm size"), sh ("wm density"))
 r = adb ("install", "-g", APK, t=180); print ("instalar:", r.splitlines()[-1])
@@ -103,7 +113,9 @@ def registro (n=40):
 
 print ("arranque en frio: %d ms (traducido: no es el de un telefono)" % abre())
 p = pid()
-if not p: falla ("no arranca")
+if not p:
+    falla ("no arranca"); print ("\n".join (l.strip()[:200] for l in sh ("logcat -d -b events | grep -E 'wm_(relaunch|destroy|create|finish)' | grep -i zati").splitlines()[-8:]))
+    abre(); p = pid()
 foto ("01-abre")
 if not nodos(): time.sleep (20)
 v = nodos()
@@ -112,13 +124,7 @@ if "SKIP" in v:                                       # la guia del primer arran
     toca ("NEXT"); foto ("01-guia"); p = viva ("la guia", p); toca ("SKIP"); foto ("01-sin-guia")
 v = nodos(); print ("TalkBack lee %d nombres:" % len (v), ", ".join (list (v)[:60]))
 if any (re.match (r"PAD \d+,EMPTY", n) for n in v): falla ("recien instalada, TalkBack dice que hay un pad vacio")
-#  NADA DE LA APP DEBAJO DE LA HORA NI DE LA PILDORA: en Android 14 la cabecera salia tapada y en el 15 no.
-for tipo, choca in (("statusBars", lambda c, f: c[1] < f[3]), ("navigationBars", lambda c, f: c[3] > f[1])):
-    m = re.search (r"type=%s,? frame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]" % tipo, sh ("dumpsys window"))
-    if not m: print ("sin barra que mirar:", tipo); continue
-    f = tuple (map (int, m.groups())); mal = [n for n, c in CAJAS.items() if choca (c, f)]
-    print ("%s en %s, tapa %d nombres" % (tipo, f, len (mal)))
-    if mal: falla ("%s tapa: %s" % (tipo, ", ".join (mal[:6])))
+barras()
 
 for i, n in enumerate (["PAD", "SEQ", "SONG", "MIX", "XY", "SETUP"]):
     if toca (n):
@@ -137,6 +143,19 @@ sh ("settings put system user_rotation 0"); time.sleep (4); foto ("10-de-vuelta"
 
 sh ("input keyevent KEYCODE_HOME"); time.sleep (4)
 sh ("am start -n " + ACT); time.sleep (4); foto ("11-vuelve"); p = viva ("ir a casa y volver", p)
+
+#  UN AJUSTE DEL TELEFONO NO CIERRA LA APP. JUCE acaba el proceso cuando Android recrea la actividad, y la recrea con todo
+#  cambio que el manifiesto no declare (`configChanges`): recien encendido, dos Android de tres la cerraron al abrirla.
+BOTONES = "com.android.internal.systemui.navbar.threebutton"
+for i, (que, pon, quita) in enumerate ((
+        ("modo oscuro",    "cmd uimode night yes",                              "cmd uimode night no"),
+        ("letra grande",   "settings put system font_scale 1.3",                "settings put system font_scale 1.0"),
+        ("letra negrita",  "settings put secure font_weight_adjustment 300",    "settings put secure font_weight_adjustment 0"),
+        ("tres botones",   "cmd overlay enable " + BOTONES,                     "cmd overlay disable " + BOTONES))):
+    sh (pon); time.sleep (5); p = viva (que, p)
+    if que == "tres botones": nodos(); foto ("11-botones"); barras()
+    sh (quita); time.sleep (4); p = viva ("quitar " + que, p)
+    if not p or PKG not in sh ("dumpsys activity activities | grep -m1 -E 'ResumedActivity'"): sh ("am start -n " + ACT); time.sleep (8); p = pid()
 
 sh ("am force-stop " + PKG); time.sleep (1); abre(); p = pid(); foto ("12-reabre")
 if not p: falla ("no vuelve a arrancar")
