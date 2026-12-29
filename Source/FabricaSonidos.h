@@ -214,7 +214,7 @@ inline void bCaja (Mesa& m)
     m.aprieta (-10.0f, 3.0f, 3.0f, 80.0f);
     m.satura (1.9f, 0.05f);
 }
-//  Las seis cuadradas de la 808, limitadas en banda.
+//  Las seis cuadradas del cencerro electrico, limitadas en banda.
 inline void seisCuadradas (Mesa& m, float hzBanda, float q, float amp, float tau1, float mez1, float tau2, float escala = 1.0f)
 {
     static constexpr float fr[6] = { 205.3f, 304.4f, 369.6f, 522.7f, 540.0f, 800.0f };

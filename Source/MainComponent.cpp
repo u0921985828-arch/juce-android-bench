@@ -9887,6 +9887,7 @@ void MainComponent::closeAllSheets()
 
     setButton .setToggleState (false, juce::dontSendNotification);
     proyCabBtn.setToggleState (false, juce::dontSendNotification);
+    if (tourSubeCara) resized();   // guia#dieciseis: la cara vuelve a su sitio
     repaint();
 }
 

@@ -502,6 +502,10 @@ void MainComponent::maquetaPresupuesto (Cara& c)
     auto& area = c.area;
     area = safeArea().reduced (ZatiLookAndFeel::kFaceMargin,
                                     ZatiLookAndFeel::kEdgeV);
+    //  guia#dieciseis: el paso que ensena LOS PADS los ensena todos. La botonera de la guia no se mueve de abajo y tapaba
+    //  la fila 01-04, asi que en ese paso la cara acaba encima de ella y lo que cede es la pantalla.
+    tourSubeCara = tourPaso == 1 && tourSheet.isVisible() && area.getHeight() > area.getWidth();
+    if (tourSubeCara) area.removeFromBottom (Metrics::hit);
 
     //  TWO COLUMNS WHEN THE SCREEN IS WIDER THAN IT IS TALL.
     //

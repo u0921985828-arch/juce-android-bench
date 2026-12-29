@@ -4324,6 +4324,7 @@ private:
     mutable juce::TextLayout tourCuerpoL;
     mutable juce::String tourCuerpoClave;
     float tourInterlinea() const;
+    bool tourSubeCara = false;    // guia#dieciseis: el paso de LOS PADS maqueta la cara encima de la botonera
     bool tourLetraBase = false;   // accesibilidad#26: la letra grande no cabe en el muelle
     //  LA LETRA DEL PARRAFO DEL TOUR, en un solo sitio. La escribian dos -quien
     //  mide el alto del muelle y quien lo pinta- y tienen que decir lo MISMO o

@@ -58,7 +58,8 @@ def main():
         if r["espera"] <= 0 or r["antes"] != 0 or abs (r["puesto"] - r["espera"]) > 1e-3 or r["encendido"] != 1:
             malo.append ("en %s tocar AL TEMPO no pone los tiempos de la ventana en el motor: espera %.2f, puso %.2f"
                          % (tam, r["espera"], r["puesto"]))
-        if "TIEMPOS" not in r["texto"] or r["texto_off"] != "AL TEMPO":
+        #  Uno va en singular: el bombo de fabrica dura 0,7 s, que a 120 es UN tiempo.
+        if "TIEMPO" not in r["texto"] or ("TIEMPOS" in r["texto"]) == (r["puesto"] == 1) or r["texto_off"] != "AL TEMPO":
             malo.append ("en %s la tapa no dice los tiempos encendida o AL TEMPO apagada: «%s» / «%s»" % (tam, r["texto"], r["texto_off"]))
         mt = r.get ("mantiene", [-1, -1, -1]); e = r["espera"]   # tempo#doble
         print ("         mantener: %s «%s»" % (mt, r.get ("texto_doble", "")))

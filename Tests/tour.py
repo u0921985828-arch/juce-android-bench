@@ -338,6 +338,10 @@ def anillos (malas):
             if X0 > ox + 2 or X1 < ox + ow - 2 or min (Y1, b) - max (Y0, a) < (0.75 if int (tam.split ("x")[1]) > 480 else 0.6) * (b - a) - 2:
                 malas.append ("%s: el anillo (%d,%d)-(%d,%d) no rodea lo que senala (%d,%d)-(%d,%d)"
                               % (quien, X0, Y0, X1, Y1, ox, a, ox + ow, b))
+            #  LOS PADS son dieciseis y se ven los dieciseis: de pie, la botonera tapaba la fila 01-04.
+            if n == 1 and int (tam.split ("x")[1]) > 480 and (Y0 > oy or Y1 < oy + oh or 0 < d["bar"][1] < oy + oh):
+                malas.append ("%s: el paso de LOS PADS no los ensena todos: anillo %d-%d, pads %d-%d, botonera en %d"
+                              % (quien, Y0, Y1, oy, oy + oh, d["bar"][1]))
             #  Y no parte ninguna tapa, mando ni rotulo de la ficha que se ve.
             guia_ = next ((t["capa"] for t in ds if t.get ("apertura") == "tour"), 99)
             capa = max ([t["capa"] for t in ds if t.get ("kind") == "button" and t["capa"] != guia_], default=0)

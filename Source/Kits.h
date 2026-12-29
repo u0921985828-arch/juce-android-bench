@@ -415,7 +415,7 @@ namespace Kits
     //
     //  Es una funcion PURA de su indice: se llama desde cuatro hebras a la vez.
     //  `estereo` lo decide la gama del aparato, que la conoce la app. Lo que nace
-    //  en un canal -bombos, bajos, la 808- se guarda en uno: un grave que no esta
+    //  en un canal -bombos, bajos, el sub- se guarda en uno: un grave que no esta
     //  clavado en el centro se pierde al sumarse en el altavoz de un telefono.
     inline SampleBuffer::Ptr render (int index, bool estereo = true)
     {
