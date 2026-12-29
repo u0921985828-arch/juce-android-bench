@@ -116,6 +116,16 @@ def botones (que):
     print ("   %s: el mas claro, %d de 255" % (que, luz)); return luz > 150
 
 
+def porque_oscuros ():
+    """Si es de la app o del Android: lo que ha pedido su ventana, lo que ha entendido la barra, y otra app en modo oscuro."""
+    for l in sh ("dumpsys window windows").splitlines():
+        if re.search (r"Window #.*Window\{|apr=|appearance", l, re.I): print ("   | " + l.strip()[:200])
+    print ("\n".join ("   | " + l.strip()[:200] for l in sh ("dumpsys activity service com.android.systemui", t=90).splitlines()
+                      if re.search (r"[Nn]avigationLight|LightNavigationBar|mAppearance|DarkIntensity|ForScrim|navigationBarMode|mNavigationBarMode", l))[:3000])
+    sh ("cmd uimode night yes"); sh ("am start -a android.settings.SETTINGS"); time.sleep (6); foto ("11-botones-otra"); botones ("los tres botones en Ajustes, en oscuro")
+    sh ("cmd uimode night no"); sh ("am start -n " + ACT); time.sleep (6); botones ("los tres botones, de vuelta de Ajustes")
+
+
 def abre ():
     r = sh ("am start -W -n " + ACT, t=90)
     m = re.search (r"TotalTime: (\d+)", r); time.sleep (10)
@@ -188,7 +198,7 @@ for i, (que, pon, quita) in enumerate ((
     if que == "tres botones": nodos(); foto ("11-botones"); barras(); botones ("los tres botones, al ponerlos")
     if que == "tres botones":                         # y abriendola ya con ellos, que es como los tiene quien los usa
         sh ("am force-stop " + PKG); time.sleep (1); abre(); p = pid(); nodos(); foto ("11-botones-abre"); barras()
-        if not botones ("los tres botones, abriendo con ellos"): falla ("con la carcasa oscura, los botones de Android salen oscuros")
+        if not botones ("los tres botones, abriendo con ellos"): falla ("con la carcasa oscura, los botones de Android salen oscuros"); porque_oscuros()
     sh (quita); time.sleep (4); p = viva ("quitar " + que, p)
     if not p or PKG not in sh ("dumpsys activity activities | grep -m1 -E 'ResumedActivity'"): sh ("am start -n " + ACT); time.sleep (8); p = pid()
 
@@ -206,9 +216,10 @@ def mide ():
 
 
 reloj = threading.Thread (target=mide, daemon=True); reloj.start()
+sh ("cmd statusbar send-disable-flag home recents statusbar-expansion")     # que aporree la app y no la persiana: ahi cambia de usuario
 m = sh ("monkey -p %s -s 7 --throttle 25 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 "
         "--pct-touch 60 --pct-motion 30 --pct-majornav 5 --pct-nav 5 -v 4000" % PKG, t=300)
-print ("aporreo:", " ".join (re.findall (r"Events injected: \d+|Monkey finished|Monkey aborted.*", m)) or m[-200:]); sigue[0] = False
+print ("aporreo:", " ".join (re.findall (r"Events injected: \d+|Monkey finished|Monkey aborted.*", m)) or m[-200:]); sigue[0] = False; sh ("cmd statusbar send-disable-flag none")
 print ("memoria en la cima del aporreo: %d MB; el telefono: %s" % (cima[0], sh ("grep -E 'MemTotal|MemAvailable' /proc/meminfo | tr -s ' \\n' ' '"))); time.sleep (3); foto ("13-aporreada")
 if "CRASH" in m or "NOT RESPONDING" in m: falla ("el aporreo la tumba")
 SALE = True; p = viva ("4000 toques al azar", p)
