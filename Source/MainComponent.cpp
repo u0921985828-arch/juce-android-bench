@@ -5867,7 +5867,11 @@ void MainComponent::pintaCajaNombre (juce::TextEditor& e)
 
 void MainComponent::ponBarrasDelSistema()
 {
-    Sistema::barrasClaras (ZatiColours::chassisTop.getPerceivedBrightness() > 0.5f);
+    const bool clara = ZatiColours::chassisTop.getPerceivedBrightness() > 0.5f;
+    //  Y A JUCE, que en Android vuelve a ponerlas a su gusto cada vez que la ventana cambia de tamano: sin decirselo, girar
+    //  el movil dejaba la hora blanca sobre la carcasa clara (telefono).
+    if (auto* p = getPeer()) p->setAppStyle (clara ? juce::ComponentPeer::Style::light : juce::ComponentPeer::Style::dark);
+    Sistema::barrasClaras (clara);
 }
 
 void MainComponent::applySkin()
@@ -13210,6 +13214,7 @@ void MainComponent::pintaPortada (juce::Graphics& g)
 void MainComponent::parentHierarchyChanged()
 {
     refreshSystemInsets();
+    if (getPeer() != nullptr) ponBarrasDelSistema();
 }
 
 //  LOS MARGENES DE AHORA, con la entrada del banco delante.

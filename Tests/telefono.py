@@ -73,10 +73,12 @@ def viva (donde, antes):
     #  Un aporreo tambien desliza desde los filos: atras, inicio y recientes, y de recientes la tira. Android acaba la
     #  actividad y JUCE sale limpio (EXIT_SELF, estado 0, importancia 400: ya no estaba delante). Eso no es morirse,
     #  pero solo si al abrirla vuelve.
-    fin = sh ("dumpsys activity exit-info " + PKG) if not p else ""
+    fin = sh ("dumpsys activity exit-info " + PKG) if p != antes else ""
     if re.search (r"pid=%s\b[\s\S]{0,400}?reason=1 \(EXIT_SELF\)[\s\S]{0,80}?status=0[\s\S]{0,80}?importance=400" % antes, fin) and SALE:
         print ("   el aporreo se habia salido de ella (cierre limpio, en segundo plano): se abre otra vez\n" + "\n".join ("   | " + l.strip()[:170]
-               for l in sh ("logcat -d -b events | grep -E 'wm_(destroy|finish|on_destroy|task_removed|remove_task)' | grep -i zati").splitlines()[-3:])); abre(); p = antes = pid()
+               for l in sh ("logcat -d -b events | grep -E 'wm_(destroy|finish|on_destroy|task_removed|remove_task)' | grep -i zati").splitlines()[-3:]))
+        if not p: abre()
+        p = antes = pid()
         if p and nodos(): foto ("13-otra-vez")
         else: falla ("%s: salio limpia pero no vuelve" % donde)
     if p != antes:
@@ -109,21 +111,28 @@ sh ("logcat -c"); sh ("settings put system accelerometer_rotation 0; settings pu
 ACT = sh ("cmd package resolve-activity --brief -c android.intent.category.LAUNCHER " + PKG).splitlines()[-1]
 
 
-def botones (que):
-    """Los botones de Android encima de la app, claros sobre la carcasa oscura con la que se estrena."""
+def luces (alto_de, alto_a, ancho_de, ancho_a):
+    """Cuanta luz hay en cada pixel de un trozo de la pantalla, de 0 a 255 y en orden."""
     d = adb ("exec-out", "screencap", crudo=True); w, h = struct.unpack ("<II", d[:8]); px = d[len (d) - w * h * 4:]
-    luz = max ((sum (px[i:i + 3]) // 3 for y in range (pie(), h) for i in range ((y * w + w * 2 // 5) * 4, (y * w + w * 3 // 5) * 4, 4)), default=0)
-    print ("   %s: el mas claro, %d de 255" % (que, luz)); return luz > 150
+    return sorted (sum (px[i:i + 3]) // 3 for y in range (alto_de, alto_a or h)
+                   for i in range ((y * w + int (w * ancho_de)) * 4, (y * w + int (w * ancho_a)) * 4, 4)) or [0]
 
 
-def porque_oscuros ():
-    """Si es de la app o del Android: lo que ha pedido su ventana, lo que ha entendido la barra, y otra app en modo oscuro."""
-    for l in sh ("dumpsys window windows").splitlines():
-        if re.search (r"Window #.*Window\{|apr=|appearance", l, re.I): print ("   | " + l.strip()[:200])
-    print ("\n".join ("   | " + l.strip()[:200] for l in sh ("dumpsys activity service com.android.systemui", t=90).splitlines()
-                      if re.search (r"[Nn]avigationLight|LightNavigationBar|mAppearance|DarkIntensity|ForScrim|navigationBarMode|mNavigationBarMode", l))[:3000])
-    sh ("cmd uimode night yes"); sh ("am start -a android.settings.SETTINGS"); time.sleep (6); foto ("11-botones-otra"); botones ("los tres botones en Ajustes, en oscuro")
-    sh ("cmd uimode night no"); sh ("am start -n " + ACT); time.sleep (6); botones ("los tres botones, de vuelta de Ajustes")
+def botones (que):
+    """Los botones de Android encima de la app, claros sobre la carcasa oscura con la que se estrena. Hay un Android 15 virtual
+    que los pinta oscuros aunque la app los pida claros y la barra lo haya entendido (intensidad 0): eso se dice y no se cobra."""
+    luz = luces (pie(), 0, .4, .6)[-1]; print ("   %s: el mas claro, %d de 255" % (que, luz))
+    if luz > 150: return
+    pide = re.findall (r"mDarkIntensity=([\d.]+)", sh ("dumpsys activity service com.android.systemui", t=90))
+    if pide and float (pide[-1]) == 0: print ("   la app los ha pedido claros y Android lo sabe: los oscurece su barra, no la app")
+    else: falla ("con la carcasa oscura, los botones de Android salen oscuros (pide %s)" % (pide[-1:] or "?"))
+
+
+def hora (que):
+    """La hora y la bateria, oscuras sobre la carcasa clara y claras sobre la oscura."""
+    v = luces (10, 110, .02, .98); fondo = v[len (v) // 2]; lejos = max (v[-1] - fondo, fondo - v[0])
+    print ("   %s: fondo %d, la hora se aparta %d de 255" % (que, fondo, lejos))
+    if lejos < 110: falla (que + ": la hora no se lee sobre la carcasa")
 
 
 def abre ():
@@ -198,11 +207,19 @@ for i, (que, pon, quita) in enumerate ((
     if que == "tres botones": nodos(); foto ("11-botones"); barras(); botones ("los tres botones, al ponerlos")
     if que == "tres botones":                         # y abriendola ya con ellos, que es como los tiene quien los usa
         sh ("am force-stop " + PKG); time.sleep (1); abre(); p = pid(); nodos(); foto ("11-botones-abre"); barras()
-        if not botones ("los tres botones, abriendo con ellos"): falla ("con la carcasa oscura, los botones de Android salen oscuros"); porque_oscuros()
+        botones ("los tres botones, abriendo con ellos")
     sh (quita); time.sleep (4); p = viva ("quitar " + que, p)
     if not p or PKG not in sh ("dumpsys activity activities | grep -m1 -E 'ResumedActivity'"): sh ("am start -n " + ACT); time.sleep (8); p = pid()
 
+#  LA CARCASA CLARA, que es otra app para la hora y la bateria, y girarla: JUCE vuelve a ponerlas a su gusto al girar.
+hora ("carcasa oscura")
+if toca ("SETUP") and toca ("LOOK") and toca ("PAPER"):
+    sh ("input keyevent KEYCODE_BACK"); time.sleep (2); foto ("11-clara"); hora ("carcasa clara")
+    sh ("settings put system user_rotation 1"); time.sleep (4); sh ("settings put system user_rotation 0"); time.sleep (4)
+    foto ("11-clara-girada"); hora ("carcasa clara, despues de girar"); p = viva ("la carcasa clara", p)
+
 sh ("am force-stop " + PKG); time.sleep (1); abre(); p = pid(); foto ("12-reabre")
+hora ("reabierta")
 if not p: falla ("no vuelve a arrancar")
 
 cima, sigue = [0], [True]
@@ -218,10 +235,10 @@ def mide ():
 reloj = threading.Thread (target=mide, daemon=True); reloj.start()
 sh ("cmd statusbar send-disable-flag home recents statusbar-expansion")     # que aporree la app y no la persiana: ahi cambia de usuario
 m = sh ("monkey -p %s -s 7 --throttle 25 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 "
-        "--pct-touch 60 --pct-motion 30 --pct-majornav 5 --pct-nav 5 -v 4000" % PKG, t=300)
+        "--ignore-crashes --ignore-timeouts --pct-touch 60 --pct-motion 30 --pct-majornav 5 --pct-nav 5 -v 4000" % PKG, t=300)
 print ("aporreo:", " ".join (re.findall (r"Events injected: \d+|Monkey finished|Monkey aborted.*", m)) or m[-200:]); sigue[0] = False; sh ("cmd statusbar send-disable-flag none")
 print ("memoria en la cima del aporreo: %d MB; el telefono: %s" % (cima[0], sh ("grep -E 'MemTotal|MemAvailable' /proc/meminfo | tr -s ' \\n' ' '"))); time.sleep (3); foto ("13-aporreada")
-if "CRASH" in m or "NOT RESPONDING" in m: falla ("el aporreo la tumba")
+if re.search (r"(CRASH|NOT RESPONDING): " + re.escape (PKG), m): falla ("el aporreo la tumba")
 SALE = True; p = viva ("4000 toques al azar", p)
 
 mem = re.search (r"TOTAL PSS:\s+(\d+)|TOTAL\s+(\d+)", sh ("dumpsys meminfo " + PKG))
@@ -232,6 +249,9 @@ ya = set()
 for l in log.splitlines():
     if l[31:] in ya: continue
     ya.add (l[31:])
+    if "FATAL EXCEPTION" in l:                        # de quien es lo dice la linea de despues: el escritorio tambien se cae
+        de = re.search (r"^.{0,24}\b%s\b.*AndroidRuntime: Process: (\S+?)," % l.split()[2], log, re.M)
+        if de and de[1] != PKG: print ("   se cayo otra app, no esta:", de[1]); continue
     if re.search (r"FATAL EXCEPTION|Fatal signal|ANR in " + re.escape (PKG) + r"|JUCE.*[Aa]ssert", l): falla ("registro: " + l[:200])
 
 if fallos: registro()
