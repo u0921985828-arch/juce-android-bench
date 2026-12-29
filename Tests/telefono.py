@@ -65,13 +65,30 @@ def toca (*nombres):
     return False
 
 
+SALE = False                                          # solo el aporreo puede salirse de ella
+
+
 def viva (donde, antes):
     p = pid()
+    #  Un aporreo tambien desliza desde los filos: atras, inicio y recientes, y de recientes la tira. Android acaba la
+    #  actividad y JUCE sale limpio (EXIT_SELF, estado 0, importancia 400: ya no estaba delante). Eso no es morirse,
+    #  pero solo si al abrirla vuelve.
+    fin = sh ("dumpsys activity exit-info " + PKG) if not p else ""
+    if re.search (r"pid=%s\b[\s\S]{0,400}?reason=1 \(EXIT_SELF\)[\s\S]{0,80}?status=0[\s\S]{0,80}?importance=400" % antes, fin) and SALE:
+        print ("   el aporreo se habia salido de ella (cierre limpio, en segundo plano): se abre otra vez\n" + "\n".join ("   | " + l.strip()[:170]
+               for l in sh ("logcat -d -b events | grep -E 'wm_(destroy|finish|on_destroy|task_removed|remove_task)' | grep -i zati").splitlines()[-3:])); abre(); p = antes = pid()
+        if p and nodos(): foto ("13-otra-vez")
+        else: falla ("%s: salio limpia pero no vuelve" % donde)
     if p != antes:
         falla ("%s: la app ha muerto (pid %s -> %s)" % (donde, antes, p or "ninguno"))
         print ("\n".join ("   por que: " + l.strip()[:260] for l in sh ("dumpsys activity exit-info " + PKG).splitlines()
                           if re.search (r"reason=|pss=|description=", l))[:1500], flush=True)
     return p
+
+
+def pie ():
+    m = re.search (r"type=navigationBars,? frame=\[-?\d+,(-?\d+)\]", sh ("dumpsys window"))
+    return int (m[1]) if m else 0
 
 
 def barras ():
@@ -146,13 +163,21 @@ sh ("am start -n " + ACT); time.sleep (4); foto ("11-vuelve"); p = viva ("ir a c
 
 #  UN AJUSTE DEL TELEFONO NO CIERRA LA APP. JUCE acaba el proceso cuando Android recrea la actividad, y la recrea con todo
 #  cambio que el manifiesto no declare (`configChanges`): recien encendido, dos Android de tres la cerraron al abrirla.
+PIE = pie()
 BOTONES = "com.android.internal.systemui.navbar.threebutton"
 for i, (que, pon, quita) in enumerate ((
         ("modo oscuro",    "cmd uimode night yes",                              "cmd uimode night no"),
         ("letra grande",   "settings put system font_scale 1.3",                "settings put system font_scale 1.0"),
         ("letra negrita",  "settings put secure font_weight_adjustment 300",    "settings put secure font_weight_adjustment 0"),
         ("tres botones",   "cmd overlay enable " + BOTONES,                     "cmd overlay disable " + BOTONES))):
-    sh (pon); time.sleep (5); p = viva (que, p)
+    sh (pon); time.sleep (5)
+    if que == "tres botones":                         # la barra nueva tarda, y la app vuelve a preguntar cada dos segundos
+        for _ in range (15):
+            if (pie() or 0) != PIE: break
+            time.sleep (2)
+        else: print ("   este Android no ha puesto los tres botones")
+        time.sleep (6)
+    p = viva (que, p)
     if que == "tres botones": nodos(); foto ("11-botones"); barras()
     sh (quita); time.sleep (4); p = viva ("quitar " + que, p)
     if not p or PKG not in sh ("dumpsys activity activities | grep -m1 -E 'ResumedActivity'"): sh ("am start -n " + ACT); time.sleep (8); p = pid()
@@ -176,7 +201,7 @@ m = sh ("monkey -p %s -s 7 --throttle 25 --pct-syskeys 0 --pct-appswitch 0 --pct
 print ("aporreo:", " ".join (re.findall (r"Events injected: \d+|Monkey finished|Monkey aborted.*", m)) or m[-200:]); sigue[0] = False
 print ("memoria en la cima del aporreo: %d MB; el telefono: %s" % (cima[0], sh ("grep -E 'MemTotal|MemAvailable' /proc/meminfo | tr -s ' \\n' ' '"))); time.sleep (3); foto ("13-aporreada")
 if "CRASH" in m or "NOT RESPONDING" in m: falla ("el aporreo la tumba")
-viva ("4000 toques al azar", p)
+SALE = True; p = viva ("4000 toques al azar", p)
 
 mem = re.search (r"TOTAL PSS:\s+(\d+)|TOTAL\s+(\d+)", sh ("dumpsys meminfo " + PKG))
 if mem: print ("memoria: %d MB" % (int (mem[1] or mem[2]) // 1024))

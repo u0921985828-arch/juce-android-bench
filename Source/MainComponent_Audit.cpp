@@ -14246,6 +14246,11 @@ void MainComponent::auditFeria()
             if (busyBar.isVisible() && busyBar.getBounds().intersects (f->cabeceraEnVentana())) xTapada = 1;
             f->setVisible (false);
         }
+        //  Ni el panel XY entero, que arriba tiene la fila de «+» (telefono).
+        const bool xyEstaba = xyPanel.isVisible();
+        xyPanel.setVisible (true); resized(); colocaBusy();
+        if (busyBar.isVisible() && busyBar.getBounds().intersects (xyPanel.getBounds())) xTapada = 1;
+        xyPanel.setVisible (xyEstaba); resized();
         //  Ni la guia del primer arranque, en ninguno de sus pasos (telefono).
         for (int paso = tourDesde; paso <= tourHasta; ++paso)
         {

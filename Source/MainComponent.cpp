@@ -20114,6 +20114,8 @@ void MainComponent::colocaBusy()
     bool ficha = false;
     for (auto* c : getChildren())
         if (c != &tourSheet && dynamic_cast<Sheet*> (c) != nullptr && c->isVisible()) { ficha = true; break; }
+    //  Y EL XY, que no es una ficha pero ocupa el mismo sitio: la barra caia sobre su fila de «+» (telefono).
+    ficha = ficha || (xyPanel.isVisible() && xyPanel.getBounds().intersects (r));
 
     //  telefono: el pie lo tapa la GUIA, que es lo primero que ve quien instala la app, justo mientras se preparan los
     //  sonidos: la barra caia sobre SALTAR y SIGUIENTE. La guia son dos piezas -tarjeta y botonera-, y si pisan las dos
