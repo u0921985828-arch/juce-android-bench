@@ -1669,14 +1669,14 @@ int main()
                 ++culpables;
                 if (culpables <= 8)
                     std::printf ("    %-8s salto %.2f veces lo que cabe, en %.1f ms\n",
-                                 Kits::table()[i].name, peor, 1000.0 * donde / Kits::kRate);
+                                 Kits::nombre (i), peor, 1000.0 * donde / Kits::kRate);
             }
         }
 
         juce::ignoreUnused (peorSalto);
         std::printf ("%-34s %d de %d con escalon   peor %.2f de lo que cabe (#%d %s) en %.1f ms   %s\n",
                      "fabrica: chasquidos", culpables, Kits::kNumSounds,
-                     peorRatio, peorIdx + 1, Kits::table()[peorIdx].name, peorMs,
+                     peorRatio, peorIdx + 1, Kits::nombre (peorIdx), peorMs,
                      culpables == 0 ? "OK" : zatiFalla());
     }
 

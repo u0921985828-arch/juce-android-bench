@@ -8771,12 +8771,15 @@ void MainComponent::maquetaTour()
         //  Y A LO QUE SE VE DE UNA FICHA QUE SE DESPLAZA: la ventana entera no
         //  basta, la lista de EXTRAS sigue mas alla del borde de su tarjeta y el
         //  paso 15 marcaba fuera de ella (feria, J3).
+        auto seVe = getLocalBounds();
         for (auto* c : getChildren())
             if (auto* f = dynamic_cast<Sheet*> (c);
                 f != nullptr && f != &tourSheet && f->isVisible() && f->desplazable
                 && f->sheetBounds.intersects (tourFoco))
-                tourFoco = tourFoco.getIntersection (f->getLocalArea (&f->vista, f->vista.getLocalBounds())
-                                                         + f->getPosition());
+            {
+                seVe     = seVe.getIntersection (f->getLocalArea (&f->vista, f->vista.getLocalBounds()) + f->getPosition());
+                tourFoco = tourFoco.getIntersection (seVe);
+            }
         UiAudit::tourObj   = tourFoco;
         UiAudit::tourFocoW = tourFoco.getWidth();
         UiAudit::tourFocoH = tourFoco.getHeight();
@@ -8927,12 +8930,14 @@ void MainComponent::maquetaTour()
             if (tourPaso == 14 && ! instBtns.isEmpty() && instBtns[0]->getParentComponent() != nullptr)
                 for (const auto& r : instCatArea)
                     if (! r.isEmpty()) tapas.push_back (getLocalArea (instBtns[0]->getParentComponent(), r));
-            //  Y SI LO TAPA LA TARJETA, acaba en la ultima fila que se ve entera y no a media tapa.
+            //  Y SI LO TAPA LA TARJETA -o lo corta el borde de una lista que se desplaza-, acaba en la ultima fila que se
+            //  ve entera y no a media tapa.
+            const auto limpio = libre.getIntersection (seVe);
             for (const auto& t : tapas)
-                if (t.intersects (objetivo) && entero.contains (t) && ! libre.contains (t))
+                if (t.intersects (objetivo) && (entero.contains (t) || ! seVe.contains (t)) && ! limpio.contains (t))
                 {
-                    if (t.getBottom() > libre.getBottom())  objetivo.setBottom (juce::jmax (objetivo.getY(), t.getY()));
-                    else if (t.getY() < libre.getY())       objetivo.setTop (juce::jmin (objetivo.getBottom(), t.getBottom()));
+                    if (t.getBottom() > limpio.getBottom() && t.getY() > objetivo.getY())    objetivo.setBottom (t.getY());
+                    else if (t.getY() < limpio.getY() && t.getBottom() < objetivo.getBottom()) objetivo.setTop (t.getBottom());
                 }
             for (int vuelta = 0; vuelta < 8 && ! tourFoco.isEmpty(); ++vuelta)
             {
@@ -8942,7 +8947,7 @@ void MainComponent::maquetaTour()
                     if (t.isEmpty() || ! t.intersects (tourFoco) || tourFoco.contains (t) || t.contains (tourFoco)) continue;
                     const auto dentro = t.getIntersection (tourFoco);
                     const auto conAire = t.expanded (Metrics::xs).getIntersection (getLocalBounds());
-                    if (vuelta < 4 && libre.contains (conAire)
+                    if (vuelta < 4 && libre.contains (conAire) && seVe.contains (t)
                         && (juce::int64) dentro.getWidth() * dentro.getHeight() * 2 > (juce::int64) t.getWidth() * t.getHeight())
                         tourFoco = tourFoco.getUnion (conAire);
                     else if (t.getY() < tourFoco.getY())               tourFoco.setTop (juce::jmin (t.getBottom(), objetivo.getY()));

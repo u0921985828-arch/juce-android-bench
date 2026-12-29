@@ -355,7 +355,10 @@ private:
                 UiAudit::capaActual = s.cuerpo.capa;
                 if (auto* top = getTopLevelComponent())
                     UiAudit::origenPintado = top->getLocalPoint (this, juce::Point<int> (0, 0));
-                if (s.paintContent) s.paintContent (g);
+                {
+                    const juce::ScopedValueSetter<juce::Rectangle<int>> solo (UiAudit::recorte, getLocalBounds() + UiAudit::origenPintado);
+                    if (s.paintContent) s.paintContent (g);
+                }
                 g.setColour (ZatiColours::ink.withAlpha (Metrics::alfaSeccion));
                 g.fillRect (0, getHeight() - 1, getWidth(), 1);
             }

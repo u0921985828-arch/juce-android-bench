@@ -243,6 +243,10 @@ namespace UiAudit
     //  rotulos de AJUSTES salian todos con x=0 y comparados contra tapas en
     //  x=35: dos sistemas de coordenadas mezclados en la misma prueba.
     inline juce::Point<int> origenPintado { 0, 0 };
+    //  LO QUE SE REPINTA RECORTADO se apunta recortado. La banda fija de una ficha desplazada vuelve a pintar el contenido
+    //  ENTERO y enseña solo su titulo; lo demas salia apuntado dos veces, la segunda donde no hay nada.
+    inline juce::Rectangle<int> recorte;
+    inline bool recortado (juce::Rectangle<int> r) noexcept { return ! recorte.isEmpty() && ! recorte.contains (r.getCentre()); }
 
     //  No hace nada fuera del banco: una app que no se esta midiendo no tiene
     //  por que llevar la cuenta de lo que dibuja.
@@ -260,6 +264,7 @@ namespace UiAudit
     {
         if (! midiendo || t.isEmpty()) return;
         r += origenPintado;
+        if (recortado (r)) return;
         rotulos.push_back ({ r.getX(), r.getY(), r.getWidth(), r.getHeight(), t, tipo, capaActual,
                              pide, cuerpo, lineas, apreton, aire });
     }
@@ -329,6 +334,7 @@ namespace UiAudit
     {
         if (! midiendo) return;
         r += origenPintado;
+        if (recortado (r)) return;
         paneles.push_back ({ nombre, r.getX(), r.getY(), r.getWidth(), r.getHeight(), capaActual });
     }
 

@@ -56,11 +56,22 @@ def corre (paso, size, lang):
         elif "tarjeta" in j and "capa" in j: fichas.append (j)
         elif "tour" in j and "dock" in j: t = j
         elif "rotulo" in j or j.get ("kind") in ("button", "slider"):
+            #  Lo que se ve: la tapa PINTADA, sin el aire que lleva su zona de dedo. El anillo rodea la tapa.
+            m = j.get ("aire") or 0 if "kind" in j else 0
+            for eje, lado in (("x", "w"), ("y", "h")):
+                if j.get (lado, 0) > 2 * m: j[eje] += m; j[lado] -= 2 * m
             cosas.append (j)
     #  Lo que cae bajo una ficha de capa mayor no se ve: ni se corta ni roza.
     tapado = lambda c: any (f["capa"] != capa and f["capa"] > c.get ("capa", 0)
                             and f["x"] <= c["x"] + c["w"] / 2 < f["x"] + f["w"] and f["y"] <= c["y"] + c["h"] / 2 < f["y"] + f["h"]
                             for f in fichas)
+    #  Y de la que asoma por debajo de una ficha cuenta lo que asoma: el resto no se ve partir.
+    for c in cosas:
+        for f in fichas:
+            if f["capa"] == capa or f["capa"] <= c.get ("capa", 0) or f["x"] > c["x"] or f["x"] + f["w"] < c["x"] + c["w"]: continue
+            y0, y1, f0, f1 = c["y"], c["y"] + c["h"], f["y"], f["y"] + f["h"]
+            if f0 <= y0 < f1 < y1:   c["y"], c["h"] = f1, y1 - f1
+            elif y0 < f0 < y1 <= f1: c["h"] = f0 - y0
     if t is not None:
         t["_cosas"] = [c for c in cosas if c.get ("capa") != capa and c.get ("w", 0) > 0 and c.get ("h", 0) > 0
                        and c.get ("on", 1) and not tapado (c)]
