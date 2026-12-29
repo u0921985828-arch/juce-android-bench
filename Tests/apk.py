@@ -205,12 +205,13 @@ if not BUNDLE:
             if nombre == 'uses-feature' and 0 <= suyos.get('name', -1) < len(cadenas):
                 rasgos[cadenas[suyos['name']]] = suyos.get('required', 1)
         pos += tam
-    #  density 0x1000, fontScale 0x40000000, locale 0x4, layoutDirection 0x2000, uiMode 0x200
-    NECESARIAS = 0x1000 | 0x40000000 | 0x4 | 0x2000 | 0x200 | 0x400 | 0x800
+    #  density 0x1000, fontScale 0x40000000, locale 0x4, layoutDirection 0x2000, uiMode 0x200,
+    #  fontWeightAdjustment 0x10000000 y assetsPaths 0x80000000 (cambiar el fondo de pantalla cerraba la app)
+    NECESARIAS = 0x1000 | 0x40000000 | 0x4 | 0x2000 | 0x200 | 0x400 | 0x800 | 0x10000000 | 0x80000000
     cc = attrs.get(('activity', 'configChanges'), 0)
     print(f"configChanges de la actividad: 0x{cc:x}")
     if cc & NECESARIAS != NECESARIAS:
-        manifiesto_malo.append(f"configChanges sin 0x{NECESARIAS & ~cc:x}: un cambio de letra o idioma recrea y mata el proceso")
+        manifiesto_malo.append(f"configChanges sin 0x{NECESARIAS & ~cc:x}: un cambio de letra, idioma o fondo recrea y mata el proceso")
     atras = [v for (e, n), v in attrs.items() if n == 'enableOnBackInvokedCallback' and e in ('activity', 'application')]
     if not atras or any(v != 0 for v in atras):
         manifiesto_malo.append("sin enableOnBackInvokedCallback=false: en Android 16 ATRAS no llega a la app")

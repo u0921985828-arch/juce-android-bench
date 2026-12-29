@@ -363,7 +363,7 @@ jobs:
           #  pueden sacar. Se declara que no, y se declara a proposito.
           M=Builds/Android/app/src/main/AndroidManifest.xml
           python3 - "$M" <<'PY'
-          import re, sys
+          import os, re, sys
           p = sys.argv[1]
           s = open(p, encoding="utf-8").read()
           if 'android:allowBackup' not in s:
@@ -371,6 +371,14 @@ jobs:
           #  android#1: un cambio de letra, idioma o densidad no recrea la actividad.
           cc = ("keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|navigation"
                 "|uiMode|density|fontScale|locale|layoutDirection|colorMode|touchscreen|mcc|mnc")
+          #  Y TRES QUE NACIERON DESPUES. JUCE acaba el proceso con la actividad, y cambiar el fondo de pantalla (los colores
+          #  del sistema son un recurso que se superpone), la letra en negrita o el genero la recrean: la app se cerraba
+          #  sola. Los que conozca la plataforma con la que se compila, que `aapt` se planta con un nombre que no.
+          sdk = os.environ["ANDROID_SDK_ROOT"] + "/platforms/android-36/data/res/values/attrs_manifest.xml"
+          tabla = open(sdk, encoding="utf-8").read()
+          for f in ("assetsPaths", "fontWeightAdjustment", "grammaticalGender"):
+              if '<flag name="%s"' % f in tabla: cc += "|" + f
+              else: print("la plataforma no conoce", f)
           s = re.sub(r'android:configChanges="[^"]*"', 'android:configChanges="%s"' % cc, s)
           if 'android:configChanges' not in s:
               s = re.sub(r'(<activity\b)', r'\1 android:configChanges="%s"' % cc, s, count=1)
