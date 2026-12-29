@@ -4,7 +4,8 @@ name: La app en un telefono
 #  compilador, otro sonido, otro teclado y otro ciclo de vida: aqui se instala la ultima `Zati-release.apk` publicada en dos
 #  Android de emulador y `Tests/telefono.py` la abre, la toca, la gira, la manda atras y la aporrea.
 #
-#  La APK es solo arm64 y el runner x86_64: vale porque las imagenes `google_apis` desde Android 11 traducen arm64.
+#  La APK es solo arm64 y el runner x86_64: vale porque las imagenes `google_apis` traducen arm64. Desde Android 13:
+#  el traductor de la de Android 11 no conoce el FCVTZS escalar -que es ARMv8.0 basico- y mata la app al abrir.
 #  NO dice como va de rapida ni como suena -traducir cuesta-: dice que abre, que se maneja y que no se cae.
 on:
   workflow_dispatch:
@@ -26,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: ["30", "35"]
+        api: ["33", "35"]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
       - name: La APK publicada

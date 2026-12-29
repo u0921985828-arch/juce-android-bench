@@ -13575,8 +13575,20 @@ void MainComponent::auditFeria()
     }
 
     //  p. Un nombre accesible copiado del rotulo sigue al idioma (accesibilidad#4).
-    int titulosCopiados = 0, titulosViejos = 0;
+    //  Y LOS PADS DICEN LO QUE LLEVAN, tal como los deja el arranque y en el otro idioma: decian VACIO estando llenos.
+    int titulosCopiados = 0, titulosViejos = 0, padsMienten = 0, padsLlenos = 0;
+    const auto mienten = [&]
     {
+        for (int i = 0; i < pads.size(); ++i)
+        {
+            const bool lleno = uiSample[(size_t) i] != nullptr;
+            padsLlenos += lleno ? 1 : 0;
+            if (pads[i]->getTitle() != T ("Pad %1", juce::String (i + 1))
+                || pads[i]->getDescription() != (lleno ? padName[(size_t) i] : T ("vacio"))) ++padsMienten;
+        }
+    };
+    {
+        mienten();
         std::vector<std::pair<juce::Component::SafePointer<juce::Button>, juce::String>> antes;
         std::function<void (juce::Component&)> junta = [&] (juce::Component& c)
         {
@@ -13598,6 +13610,7 @@ void MainComponent::auditFeria()
                 ++titulosCopiados;
                 if (b->getTitle() == t) ++titulosViejos;
             }
+        mienten();
         Lang::set (idioma);
         retranslateUi();
     }
@@ -14203,7 +14216,8 @@ void MainComponent::auditFeria()
         const auto antes = Lang::current();
         Lang::set (Lang::en);
         parteEn = parteVezAnterior ("ATASCO 12999 ms en banco/espera-fabrica") + " || "
-                + parteVezAnterior ("CAIDA senal 11 en ficha set");
+                + parteVezAnterior ("CAIDA senal 11 en ficha set") + " || "
+                + parteVezAnterior ("ATASCO >= 5200 ms en arranque") + " || " + gainText (1.0e-7, true) + " " + gainText (-1.04, true);
         Lang::set (antes);
     }
 
@@ -14428,6 +14442,7 @@ void MainComponent::auditFeria()
               << ",\"nota_filo\":" << notaFilo << ",\"nota_grosor\":" << PianoRoll::grosorFilo
               << ",\"titulos_copiados\":" << titulosCopiados
               << ",\"titulos_viejos\":" << titulosViejos
+              << ",\"pads_mienten\":" << padsMienten << ",\"pads_llenos\":" << padsLlenos
               << ",\"asoma_undo\":" << asomaUndo
               << ",\"asoma_cierra\":" << asomaCierra
               << ",\"asoma_deshace\":" << asomaDeshace

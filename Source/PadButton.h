@@ -103,6 +103,15 @@ public:
     //  La nota salio del dedo (mouseDown); si no, el click vino del lector (accesibilidad#25).
     bool tomaNotaDeDedo() noexcept     { const bool b = notaDeDedo; notaDeDedo = false; return b; }
 
+    //  LO QUE LEE TALKBACK, AQUI DENTRO. La tapa dibuja su numero y su onda, asi que sin nombre se anuncia «boton». Lo
+    //  ponia solo `refreshPadArt`, que es uno de los quince que llaman a `setSampleInfo`: abrir, NUEVO, deshacer y trocear
+    //  dejaban el de antes, y recien instalada los dieciseis decian VACIO con el kit puesto (telefono).
+    void nombra()
+    {
+        setTitle (T ("Pad %1", juce::String (index + 1)));
+        setDescription (loaded ? padName : T ("vacio"));
+    }
+
     //  start01/end01 are the pad's own trim window. After an auto-chop all
     //  sixteen pads point at ONE buffer with sixteen windows, so a sparkline
     //  drawn from the whole buffer made every tile identical — half the tile
@@ -112,6 +121,7 @@ public:
     {
         loaded = (sb != nullptr);
         padName = name;
+        nombra();
         //  Y SI ES UN INSTRUMENTO, SU DIBUJO EN VEZ DE LA ONDA.
         //
         //  La onda de un instrumento no dice nada: son diez zonas pegadas, asi

@@ -108,8 +108,10 @@ inline juce::String gainText (double db, bool withUnit)
     if (db <= kGainMinDb)
         return Lang::ltr (juce::String::fromUTF8 ("-\xe2\x88\x9e") + (withUnit ? " dB" : ""));
 
-    const juce::String n = withUnit ? juce::String (db, 1) : juce::String ((int) std::round (db));
-    return Lang::ltr ((db > 0.0 ? "+" : "") + n + (withUnit ? " dB" : ""));
+    //  El signo, de lo que se LEE: en arm64 un pad a cero da 1e-7 y salia «+0.0 dB» (telefono).
+    const double lee = withUnit ? std::round (db * 10.0) / 10.0 : std::round (db);
+    const juce::String n = withUnit ? juce::String (std::abs (lee), 1) : juce::String ((int) std::abs (lee));
+    return Lang::ltr ((lee > 0.0 ? "+" : lee < 0.0 ? "-" : "") + n + (withUnit ? " dB" : ""));
 }
 
 inline juce::Colour roleColour (int role)

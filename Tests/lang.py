@@ -441,7 +441,10 @@ def main():
             #  `" · " + s` construye primero el String con los bytes.
             #  Y la suma va de izquierda a derecha: en `s + " · " + t` el
             #  literal se suma a `s`, ya String.
-            if re.search (r"(\+|<<|\+=)$", antes): continue
+            #  Menos en `v += " · " + T ()` y `v << " · " + T ()`: la suma va
+            #  antes y el literal se queda a la izquierda. Salio «Â·» en AUDIO.
+            if re.search (r"\+$", antes): continue
+            if re.search (r"(<<|\+=)$", antes) and not despues.startswith ("+"): continue
             #  Una rama de ternario hereda el sitio del parentesis que la abre.
             if antes.endswith (("?", ":")) and not despues.startswith ("+"):
                 prof, k = 0, len (antes) - 1

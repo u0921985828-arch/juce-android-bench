@@ -38,8 +38,10 @@ def foto (n):
 
 def nodos ():
     """Lo que lee TalkBack: {nombre: (x, y)} de cada cosa con nombre en la pantalla."""
-    sh ("uiautomator dump /sdcard/v.xml", t=40)
-    x = sh ("cat /sdcard/v.xml")
+    x = ""
+    for _ in range (3):                               # con el metro en marcha la pantalla no para y el volcado se niega
+        sh ("rm -f /sdcard/v.xml; uiautomator dump /sdcard/v.xml", t=40); x = sh ("cat /sdcard/v.xml")
+        if "<node" in x: break
     sal = {}
     for n in re.findall (r"<node [^>]*>", x):
         nom = re.search (r'content-desc="([^"]*)"', n)[1] or re.search (r' text="([^"]*)"', n)[1]
@@ -48,8 +50,12 @@ def nodos ():
     return sal
 
 
+DONDE = {}                                            # el ultimo sitio de cada nombre: STOP es la tecla de PLAY
+
+
 def toca (*nombres):
-    vistos = nodos()
+    vistos = nodos(); DONDE.update (vistos)
+    if not vistos: vistos = {n: DONDE[n] for n in nombres if n in DONDE}
     for n in nombres:
         for v, p in vistos.items():
             if v == n or v.startswith (n + " ") or v.startswith (n + ","):
@@ -82,6 +88,7 @@ def registro (n=40):
     """Lo que el telefono dice de la app cuando algo va mal: su muerte, su cuelgue y lo que escribe ella."""
     vistos = []
     for l in sh ("logcat -d", t=60).splitlines():
+        if re.search (r"WindowManager|CoreBackPreview|Monkey|ActivityTaskManager: START|ziparchive", l): continue
         if re.search (r"am_proc_died|has died|Fatal signal|tombstoned|F DEBUG|FATAL|ANR|Undefined|ndk_translation|berberis|nativebridge|"
                       r"AndroidRuntime|JUCE|" + re.escape (PKG), l):
             c = re.sub (r"^\S+ \S+ +\d+ +\d+ ", "", l)[:230]
@@ -99,6 +106,7 @@ if not v: foto ("01-abre-tarde"); falla ("abre y no dibuja nada"); registro (60)
 if "SKIP" in v:                                       # la guia del primer arranque
     toca ("NEXT"); foto ("01-guia"); p = viva ("la guia", p); toca ("SKIP"); foto ("01-sin-guia")
 v = nodos(); print ("TalkBack lee %d nombres:" % len (v), ", ".join (list (v)[:60]))
+if "EMPTY" in v: falla ("recien instalada, TalkBack dice que hay un pad vacio")
 
 for i, n in enumerate (["PAD", "SEQ", "SONG", "MIX", "XY", "SETUP"]):
     if toca (n):
@@ -110,7 +118,7 @@ for i, n in enumerate (["PAD", "SEQ", "SONG", "MIX", "XY", "SETUP"]):
 if toca ("PLAY"):
     time.sleep (4); foto ("08-suena"); p = viva ("PLAY", p)
     print ("sonido abierto:", sh ("dumpsys media.audio_flinger | grep -c 'Standby: no'"), "salida(s) en marcha")
-    toca ("STOP")
+    DONDE["STOP"] = DONDE["PLAY"]; toca ("STOP"); p = viva ("STOP", p)
 
 sh ("settings put system user_rotation 1"); time.sleep (4); foto ("09-apaisado"); p = viva ("girar", p)
 sh ("settings put system user_rotation 0"); time.sleep (4); foto ("10-de-vuelta"); p = viva ("volver a girar", p)
@@ -123,7 +131,7 @@ if not p: falla ("no vuelve a arrancar")
 
 m = sh ("monkey -p %s -s 7 --throttle 25 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 "
         "--pct-touch 60 --pct-motion 30 --pct-majornav 5 --pct-nav 5 -v 4000" % PKG, t=300)
-print ("aporreo:", m.splitlines()[-1] if m else "?"); time.sleep (3); foto ("13-aporreada")
+print ("aporreo:", " ".join (re.findall (r"Events injected: \d+|Monkey finished|Monkey aborted.*", m)) or m[-200:]); time.sleep (3); foto ("13-aporreada")
 if "CRASH" in m or "NOT RESPONDING" in m: falla ("el aporreo la tumba")
 viva ("4000 toques al azar", p)
 

@@ -957,6 +957,7 @@ namespace
         { "cambiando el idioma", "", "while changing the language", "正在切换语言时", "أثناء تغيير اللغة" },
         { "volviendo de otra app", "", "while coming back from another app", "从其他应用返回时", "أثناء العودة من تطبيق آخر" },
         { "con una ficha abierta", "", "with a panel open", "打开面板时", "مع لوحة مفتوحة" },
+        { "abriendo la app", "", "while starting up", "应用启动时", "أثناء بدء التطبيق" },
         { "con la pantalla en marcha", "", "while the screen was running", "界面运行时", "أثناء عمل الشاشة" },
         { "Remuestreando al pad %1", "", "Resampling to pad %1",
                                         "正在重采样到音垫 %1", "ريسامبل إلى الباد %1" },

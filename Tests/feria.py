@@ -186,7 +186,8 @@ def main():
            "en 1/8 sale una barra sin nada que desplazar: %s" % r8)
     parte = r.get ("parte_en", "")
     jerga = [w for w in ("ATASCO", "CAIDA", "senal", " en ", "/", "se paro", "ficha") if w in parte]
-    regla ("parte", parte != "" and not jerga,
+    regla ("parte", parte != "" and not jerga and " 5.2 s" in parte.replace ("\u2066", "").replace ("\u2069", "")
+                    and "+0.0" not in parte,
            "el parte de la vez anterior en ingles: %r%s (textos#2)"
            % (parte, (" lleva " + ", ".join (jerga)) if jerga else ""))
     #  visual#2: ruta, subir y NOMBRE cambian con la carcasa y no son el V4 oscuro.
@@ -249,6 +250,9 @@ def main():
            "rotulos de frecuencia del EQ: %.2f a %g px (4.5 y 11)" % (r.get ("eq_rotulo", 0), r.get ("eq_cuerpo", 0)))
     regla ("filo de nota", r.get ("nota_filo", 0) >= 3.0 and r.get ("nota_grosor", 0) >= 1.5,
            "filo de una nota del piano contra su celda: %.2f a %g px (3 y 1.5)" % (r.get ("nota_filo", 0), r.get ("nota_grosor", 0)))
+    regla ("pads al lector", r.get ("pads_llenos", 0) > 0 and r.get ("pads_mienten", -1) == 0,
+           "pads que dicen al lector otra cosa que lo que llevan, al abrir y en otro idioma: %d (llenos, %d)"
+           % (r.get ("pads_mienten", -1), r.get ("pads_llenos", 0)))
     regla ("titulos", r.get ("titulos_copiados", 0) > 0 and r.get ("titulos_viejos", -1) == 0,
            "nombres accesibles copiados del rotulo que cambian con el idioma: %d, se quedan en el anterior: %d"
            % (r.get ("titulos_copiados", 0), r.get ("titulos_viejos", -1)))

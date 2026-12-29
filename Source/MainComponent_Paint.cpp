@@ -716,10 +716,12 @@ void MainComponent::paintAudioInfo (juce::Graphics& g, juce::Rectangle<int> area
         g.setFont (ZatiColours::monoFont (Metrics::fMeta, true));
         g.drawText (k, r.removeFromLeft (54), juce::Justification::centredLeft);
         g.setColour (c);
-        g.setFont (ZatiColours::monoFont (Metrics::fValue, true));
+        const auto letra = ZatiColours::monoFont (Metrics::fValue, true);
+        g.setFont (letra);
         //  Half of these values come from the OS - device names, granted
         //  stream terms - so none of them has a length we can plan around.
-        g.drawFittedText (v, r, juce::Justification::centredLeft, 1, 0.7f);
+        //  Y de los que van a trozos, los que caben enteros: «the devic...» no decia nada (telefono).
+        g.drawFittedText (ZatiColours::loQueCabe (letra, v, (float) r.getWidth() / 0.7f), r, juce::Justification::centredLeft, 1, 0.7f);
     };
 
     line (T ("ruta"),  dev->getTypeName() + " / " + dev->getName(), ZatiColours::lcdFg);
@@ -803,7 +805,7 @@ void MainComponent::paintAudioInfo (juce::Graphics& g, juce::Rectangle<int> area
         if (peor > 0)
         {
             valor = Lang::ltr (juce::String (peor) + " ms") + "  "
-                      + juce::String (Bitacora::peorDonde);
+                      + dondeSeParo (juce::String::fromUTF8 (Bitacora::peorDonde));
             //  Rojo a partir de tres segundos porque a los cinco Android da la
             //  app por colgada: lo que hay que ver en rojo no es el atasco que
             //  ya colgo la app, es el que iba de camino.
@@ -811,7 +813,8 @@ void MainComponent::paintAudioInfo (juce::Graphics& g, juce::Rectangle<int> area
         }
         else if (Bitacora::atascoPrevio.isNotEmpty())
         {
-            valor = T ("la vez anterior") + ": " + Lang::ltr (Bitacora::atascoPrevio);
+            valor = T ("la vez anterior") + ": " + Lang::ltr (juce::String (msDelAtasco (Bitacora::atascoPrevio)) + " ms") + "  "
+                      + dondeSeParo (Bitacora::atascoPrevio.fromLastOccurrenceOf (" en ", false, false).trim());
             color = ZatiColours::yellow;
         }
         else
@@ -863,7 +866,7 @@ void MainComponent::paintAudioInfo (juce::Graphics& g, juce::Rectangle<int> area
                            ? Lang::ltr (juce::String (xrunsSeen)) + "  " + T ("en este bufer")
                            : T ("ninguno");
         if (mult > sueloDeRuta())
-            v += "  ·  " + T ("bufer x%1", Lang::ltr (juce::String (mult)));
+            v << "  ·  " << T ("bufer x%1", Lang::ltr (juce::String (mult)));
         line (T ("cortes"), v, xrunsSeen > 0 ? ZatiColours::yellow : ZatiColours::lcdDim);
     }
 
@@ -876,7 +879,7 @@ void MainComponent::paintAudioInfo (juce::Graphics& g, juce::Rectangle<int> area
         juce::String v = q == 0 ? T ("plena")
                        : q == 1 ? T ("media|calidad") + "  ·  " + T ("reverb mas simple")
                                 : T ("baja")  + "  ·  " + T ("reverb y saturaciones mas simples");
-        if (q > 0) v += "  ·  " + T ("el aparato no daba mas");
+        if (q > 0) v << "  ·  " << T ("el aparato no daba mas");
         line (T ("calidad"), v, q == 0 ? ZatiColours::lcdFg : ZatiColours::yellow);
     }
 

@@ -4181,6 +4181,8 @@ private:
     void finishProjectOpen (const juce::String& name, const juce::ValueTree& tree, int restored);
 
     static juce::String parteVezAnterior (const juce::String& lineaBitacora);   // textos#2
+    static juce::String dondeSeParo (const juce::String& donde);
+    static int msDelAtasco (const juce::String& linea);
 
     static constexpr int kAnchoMinBusy = 120;
     //  EXPORTAR lleva su propia barra: con la ficha delante, la del pie sobra.

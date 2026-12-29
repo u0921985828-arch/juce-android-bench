@@ -262,7 +262,7 @@ MainComponent::MainComponent()
         addAndMakeVisible (p);
         pads.add (p);
         refreshPad (i);
-        refreshPadArt (i);          // also gives the pad its accessible name
+        refreshPadArt (i);
     }
 
     //  The grid speaks in LANES; this file speaks in pads.
@@ -514,7 +514,7 @@ MainComponent::MainComponent()
     //  A TextButton already announces its own caption, so the buttons were
     //  fine. Sliders are not: JUCE has no text to fall back on and every knob
     //  in the app came out as an anonymous "Slider", which makes the whole
-    //  thing unusable with TalkBack on. The pads are named in refreshPadArt,
+    //  thing unusable with TalkBack on. The pads name themselves (PadButton::nombra),
     //  where the sample name is known; these are the rest.
     refreshAccessibleNames();
 
@@ -11102,15 +11102,6 @@ void MainComponent::refreshPadArt (int index)
     {
         p->setSampleInfo (uiSample[(size_t) index], padName[(size_t) index],
                           padStart01[(size_t) index], padEnd01[(size_t) index]);
-
-        //  A pad draws its number and its waveform, so with a screen reader on
-        //  there was nothing to announce - every one of the sixteen came out as
-        //  "Button". The name has to be set here rather than once at startup,
-        //  because this is the one place that knows what the pad now holds.
-        p->setTitle (T ("Pad %1", juce::String (index + 1)));
-        p->setDescription (padName[(size_t) index].isNotEmpty()
-                               ? padName[(size_t) index]
-                               : T ("vacio"));
     }
 }
 
@@ -12630,6 +12621,8 @@ void MainComponent::setZati (int newZati)
 //  set them again. They go through T() now and retranslateUi calls this.
 void MainComponent::refreshAccessibleNames()
 {
+    for (auto* p : pads) p->nombra();
+
     struct Named { juce::Slider& s; const char* title; const char* what; };
     for (auto& n : { Named { pitchSlider,   "Tono",      "semitonos" },
                      Named { fineSlider,    "Afinado",   "centesimas" },
@@ -24429,9 +24422,30 @@ void MainComponent::finishSessionRestore (const juce::ValueTree& tree, int resto
 juce::String MainComponent::parteVezAnterior (const juce::String& linea)
 {
     const auto donde = linea.fromLastOccurrenceOf (" en ", false, false).trim();
-    const auto seg   = donde.upToFirstOccurrenceOf ("/", false, false).upToFirstOccurrenceOf (" ", false, false);
+    const auto que = dondeSeParo (donde);
+
+    if (linea.startsWith ("ATASCO"))
+    {
+        const int ms = msDelAtasco (linea);
+        return T ("La vez anterior se quedo parada %1 s, %2", Lang::ltr (juce::String (ms / 1000.0, 1)), que);
+    }
+    return T ("No se cerro bien la ultima vez, %1", que);
+}
+
+//  «ATASCO 1234 ms en ...» y, si el hilo no volvio, «ATASCO >= 5000 ms en ...», que se leia como cero segundos.
+int MainComponent::msDelAtasco (const juce::String& linea)
+{
+    return linea.fromFirstOccurrenceOf ("ATASCO", false, false).trimCharactersAtStart (" >=").getIntValue();
+}
+
+//  EL NOMBRE DE DENTRO, DICHO PARA QUIEN MIRA. Tambien en el renglon `atasco` de AUDIO, que decia «arranque» en los cuatro
+//  idiomas (telefono).
+juce::String MainComponent::dondeSeParo (const juce::String& donde)
+{
+    const auto seg = donde.upToFirstOccurrenceOf ("/", false, false).upToFirstOccurrenceOf (" ", false, false);
     juce::String que;
     if      (seg == "audio")                          que = T ("abriendo el audio");
+    else if (seg == "arranque")                       que = T ("abriendo la app");
     else if (seg == "banco" || seg == "fabrica")      que = T ("cargando el banco de fabrica");
     else if (seg == "pads")                           que = T ("cargando los pads");
     else if (donde == "proyecto/abrir")               que = T ("abriendo el proyecto");
@@ -24442,13 +24456,7 @@ juce::String MainComponent::parteVezAnterior (const juce::String& linea)
     else if (seg == "foco" || seg == "pausa" || seg == "reanudar") que = T ("volviendo de otra app");
     else if (seg == "ficha")                          que = T ("con una ficha abierta");
     else                                              que = T ("con la pantalla en marcha");
-
-    if (linea.startsWith ("ATASCO"))
-    {
-        const int ms = linea.fromFirstOccurrenceOf ("ATASCO", false, false).trim().getIntValue();
-        return T ("La vez anterior se quedo parada %1 s, %2", Lang::ltr (juce::String (ms / 1000.0, 1)), que);
-    }
-    return T ("No se cerro bien la ultima vez, %1", que);
+    return que;
 }
 
 //  EL PARTE DE ANDROID. Solo se ensena lo que es un fallo: una salida pedida
