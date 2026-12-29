@@ -7,7 +7,7 @@ La abre, entra en cada ficha tocando su boton por el NOMBRE que lee TalkBack, la
 mata y la reabre, y al final le echa 4000 toques al azar. Falla si se cae, si se cuelga o si un boton no aparece.
 La cuenta que no miente es el PID: si la app muere y el sistema la relanza, el numero cambia.
 """
-import os, re, subprocess, sys, threading, time
+import os, re, struct, subprocess, sys, threading, time
 
 PKG = "com.artifacts.zati"
 APK, OUT = sys.argv[1], sys.argv[2]
@@ -109,6 +109,13 @@ sh ("logcat -c"); sh ("settings put system accelerometer_rotation 0; settings pu
 ACT = sh ("cmd package resolve-activity --brief -c android.intent.category.LAUNCHER " + PKG).splitlines()[-1]
 
 
+def botones (que):
+    """Los botones de Android encima de la app, claros sobre la carcasa oscura con la que se estrena."""
+    d = adb ("exec-out", "screencap", crudo=True); w, h = struct.unpack ("<II", d[:8]); px = d[len (d) - w * h * 4:]
+    luz = max ((sum (px[i:i + 3]) // 3 for y in range (pie(), h) for i in range ((y * w + w * 2 // 5) * 4, (y * w + w * 3 // 5) * 4, 4)), default=0)
+    print ("   %s: el mas claro, %d de 255" % (que, luz)); return luz > 150
+
+
 def abre ():
     r = sh ("am start -W -n " + ACT, t=90)
     m = re.search (r"TotalTime: (\d+)", r); time.sleep (10)
@@ -169,7 +176,7 @@ for i, (que, pon, quita) in enumerate ((
         ("modo oscuro",    "cmd uimode night yes",                              "cmd uimode night no"),
         ("letra grande",   "settings put system font_scale 1.3",                "settings put system font_scale 1.0"),
         ("letra negrita",  "settings put secure font_weight_adjustment 300",    "settings put secure font_weight_adjustment 0"),
-        ("tres botones",   "cmd overlay enable " + BOTONES,                     "cmd overlay disable " + BOTONES))):
+        ("tres botones",   "cmd overlay enable-exclusive --category " + BOTONES, "cmd overlay enable-exclusive --category " + BOTONES.replace ("threebutton", "gestural")))):
     sh (pon); time.sleep (5)
     if que == "tres botones":                         # la barra nueva tarda, y la app vuelve a preguntar cada dos segundos
         for _ in range (15):
@@ -178,7 +185,10 @@ for i, (que, pon, quita) in enumerate ((
         else: print ("   este Android no ha puesto los tres botones")
         time.sleep (6)
     p = viva (que, p)
-    if que == "tres botones": nodos(); foto ("11-botones"); barras()
+    if que == "tres botones": nodos(); foto ("11-botones"); barras(); botones ("los tres botones, al ponerlos")
+    if que == "tres botones":                         # y abriendola ya con ellos, que es como los tiene quien los usa
+        sh ("am force-stop " + PKG); time.sleep (1); abre(); p = pid(); nodos(); foto ("11-botones-abre"); barras()
+        if not botones ("los tres botones, abriendo con ellos"): falla ("con la carcasa oscura, los botones de Android salen oscuros")
     sh (quita); time.sleep (4); p = viva ("quitar " + que, p)
     if not p or PKG not in sh ("dumpsys activity activities | grep -m1 -E 'ResumedActivity'"): sh ("am start -n " + ACT); time.sleep (8); p = pid()
 
