@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""LA APP INSTALADA, EN UN ANDROID DE VERDAD (emulado). Lo corre `.github/workflows/telefono.yml`.
+
+    python3 Tests/telefono.py Zati-release.apk carpeta-de-salida
+
+La abre, entra en cada ficha tocando su boton por el NOMBRE que lee TalkBack, la hace sonar, la gira, la manda atras, la
+mata y la reabre, y al final le echa 4000 toques al azar. Falla si se cae, si se cuelga o si un boton no aparece.
+La cuenta que no miente es el PID: si la app muere y el sistema la relanza, el numero cambia.
+"""
+import os, re, subprocess, sys, time
+
+PKG = "com.artifacts.zati"
+APK, OUT = sys.argv[1], sys.argv[2]
+os.makedirs (OUT, exist_ok=True)
+fallos = []
+
+
+def adb (*a, t=60, crudo=False):
+    try:
+        r = subprocess.run (("adb",) + a, capture_output=True, timeout=t)
+    except subprocess.TimeoutExpired:
+        return b"" if crudo else "(sin respuesta en %d s)" % t
+    return r.stdout if crudo else (r.stdout + r.stderr).decode ("utf8", "replace").strip()
+
+
+def sh (cmd, t=60): return adb ("shell", cmd, t=t)
+def pid (): return sh ("pidof " + PKG)
+
+
+def falla (que):
+    fallos.append (que); print ("FALLA   " + que, flush=True)
+
+
+def foto (n):
+    d = adb ("exec-out", "screencap", "-p", crudo=True)
+    open (os.path.join (OUT, n + ".png"), "wb").write (d)
+
+
+def nodos ():
+    """Lo que lee TalkBack: {nombre: (x, y)} de cada cosa con nombre en la pantalla."""
+    sh ("uiautomator dump /sdcard/v.xml", t=40)
+    x = sh ("cat /sdcard/v.xml")
+    sal = {}
+    for n in re.findall (r"<node [^>]*>", x):
+        nom = re.search (r'content-desc="([^"]*)"', n)[1] or re.search (r' text="([^"]*)"', n)[1]
+        a, b, c, d = map (int, re.search (r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', n).groups())
+        if nom and c > a and d > b: sal.setdefault (nom.upper(), ((a + c) // 2, (b + d) // 2))
+    return sal
+
+
+def toca (*nombres):
+    vistos = nodos()
+    for n in nombres:
+        for v, p in vistos.items():
+            if v == n or v.startswith (n + " ") or v.startswith (n + ","):
+                sh ("input tap %d %d" % p); time.sleep (1.5); return True
+    falla ("no encuentro %s; se ven: %s" % ("/".join (nombres), ", ".join (list (vistos)[:40])))
+    return False
+
+
+def viva (donde, antes):
+    p = pid()
+    if p != antes: falla ("%s: la app ha muerto (pid %s -> %s)" % (donde, antes, p or "ninguno"))
+    return p
+
+
+print ("android", sh ("getprop ro.build.version.release"), "|", sh ("getprop ro.product.cpu.abilist"),
+       "|", sh ("wm size"), sh ("wm density"))
+r = adb ("install", "-g", APK, t=180); print ("instalar:", r.splitlines()[-1])
+if "Success" not in r: sys.exit ("FALLA   no se instala")
+sh ("logcat -c"); sh ("settings put system accelerometer_rotation 0; settings put system user_rotation 0")
+ACT = sh ("cmd package resolve-activity --brief -c android.intent.category.LAUNCHER " + PKG).splitlines()[-1]
+
+
+def abre ():
+    r = sh ("am start -W -n " + ACT, t=90)
+    m = re.search (r"TotalTime: (\d+)", r); time.sleep (10)
+    return int (m[1]) if m else -1
+
+
+print ("arranque en frio: %d ms (traducido: no es el de un telefono)" % abre())
+p = pid()
+if not p: falla ("no arranca")
+foto ("01-abre")
+v = nodos(); print ("TalkBack lee %d nombres:" % len (v), ", ".join (list (v)[:60]))
+
+for i, n in enumerate (["PAD", "SEQ", "SONG", "MIX", "XY", "SETUP"]):
+    if toca (n):
+        foto ("%02d-%s" % (i + 2, n.lower())); p = viva (n, p)
+        sh ("input keyevent KEYCODE_BACK"); time.sleep (1.2)
+        if PKG not in sh ("dumpsys activity activities | grep -m1 -E 'ResumedActivity'"):
+            falla (n + ": atras ha sacado de la app en vez de cerrar la ventana"); abre(); p = pid()
+
+if toca ("PLAY"):
+    time.sleep (4); foto ("08-suena"); p = viva ("PLAY", p)
+    print ("sonido abierto:", sh ("dumpsys media.audio_flinger | grep -c 'Standby: no'"), "salida(s) en marcha")
+    toca ("STOP")
+
+sh ("settings put system user_rotation 1"); time.sleep (4); foto ("09-apaisado"); p = viva ("girar", p)
+sh ("settings put system user_rotation 0"); time.sleep (4); foto ("10-de-vuelta"); p = viva ("volver a girar", p)
+
+sh ("input keyevent KEYCODE_HOME"); time.sleep (4)
+sh ("am start -n " + ACT); time.sleep (4); foto ("11-vuelve"); p = viva ("ir a casa y volver", p)
+
+sh ("am force-stop " + PKG); time.sleep (1); abre(); p = pid(); foto ("12-reabre")
+if not p: falla ("no vuelve a arrancar")
+
+m = sh ("monkey -p %s -s 7 --throttle 25 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 "
+        "--pct-touch 60 --pct-motion 30 --pct-majornav 5 --pct-nav 5 -v 4000" % PKG, t=300)
+print ("aporreo:", m.splitlines()[-1] if m else "?"); time.sleep (3); foto ("13-aporreada")
+if "CRASH" in m or "NOT RESPONDING" in m: falla ("el aporreo la tumba")
+viva ("4000 toques al azar", p)
+
+mem = re.search (r"TOTAL PSS:\s+(\d+)|TOTAL\s+(\d+)", sh ("dumpsys meminfo " + PKG))
+if mem: print ("memoria: %d MB" % (int (mem[1] or mem[2]) // 1024))
+
+log = sh ("logcat -d", t=60); open (os.path.join (OUT, "logcat.txt"), "w").write (log)
+for l in log.splitlines():
+    if re.search (r"FATAL EXCEPTION|Fatal signal|ANR in " + re.escape (PKG) + r"|JUCE.*[Aa]ssert", l): falla ("registro: " + l[:200])
+
+print ("VEREDICTO: " + ("OK" if not fallos else "%d fallos" % len (fallos)))
+sys.exit (1 if fallos else 0)

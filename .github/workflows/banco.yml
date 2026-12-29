@@ -15,6 +15,8 @@ name: El banco
 on:
   push:
     branches: ["**"]
+    #  La prueba del telefono no toca nada de lo que se mide aqui: que un arreglo suyo no jubile la corrida en marcha.
+    paths-ignore: [".github/workflows/telefono.yml", "Tests/telefono.py"]
   workflow_dispatch:
 
 permissions:

@@ -1,0 +1,59 @@
+name: La app en un telefono
+
+#  LA APK DE VERDAD, INSTALADA Y USADA. El banco mide el binario de escritorio, y entre ese y lo que se instala hay otro
+#  compilador, otro sonido, otro teclado y otro ciclo de vida: aqui se instala la ultima `Zati-release.apk` publicada en dos
+#  Android de emulador y `Tests/telefono.py` la abre, la toca, la gira, la manda atras y la aporrea.
+#
+#  La APK es solo arm64 y el runner x86_64: vale porque las imagenes `google_apis` desde Android 11 traducen arm64.
+#  NO dice como va de rapida ni como suena -traducir cuesta-: dice que abre, que se maneja y que no se cae.
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/telefono.yml", "Tests/telefono.py"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: telefono-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  telefono:
+    name: Android ${{ matrix.api }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ["30", "35"]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+      - name: La APK publicada
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release download apk-latest -p Zati-release.apk
+      - name: El telefono
+        env: { API: "${{ matrix.api }}" }
+        run: |
+          sudo chmod 666 /dev/kvm
+          B=$ANDROID_HOME/cmdline-tools/latest/bin
+          IMG="system-images;android-$API;google_apis;x86_64"
+          (yes || true) | $B/sdkmanager --licenses >/dev/null 2>&1 || true
+          timeout 500 $B/sdkmanager --install emulator platform-tools "$IMG" >/dev/null
+          echo no | $B/avdmanager create avd -n t -k "$IMG" -d pixel_6 --force >/dev/null
+          (nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim \
+             -no-snapshot -memory 4096 -cores 4 > emulador.txt 2>&1 &)
+          timeout 60 $ANDROID_HOME/platform-tools/adb wait-for-device
+          for i in $(seq 1 120); do
+            [ "$($ANDROID_HOME/platform-tools/adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 2; done
+      - name: Usarla
+        env: { API: "${{ matrix.api }}" }
+        run: PATH=$ANDROID_HOME/platform-tools:$PATH timeout 780 python3 Tests/telefono.py Zati-release.apk telefono
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
+        with:
+          name: telefono-${{ matrix.api }}
+          path: |
+            telefono/
+            emulador.txt
+          retention-days: 5

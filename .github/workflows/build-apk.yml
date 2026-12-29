@@ -765,8 +765,4 @@ jobs:
           done < /tmp/viejos.txt
           echo "quitados $n artefactos, $mb MB"
 
-  # NOTE: the emulator smoke-test job was removed because the APK is now built
-  # for arm64-v8a only (the phone target), and GitHub's runners are x86_64 — the
-  # emulator could no longer install an arm64-only APK. A prior run already
-  # confirmed Zati installs and launches without crashing. To re-enable it,
-  # temporarily add "x86_64" back to androidArchitectures in Zati.jucer.
+  #  La APK publicada se instala y se usa en dos Android de emulador en `telefono.yml` (el emulador traduce arm64).
