@@ -88,7 +88,8 @@ def registro (n=40):
     """Lo que el telefono dice de la app cuando algo va mal: su muerte, su cuelgue y lo que escribe ella."""
     vistos = []
     for l in sh ("logcat -d", t=60).splitlines():
-        if re.search (r"WindowManager|CoreBackPreview|Monkey|ActivityTaskManager: START|ziparchive", l): continue
+        if re.search (r"WindowManager|CoreBackPreview|Monkey|ActivityTaskManager: |ziparchive|ImeTracker|InputManager-JNI|AppsFilter|avc: |TopTaskTracker|"
+                      r"AppWidgetService|CarrierSvc|MediaFocusControl", l): continue
         if re.search (r"am_proc_died|has died|Fatal signal|tombstoned|F DEBUG|FATAL|ANR|Undefined|ndk_translation|berberis|nativebridge|"
                       r"AndroidRuntime|JUCE|" + re.escape (PKG), l):
             c = re.sub (r"^\S+ \S+ +\d+ +\d+ ", "", l)[:230]

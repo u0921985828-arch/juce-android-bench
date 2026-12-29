@@ -106,7 +106,7 @@ codigo.
 | una pantalla PROPUESTA, antes de escribirla | `Tests/maquetas.py --contraste` |
 | nombres visibles, comentarios, cualquier texto de `Source/` | `Tests/marcas.py` |
 | la ficha de Play | `Tests/store.py` |
-| **lo que se instala**: permisos, ciclo de vida, atras, girar, sonido de Android, o la APK antes de mandarla | `Tests/telefono.py`, que corre en `telefono.yml` sobre la ultima APK publicada: dos Android de emulador, abre, toca cada ficha, gira, va y vuelve, y 4000 toques al azar |
+| **lo que se instala**: permisos, ciclo de vida, atras, girar, sonido de Android, o la APK antes de mandarla | `Tests/telefono.py`, que corre en `telefono.yml` sobre la ultima APK publicada: tres Android de emulador, abre, toca cada ficha, gira, va y vuelve, y 4000 toques al azar |
 | afinar una receta de la fabrica | `Tests/analiza.py` |
 | combinaciones que nadie escribiria | `build/Soak_artefacts/Release/Soak` |
 | coste por etapa del motor | `build/Cpu_artefacts/Release/Cpu` |

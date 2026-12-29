@@ -2806,7 +2806,7 @@ private:
     void disarmConfirm();
     void anuncia (const juce::String& texto);
     juce::TextButton* confirmPending = nullptr;
-    juce::String      confirmOldText, confirmAviso, confirmPie;
+    juce::String      confirmOldText, confirmOldTitle, confirmAviso, confirmPie;
     double            confirmMs = 0.0;
 
     // --- Language ---------------------------------------------------------

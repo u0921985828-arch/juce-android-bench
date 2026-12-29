@@ -254,7 +254,7 @@ def main():
            "pads que dicen al lector otra cosa que lo que llevan, al abrir y en otro idioma: %d (llenos, %d)"
            % (r.get ("pads_mienten", -1), r.get ("pads_llenos", 0)))
     regla ("titulos", r.get ("titulos_copiados", 0) > 0 and r.get ("titulos_viejos", -1) == 0,
-           "nombres accesibles copiados del rotulo que cambian con el idioma: %d, se quedan en el anterior: %d"
+           "tapas que leen su rotulo y cambian con el idioma: %d, se quedan en el anterior: %d"
            % (r.get ("titulos_copiados", 0), r.get ("titulos_viejos", -1)))
 
     regla ("singuardar", r.get ("limpio_avisa", -1) == 0 and r.get ("sucio_avisa", -1) == 1

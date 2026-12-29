@@ -13574,7 +13574,8 @@ void MainComponent::auditFeria()
         ZatiColours::setSkin (piel);
     }
 
-    //  p. Un nombre accesible copiado del rotulo sigue al idioma (accesibilidad#4).
+    //  p. Una tapa que lee su rotulo lee el de AHORA: al cambiar de idioma (accesibilidad#4) y al cambiar de texto, que PLAY se
+    //  leia «PLAY» con STOP escrito encima (telefono).
     //  Y LOS PADS DICEN LO QUE LLEVAN, tal como los deja el arranque y en el otro idioma: decian VACIO estando llenos.
     int titulosCopiados = 0, titulosViejos = 0, padsMienten = 0, padsLlenos = 0;
     const auto mienten = [&]
@@ -13589,18 +13590,25 @@ void MainComponent::auditFeria()
     };
     {
         mienten();
+        const auto leido = [] (juce::Button& b) { auto* ah = b.getAccessibilityHandler(); return ah != nullptr ? ah->getTitle() : juce::String(); };
         std::vector<std::pair<juce::Component::SafePointer<juce::Button>, juce::String>> antes;
         std::function<void (juce::Component&)> junta = [&] (juce::Component& c)
         {
             for (auto* h : c.getChildren())
             {
                 if (auto* b = dynamic_cast<juce::Button*> (h))
-                    if (b->getButtonText().isNotEmpty() && b->getTitle() == b->getButtonText())
+                    if (b->getButtonText().isNotEmpty() && leido (*b) == b->getButtonText())
                         antes.push_back ({ b, b->getButtonText() });
                 junta (*h);
             }
         };
         junta (*this);
+        for (auto& [b, t] : antes)
+        {
+            b->setButtonText (t + " Z");
+            if (leido (*b) == t) { ++titulosViejos; std::cerr << "se lee lo de antes: " << t << "\n"; }
+            b->setButtonText (t);
+        }
         const auto idioma = Lang::current();
         Lang::set (idioma == Lang::en ? Lang::es : Lang::en);
         retranslateUi();
@@ -13608,7 +13616,7 @@ void MainComponent::auditFeria()
             if (b != nullptr && b->getButtonText() != t)
             {
                 ++titulosCopiados;
-                if (b->getTitle() == t) ++titulosViejos;
+                if (leido (*b) == t) ++titulosViejos;
             }
         mienten();
         Lang::set (idioma);

@@ -7814,12 +7814,9 @@ void MainComponent::refrescaRanuras()
 
         b->setToggleState (fx >= 0 && fxEncendido (fx), juce::dontSendNotification);
 
-        //  Y EL NOMBRE PARA QUIEN NO VE LA PANTALLA. El rotulo YA es el nombre
-        //  -eso lo hace `retranslateUi` para todo el arbol- y ahi esta el
-        //  agujero: estas dos tapas cambian de texto DESPUES, cada vez que una
-        //  ranura cambia de contenido, asi que se quedaban con el nombre del
-        //  efecto de antes. Un «+» ademas no dice nada: se lee «ranura vacia».
-        b->setTitle (fx < 0 ? T ("VACIA") : juce::String (fxDefs[fx].name));
+        //  Y EL NOMBRE PARA QUIEN NO VE LA PANTALLA: el rotulo, menos el «+»,
+        //  que no dice nada y se lee «ranura vacia».
+        b->setTitle (fx < 0 ? T ("VACIA") : juce::String());
 
         //  Y EL CANALON DEL RACK, la MISMA ranura y la misma tabla. Eran dos
         //  sitios que decian lo que hay en una ranura y solo uno se
@@ -12643,7 +12640,6 @@ void MainComponent::refreshAccessibleNames()
         n.s.setDescription (T (n.what));
     }
 
-    padRackBtn.setTitle (T ("RACK"));
     padRackBtn.setDescription (T ("del pad"));
     padCanalBtn.setDescription (T ("del pad"));
 
@@ -13155,14 +13151,10 @@ void MainComponent::retranslateUi()
     //  sea que la app entera suena a «boton».
     //
     //  Y el rotulo YA ES el nombre: si la tapa dice VACIAR, «VACIAR» es
-    //  exactamente lo que hay que leer en voz alta. Lo unico que faltaba era
-    //  copiarlo, y aqui -al final de `retranslateUi`- porque aqui los rotulos
-    //  ya estan puestos EN EL IDIOMA QUE TOCA: hacerlo en el constructor los
-    //  dejaria clavados en el idioma del arranque, que es el mismo fallo que
-    //  las tres pestañas de AJUSTES.
+    //  exactamente lo que hay que leer en voz alta. NO SE COPIA: una tapa sin
+    //  `setTitle` lee su rotulo de ahora (`Boton::Lector`). Copiado aqui, PLAY
+    //  se seguia leyendo «PLAY» con STOP escrito encima (telefono).
     //
-    //  Sin pisar lo que ya tiene nombre a mano: ahi el rotulo dice menos que la
-    //  frase escrita -«01» contra «Pad 1»- y quien la escribio sabia por que.
     //  Y LOS DESLIZADORES, QUE NO LLEVAN ROTULO Y POR ESO SE QUEDABAN FUERA.
     //
     //  El barrido de abajo copia el rotulo de una TAPA a su nombre, y con eso
@@ -13178,25 +13170,6 @@ void MainComponent::retranslateUi()
     for (const auto& m : tablaDeMandos())
         if (m.s != nullptr) m.s->setTitle (T (m.clave));
 
-    std::function<void (juce::Component&)> nombra = [&] (juce::Component& c)
-    {
-        for (auto* h : c.getChildren())
-        {
-            if (auto* b = dynamic_cast<juce::Button*> (h))
-            {
-                //  Lo copiado se vuelve a copiar; lo escrito a mano no se pisa (accesibilidad#4).
-                auto& p = b->getProperties();
-                const bool copiado = b->getTitle() == p["tituloCopiado"].toString();
-                if ((b->getTitle().isEmpty() || copiado) && b->getButtonText().isNotEmpty())
-                {
-                    b->setTitle (b->getButtonText());
-                    p.set ("tituloCopiado", b->getButtonText());
-                }
-            }
-            nombra (*h);
-        }
-    };
-    nombra (*this);
     refreshAccessibleNames();   // otra vez, con los textos ya traducidos (accesibilidad#23)
 
     resized();
@@ -13418,6 +13391,7 @@ bool MainComponent::armConfirm (juce::TextButton& b, const juce::String& armedTe
     confirmOldText = b.getButtonText();
     confirmMs      = kConfirmMs;
     b.setButtonText (armedText);
+    confirmOldTitle = b.getTitle();
     b.setTitle (armedText);   // el lector oye la pregunta (accesibilidad#5)
     confirmPie   = status.getText();
     confirmAviso = T ("Toca otra vez para confirmar");
@@ -13444,7 +13418,7 @@ void MainComponent::disarmConfirm()
     confirmPending = nullptr;
     confirmMs      = 0.0;
     b->setButtonText (confirmOldText);
-    b->setTitle (confirmOldText);
+    b->setTitle (confirmOldTitle);
     if (status.getText() == confirmAviso)
         status.setText (confirmPie, juce::dontSendNotification);
     //  Each button gets back the style it was BUILT with, not a guess.
@@ -13730,10 +13704,10 @@ void MainComponent::pushUndo (const juce::String& what)
 void MainComponent::refrescaNombresDeshacer()
 {
     undoButton.setTitle (undoStack.empty()
-                           ? T ("DESHACER")
+                           ? juce::String()
                            : T ("DESHACER %1", undoStack.back().label));
     redoButton.setTitle (redoStack.empty()
-                           ? T ("REHACER")
+                           ? juce::String()
                            : T ("REHACER %1", redoStack.back().label));
 }
 

@@ -51,11 +51,15 @@ def display_alive():
         return False
 
 
+SALIDAS = []                                          # con que acabo cada corrida: un -1 abajo sin esto no dice por que
+
+
 def one (home, extra_env):
     env = dict (os.environ, HOME=home, ZATI_AUDIT="1", ZATI_SIZE="412x915",
                 DISPLAY=PANTALLA)
     env.update (extra_env)
     out = subprocess.run ([APP], env=env, capture_output=True, timeout=180)
+    SALIDAS.append (out.returncode)
     return out.stdout.decode ("utf8", "replace")
 
 
@@ -226,6 +230,7 @@ def main():
         #  fue por el camino de error sin limpiar.
         leftovers = [f for f in wavs if not f.endswith (".wav")]
         wavs = [f for f in wavs if f.endswith (".wav")]
+        estado = os.path.exists (os.path.join (home, "Music", "ZATI", ".sesion", "state.xml"))
 
         #  Segunda corrida sobre la misma casa: la que de verdad importa, que
         #  es si la app se encuentra a si misma al volver.
@@ -249,11 +254,11 @@ def main():
         if not ok:
             bad += 1
             missing = sorted (set ("pad%02d.wav" % (i + 1) for i in range (EXPECTED)) - set (wavs))
-            print ("FALLA corrida %d: %d/%d WAV%s%s  recuperados=%d"
+            print ("FALLA corrida %d: %d/%d WAV%s%s  recuperados=%d  state.xml al cerrar: %s  salidas %s"
                    % (r + 1, len (wavs), EXPECTED,
                       "  faltan " + ",".join (missing) if missing else "",
                       "  sobran " + ",".join (leftovers) if leftovers else "",
-                      restored))
+                      restored, "si" if estado else "NO", SALIDAS[-2:]))
         else:
             print ("corrida %d: %d WAV, %d recuperados" % (r + 1, len (wavs), restored))
 

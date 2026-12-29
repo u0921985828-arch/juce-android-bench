@@ -1169,13 +1169,14 @@ namespace UiAudit
              << ",\"inSlider\":" << (insideSlider ? 1 : 0)
              << ",\"capa\":" << capa
              << ",\"scrolled\":" << (scrolled ? 1 : 0)
-             //  Y SI TIENE NOMBRE PARA QUIEN NO LO VE. `Component::getTitle` es
-             //  lo que un lector de pantalla lee: sin el, un control se anuncia
+             //  Y SI TIENE NOMBRE PARA QUIEN NO LO VE: el `getTitle` del lector, que
+             //  en una tapa es su rotulo. Sin el, un control se anuncia
              //  por su clase -«boton»- y la app entera suena igual. No es una
              //  regla dura -un chip de banco no necesita mas nombre que su
              //  letra- pero sin la cifra, «esta accesible» y «tiene nombre el
              //  10 %» son la misma corrida en verde. Ver Tests/carga.py.
-             << ",\"nombre\":" << (c.getTitle().isNotEmpty() ? 1 : 0)
+             << ",\"nombre\":" << (c.getTitle().isNotEmpty() || (dynamic_cast<juce::Button*> (&c) != nullptr
+                                                                     && dynamic_cast<juce::Button&> (c).getButtonText().isNotEmpty()) ? 1 : 0)
              //  Y CUANTO AIRE DEJA SU PROPIO DIBUJO, que es lo que separa la
              //  banda RESERVADA del hueco que se VE.
              //

@@ -768,4 +768,4 @@ jobs:
           done < /tmp/viejos.txt
           echo "quitados $n artefactos, $mb MB"
 
-  #  La APK publicada se instala y se usa en dos Android de emulador en `telefono.yml` (el emulador traduce arm64).
+  #  La APK publicada se instala y se usa en varios Android de emulador en `telefono.yml` (el emulador traduce arm64).
