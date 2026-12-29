@@ -559,7 +559,7 @@ inline juce::Font fuenteFamilia (int altoBanda)
 //  pixeles en las veintiuna cabeceras.
 inline juce::Font fuentePreset()
 {
-    return ZatiColours::monoFont (Metrics::fLabel, true).withExtraKerningFactor (0.06f);
+    return ZatiColours::rotuloFont (Metrics::fLabel);
 }
 
 inline juce::String textoPreset (int fam, int pre)
@@ -1357,7 +1357,7 @@ namespace ZatiTour
           "puesto lo enciende o lo apaga. Son del CANAL del pad elegido: cambiar "
           "de pad cambia la fila.",
 
-          "Los tres de arriba mueven el efecto que tengas abierto, y debajo pone "
+          "Estos tres mandos mueven el efecto que tengas abierto, y debajo pone "
           "lo que hace cada uno. Toca el nombre del efecto y pasan a mover el pad "
           "elegido.",
 
@@ -1368,8 +1368,9 @@ namespace ZatiTour
           "Dieciseis pasos por dieciseis pads. Toca una casilla y ese pad suena "
           "ahi; arrastra el dedo para escribir varias seguidas.",
 
-          "Con un paso tocado aparecen debajo sus mandos: nota, fuerza, "
-          "repeticion, filtro y los cuatro bloqueos.",
+          "Con un paso tocado salen debajo sus mandos: NOTA, GOLPE, REPETIR y "
+          "CORTE. ATAQUE, SUELTA, INICIO y PAN van con ellos o en PATRON. No "
+          "tocan los otros pasos.",
 
           "La misma musica por tono en vez de por pasos. Varias notas en una "
           "columna son un acorde, y arrastrando se estira lo que dura cada una. "
@@ -1382,12 +1383,14 @@ namespace ZatiTour
           "TAP marca el tempo tocando al ritmo. En la vista de audio de la "
           "CANCION, CLIC pone el metronomo mientras grabas.",
 
-          "Recorte, afinado, filtro, envolvente y bucle. AUTO CHOP parte un break "
-          "por sus golpes y lo reparte por los pads.",
+          "La onda del pad suena de INICIO a FIN, con SUAVE IN y SUAVE OUT en "
+          "los bordes, y BUCLE la repite. AUTO CHOP parte un break por sus golpes "
+          "y lo reparte por los pads.",
 
-          "CINTA o TONO, ganancia, filtro y envolvente. REV lo toca al reves, "
-          "AUTOCUT corta su golpe anterior y BOMBEO agacha a los demas cuando "
-          "suena.",
+          "AFINAR, GANANCIA, PAN, ATAQUE, SUELTA y el filtro. CINTA cambia tono "
+          "y duracion a la vez; TONO, solo el tono. En las otras paginas, REV lo "
+          "toca al reves, AUTOCUT corta su golpe anterior y BOMBEO agacha a los "
+          "demas.",
 
           "Un sintetizador en un pad: eliges familia y preset, y el pad se toca "
           "como una tecla. Su ficha trae doce mandos.",

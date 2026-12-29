@@ -4287,6 +4287,7 @@ private:
     //  botonera se queda abajo con su propio panel.
     juce::Rectangle<int> tourBotonera;
     void tourPrepara (int paso);              // abre la ficha que el paso explica
+    juce::Rectangle<int> tapaPintada (const juce::Component& c) const;
     juce::Rectangle<int> tourObjetivo (int paso) const;
     void showTour (int paso);
     //  EL ROTULO DE LA ULTIMA TAPA, en un solo sitio. Lo piden dos: showTour,

@@ -464,7 +464,7 @@ public:
         //  proyecto de verdad ensenaba «VOCAL CHO...» en los dieciseis pads.
         const auto nombre = loaded ? padName.toUpperCase() : juce::String();
         auto cajaNombre = r.withTrimmedLeft (10.0f).withTrimmedRight (r.getWidth() < 72.0f ? 4.0f : 10.0f).reduced (0.0f, 7.0f);
-        auto fuenteNombre = ZatiColours::monoFont (Metrics::fMeta).withExtraKerningFactor (0.06f);
+        auto fuenteNombre = ZatiColours::textoFont (Metrics::fMeta).withExtraKerningFactor (0.06f);
         if (r.getHeight() < kAltoDosRenglones) fuenteNombre = ZatiColours::encajada (fuenteNombre, nombre, cajaNombre.getWidth());
         const auto renglones = enRenglones (nombre, fuenteNombre,
                                             cajaNombre.getWidth(), r.getHeight() >= kAltoDosRenglones ? 2 : 1);

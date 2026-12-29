@@ -42,14 +42,12 @@ juce_add_gui_app(Zati
 
 juce_generate_juce_header(Zati)
 
-# Bundled fonts (Oswald display + JetBrains Mono) as binary data.
+# La letra de la casa (Oswald, dos pesos) como datos binarios.
 # Y NADA MAS: la fabrica se sintetiza entera, asi que la app no
 # distribuye audio de nadie. Ver THIRD-PARTY.md.
 juce_add_binary_data(ZatiData SOURCES
     Source/fonts/OswaldBold.ttf
     Source/fonts/OswaldMedium.ttf
-    Source/fonts/JetBrainsMonoRegular.ttf
-    Source/fonts/JetBrainsMonoBold.ttf
     Source/texturas/papel.png
     Source/texturas/grafito.png
     Source/texturas/acero.png

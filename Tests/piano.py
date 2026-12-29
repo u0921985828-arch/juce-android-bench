@@ -435,8 +435,7 @@ else:
 #
 #  Ninguna de las diecinueve reglas de `expo.py` puede verlo: una nota
 #  seleccionada con anillo se maqueta exactamente igual que una rellena, mismo
-#  rectangulo y mismo sitio. Es la misma figura que `Cifras::dibuja` sacando su
-#  ancho de la fuente, y se mide igual: leyendo el fuente, que es donde vive la
+#  rectangulo y mismo sitio. Se mide leyendo el fuente, que es donde vive la
 #  decision. `maqueta.py` y `suministro.py` ya tienen esta forma.
 #
 #  Roto a proposito -dejando solo los `drawRect`- dice «la seleccion del piano

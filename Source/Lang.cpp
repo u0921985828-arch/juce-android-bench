@@ -1153,10 +1153,11 @@ namespace
           "SONG",
           "歌曲",
           "الأغنية" },
-        { "CINTA o TONO, ganancia, filtro y envolvente. REV lo toca al reves, AUTOCUT corta su golpe anterior y BOMBEO agacha a los demas cuando suena.", "CINTA o TONO, ganancia, filtro y envolvente. REV lo toca al revés, AUTOCUT corta su golpe anterior y BOMBEO agacha a los demás cuando suena.",
-          "TAPE or PITCH, gain, filter and envelope. REV plays it backwards, AUTOCUT cuts its previous hit and DUCK lowers the rest while it plays.",
-          "磁带或音高、增益、滤波与包络。REV 倒放，AUTOCUT 截断它的上一次触发，闪避在它发声时压低其他音垫。",
-          "شريط أو نغمة، الكسب والمرشح والغلاف. REV يعزفه معكوسًا، وAUTOCUT يقطع ضربته السابقة، و«خفض» ينزل البقية حين يعزف." },
+        { "AFINAR, GANANCIA, PAN, ATAQUE, SUELTA y el filtro. CINTA cambia tono y duracion a la vez; TONO, solo el tono. En las otras paginas, REV lo toca al reves, AUTOCUT corta su golpe anterior y BOMBEO agacha a los demas.",
+          "AFINAR, GANANCIA, PAN, ATAQUE, SUELTA y el filtro. CINTA cambia tono y duración a la vez; TONO, solo el tono. En las otras páginas, REV lo toca al revés, AUTOCUT corta su golpe anterior y BOMBEO agacha a los demás.",
+          "TUNE, GAIN, PAN, ATTACK, RELEASE and the filter. TAPE changes pitch and length together; TONE, pitch only. On the other pages, REV plays it backwards, AUTOCUT cuts its previous hit and DUCK lowers the rest.",
+          "调音、增益、声像、起音、释音与滤波。磁带同时改变音高与长度；变调只改变音高。在其他页面，REV 倒放，自切截断它的上一次触发，闪避压低其他音垫。",
+          "الدوزنة والكسب والاتزان والهجوم والتلاشي والمرشح. «شريط» يغيّر النغمة والمدة معًا، و«نغمة» تغيّر النغمة وحدها. وفي الصفحات الأخرى REV يعزفه معكوسًا و«قطع تلقائي» يقطع ضربته السابقة و«خفض» ينزل البقية." },
         { "CLIC, en la vista de audio de la CANCION, es el metronomo", "CLIC, en la vista de audio de la CANCIÓN, es el metrónomo",
           "CLICK, in the SONG audio view, is the metronome",
           "歌曲音频视图中的 CLICK 就是节拍器",
@@ -1257,7 +1258,7 @@ namespace
           "Patterns are placed in time, on four lanes",
           "乐句按时间排布在四条轨道上",
           "توضع الأنماط على الزمن، في أربعة مسارات" },
-        { "Los tres de arriba mueven el efecto que tengas abierto, y debajo pone lo que hace cada uno. Toca el nombre del efecto y pasan a mover el pad elegido.", "",
+        { "Estos tres mandos mueven el efecto que tengas abierto, y debajo pone lo que hace cada uno. Toca el nombre del efecto y pasan a mover el pad elegido.", "",
           "The three up top move the effect you have open, and below each one says what it does. Tap the effect's name and they move the chosen pad instead.",
           "上方三个旋钮控制当前打开的效果，下方写着各自的作用。点按效果名称，它们就改为控制所选音垫。",
           "المقابض الثلاثة في الأعلى تحرك المؤثر المفتوح، وتحت كل منها ما يفعله. المس اسم المؤثر فتنتقل لتحريك الباد المختار." },
@@ -1638,12 +1639,11 @@ namespace
           "十六步乘十六个音垫。点触格子即让该音垫在此发声；拖动手指可连续写入多个。",
           "ستة عشر خطوة في ستة عشر بادًا. المس خلية فيُعزف ذلك الباد هناك؛ واسحب إصبعك لكتابة عدة خلايا متتالية." },
 
-        { "Con un paso tocado aparecen debajo sus mandos: nota, fuerza, "
-          "repeticion, filtro y los cuatro bloqueos.", "Con un paso tocado aparecen debajo sus mandos: nota, fuerza, repetición, filtro y los cuatro bloqueos.",
-          "With a step selected its controls appear underneath: note, velocity, "
-          "roll, filter and the four p-locks.",
-          "选中某一步后，其参数会出现在下方：音高、力度、连打、滤波与四项参数锁定。",
-          "عند اختيار خطوة تظهر مقابضها أسفلها: النوتة والقوة والتكرار والمرشح والأقفال الأربعة." },
+        { "Con un paso tocado salen debajo sus mandos: NOTA, GOLPE, REPETIR y CORTE. ATAQUE, SUELTA, INICIO y PAN van con ellos o en PATRON. No tocan los otros pasos.",
+          "Con un paso tocado salen debajo sus mandos: NOTA, GOLPE, REPETIR y CORTE. ATAQUE, SUELTA, INICIO y PAN van con ellos o en PATRÓN. No tocan los otros pasos.",
+          "Tap a step and its controls appear underneath: NOTE, HIT, REPEAT and CUTOFF. ATTACK, RELEASE, START and PAN sit with them or in PATTERN. They change that step only.",
+          "选中一步后，其控制出现在下方：音符、力度、重复与截止。起音、释音、起点与声像与它们在一起或在乐句页。只改变这一步。",
+          "عند لمس خطوة تظهر مقابضها أسفلها: النوتة والضربة والتكرار والقطع. والهجوم والتلاشي والبداية والاتزان معها أو في «نمط». ولا تغيّر إلا تلك الخطوة." },
 
         { "La misma musica por tono en vez de por pasos. Varias notas en una "
           "columna son un acorde, y arrastrando se estira lo que dura cada una. "
@@ -1667,13 +1667,10 @@ namespace
           "هنا يعيش ما يحدث للنمط كله: السلسلة والإزاحة والمضاعفة والأنسنة "
           "والنسخ واللصق والسوينغ والشبكة." },
 
-        { "Recorte, afinado, filtro, envolvente y bucle. AUTO CHOP parte un break "
-          "por sus golpes y lo reparte por los pads.", "",
-          "Trim, tuning, filter, envelope and loop. AUTO CHOP splits a break at its "
-          "hits and spreads it across the pads.",
-          "裁切、调音、滤波、包络与循环。自动切片会按鼓点切开一段循环并分配到各音垫。",
-          "القص والدوزنة والمرشح والغلاف والحلقة. و«التقطيع التلقائي» يقسم اللفة "
-          "عند ضرباتها ويوزعها على البادات." },
+        { "La onda del pad suena de INICIO a FIN, con SUAVE IN y SUAVE OUT en los bordes, y BUCLE la repite. AUTO CHOP parte un break por sus golpes y lo reparte por los pads.", "",
+          "The pad's wave plays from START to END, with FADE IN and FADE OUT at the edges, and LOOP repeats it. AUTO CHOP splits a break at its hits and spreads it across the pads.",
+          "音垫的波形从起点播放到终点，两端有淡入与淡出，循环会重复它。自动切片会按鼓点切开一段循环并分配到各音垫。",
+          "موجة الباد تعزف من البداية إلى النهاية، مع تلاشٍ عند الطرفين، والحلقة تكررها. و«التقطيع التلقائي» يقسم اللفة عند ضرباتها ويوزعها على البادات." },
 
         { "Los patrones colocados en el tiempo, en cuatro carriles. Un bloque "
           "dura los PASOS que ocupa: se parte con las tijeras y se copia medio.", "",

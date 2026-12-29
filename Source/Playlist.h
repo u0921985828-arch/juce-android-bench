@@ -541,7 +541,7 @@ public:
             g.fillRect (gut);
             g.setColour (mudo ? ZatiColours::textOn (ZatiColours::red)
                               : ZatiColours::inkDim);
-            g.setFont (ZatiColours::monoFont (Metrics::fMeta, true));
+            g.setFont (ZatiColours::textoFont (Metrics::fMeta, true));
             g.drawText (juce::String (lane + 1), gut, juce::Justification::centred);
             if (mudo)
                 g.fillRect (gut.getX() + 3.0f, gut.getCentreY() - 0.5f, gut.getWidth() - 6.0f, 1.4f);
@@ -632,7 +632,7 @@ public:
                                         ? ZatiColours::chassisTop.overlaidWith (ZatiColours::groove (0.28f)).overlaidWith (col.withAlpha (0.30f)) : col;
                 g.setColour (mudoB ? ZatiColours::textOn (ZatiColours::chassisTop)
                                    : ZatiColours::textOn (debajo));
-                g.setFont (ZatiColours::monoFont (Metrics::fMeta, true));
+                g.setFont (ZatiColours::textoFont (Metrics::fMeta, true));
                 g.drawText (b.bank >= 0 ? "P" + juce::String (b.bank + 1)
                                         : juce::String (-b.bank).paddedLeft ('0', 2),
                             texto,
@@ -723,7 +723,7 @@ public:
         if (numBloques == 0 && numClips == 0)
         {
             const auto que = T ("toca una casilla para poner el patron");
-            const auto f = ZatiColours::monoFont (Metrics::fMeta, true);
+            const auto f = ZatiColours::textoFont (Metrics::fMeta, true);
             const auto caja = r.withTrimmedLeft (gutter)
                                .withSizeKeepingCentre (juce::jmin (r.getWidth() - gutter, (int) std::ceil (juce::GlyphArrangement::getStringWidth (f, que)) + 2 * Metrics::md), 24);
             g.setColour (ZatiColours::screenBg.withAlpha (0.85f));
@@ -783,7 +783,7 @@ public:
         if (regla() > 0)
         {
             g.setColour (ZatiColours::inkDim);
-            g.setFont (ZatiColours::monoFont (Metrics::fTiny, true));
+            g.setFont (ZatiColours::textoFont (Metrics::fTiny, true));
             for (int c = 0; c < barsView; c += (barsView > 8 ? 2 : 1))
                 g.drawText (juce::String (base + c + 1),
                             (int) ((float) r.getX() + gutter + barW * (float) c) + 2, 0,
@@ -1246,7 +1246,7 @@ public:
             }
 
             g.setColour (ZatiColours::textOn (mudo ? ZatiColours::chassisTop : col));
-            g.setFont (ZatiColours::monoFont (Metrics::fMeta, true));
+            g.setFont (ZatiColours::textoFont (Metrics::fMeta, true));
             const auto rot = c.toma >= 0 ? "T" + juce::String (c.toma + 1) + (c.capas > 1 ? " x" + juce::String (c.capas) : juce::String())
                                          : juce::String (c.pad + 1).paddedLeft ('0', 2);
             //  Y SOBRE SU PROPIO COLOR: la onda va de la misma tinta que la

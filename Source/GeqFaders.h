@@ -78,7 +78,7 @@ public:
         g.setColour (ZatiColours::screenBg);
         g.fillRoundedRectangle (r, Metrics::radio);
 
-        const auto letra = ZatiColours::monoFont (Metrics::fTiny, false);
+        const auto letra = ZatiColours::textoFont (Metrics::fTiny, false);
         for (int b = 0; b < kBandas; ++b)
         {
             const auto col = columna (b);

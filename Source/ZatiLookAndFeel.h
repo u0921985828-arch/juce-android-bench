@@ -19,7 +19,7 @@
 //  meaning and "one colour per zati" would stop being readable.
 //
 //  All components read tokens from ZatiColours — no hardcoded colour in a
-//  component. Fonts: Oswald/JetBrains Mono, bundled.
+//  component. Font: Oswald, bundled.
 // ============================================================================
 #include "Iconos.h"
 
@@ -464,15 +464,13 @@ namespace ZatiColours
         setSkin (f.existsAsFile() ? f.loadFileAsString().trim().getIntValue() : kSkinDeFabrica);
     }
 
-    // Bundled typefaces (Oswald display + JetBrains Mono). Cached once.
+    //  UNA SOLA LETRA EN TODA LA APP: Oswald, en dos pesos. Con las cifras del mismo ancho (Tools/letra.py).
     inline juce::Typeface::Ptr face (const char* data, int size)
     {
         return juce::Typeface::createSystemTypefaceFor (data, (size_t) size);
     }
     inline juce::Typeface::Ptr oswaldBold ()   { static auto t = face (BinaryData::OswaldBold_ttf,   BinaryData::OswaldBold_ttfSize);   return t; }
     inline juce::Typeface::Ptr oswaldMedium () { static auto t = face (BinaryData::OswaldMedium_ttf, BinaryData::OswaldMedium_ttfSize); return t; }
-    inline juce::Typeface::Ptr monoRegular ()  { static auto t = face (BinaryData::JetBrainsMonoRegular_ttf, BinaryData::JetBrainsMonoRegular_ttfSize); return t; }
-    inline juce::Typeface::Ptr monoBold ()     { static auto t = face (BinaryData::JetBrainsMonoBold_ttf,    BinaryData::JetBrainsMonoBold_ttfSize);    return t; }
 
     // Condensed display face (Oswald) — big pad numerals / wordmark.
     //  accesibilidad#26: el tamano de letra del sistema, con tope; lo pone el arranque.
@@ -487,26 +485,18 @@ namespace ZatiColours
     //  LA LETRA MAS PEQUENA DE LA CASA: una mayuscula de 8 px, que son 11 sp de Roboto. La mide `Tests/legible.py`.
     inline constexpr float kLetraMin = 14.7f;
 
-    // Monospaced UI/LCD face (JetBrains Mono).
-    //  POR DEBAJO DE 14.5 LA MONO NO SE LEE -a 11 la mayuscula mide 6 px y un 8 es un 0- y ahi manda la condensada: a
-    //  igual ancho es un 45 % mas alta, asi que crece un 25 % y aun sobra sitio.
-    inline juce::Font monoFont (float h, bool bold = false)
+    //  EL TEXTO CORRIDO Y LAS LECTURAS. Fue JetBrains Mono por encima de 14.5 y Oswald por debajo, o sea dos letras segun
+    //  el tamano: en la misma ficha el parrafo salia de maquina de escribir y su tapa condensada («hay fuentes que no
+    //  cambiaste y al ojo queda diferente»). Es Oswald siempre, un 12-25 % mas alta que el token porque es mas estrecha.
+    inline juce::Font textoFont (float h, bool bold = false)
     {
-        if (h < 14.5f) return displayFont (juce::jmax (kLetraMin, h * 1.25f), bold);
-        return juce::Font (juce::FontOptions (bold ? monoBold() : monoRegular()).withHeight (h * escalaTexto.load()));   // estabilidad#17
+        return displayFont (juce::jmax (kLetraMin, h <= 14.0f ? h * 1.25f : juce::jmax (17.5f, h * 1.12f)), bold);
     }
 
     //  The NAME of a thing, as opposed to its value.
     //
-    //  Everything on the face was set in the same monospaced face, titles and
-    //  readouts alike, which is why it read flat: one voice saying two
-    //  different kinds of thing. Names go in the condensed display face,
-    //  tracked wide the way lettering is silkscreened onto a panel; values
-    //  stay monospaced, where digits line up under each other and a number
-    //  that changes does not move the ones beside it.
-    //
-    //  Oswald is condensed, so it needs a couple of pixels of height to match
-    //  the mono it sits next to.
+    //  Names are tracked wide, the way lettering is silkscreened onto a panel;
+    //  values are set tight. Same face, two spacings.
     //  LO QUE UN ROTULO DE CONTROL SUMA SOBRE EL TOKEN QUE LE DAN.
     //
     //  Estaba suelto dentro de `labelFont` -dos `h + 2.0f`- y no lo sabia
@@ -514,7 +504,7 @@ namespace ZatiColours
     //  esto o la banda se le queda dos pixeles corta. Ver `Metrics::banda`.
     inline constexpr float labelExtra = 2.0f;
 
-    inline juce::Font labelFont (float h, float tracking = 0.18f)
+    inline juce::Font labelFont (float h, float tracking = 0.14f)
     {
         //  No tracking in Arabic. Letter-spacing is what makes Latin lettering
         //  look silkscreened, and it is what BREAKS Arabic: the script is
@@ -525,6 +515,14 @@ namespace ZatiColours
             return displayFont (juce::jmax (kLetraMin, h + labelExtra), true);
 
         return displayFont (juce::jmax (kLetraMin, h + labelExtra), true).withExtraKerningFactor (tracking);
+    }
+
+    //  EL ROTULO CHICO DE UNA FILA O DE UN DATO: un solo espaciado para todos. Cada pantalla ponia el suyo -0.06, 0.08,
+    //  0.10, 0.12- y dos rotulos vecinos no parecian la misma letra. Sin espaciar en arabe: ver `labelFont`.
+    inline juce::Font rotuloFont (float h)
+    {
+        const auto f = textoFont (h, true);
+        return Lang::isRightToLeft (Lang::current()) ? f : f.withExtraKerningFactor (0.06f);
     }
 
     //  LOS TROZOS DE UN TITULO QUE CABEN ENTEROS: «RACK . CANAL 1» y no «RACK . CANAL 1 . 0 PA...».
@@ -601,7 +599,7 @@ namespace Metrics
     //  contra su fila. Lo que hacian falta era verlos juntos: escritos cada uno
     //  en su fichero, nadie podia saber si eran tres reglas o una mal copiada.
     //  VEINTE Y NO TREINTA. Este canal lleva DOS CIFRAS -«01».. «16»- en
-    //  `monoFont (fMeta)`, o sea doce pixeles de letra, y encima es el UNICO
+    //  `textoFont (fMeta)`, o sea doce pixeles de letra, y encima es el UNICO
     //  de los tres que no se toca: `StepGrid::hit` devuelve sin mirar si el
     //  dedo cae dentro. Treinta eran diez pixeles de ancho de rejilla
     //  regalados a un rotulo de dos digitos, y el ancho es justo lo que
@@ -889,7 +887,7 @@ namespace Metrics
     //  Dos acoplamientos que hay que tener delante al leer estos numeros:
     //  `labelFont` SUMA 2 px en silencio (ver arriba), asi que un
     //  `labelFont (fLabel)` se pinta a 16; y `getLabelFont` devuelve
-    //  `monoFont (fValue)`, o sea que ese token manda en TODO `juce::Label`.
+    //  `textoFont (fValue)`, o sea que ese token manda en TODO `juce::Label`.
     static constexpr float fTiny = 11.0f;   // rotulo en sitio estrecho. No se LEE
     static constexpr float fFine = 12.0f;   // nota al pie, ruta, texto de celda
     static constexpr float fMeta = 13.0f;   // unidad, dato secundario
@@ -1614,12 +1612,12 @@ public:
         if (! isDirectory && fileSizeDescription.isNotEmpty())
         {
             g.setColour (fg.withAlpha (0.55f));
-            g.setFont (ZatiColours::monoFont (Metrics::fMeta));
+            g.setFont (ZatiColours::textoFont (Metrics::fMeta));
             g.drawText (fileSizeDescription, sizeArea.reduced (kEdgeV, 0), juce::Justification::centredRight);
         }
 
         g.setColour (fg);
-        g.setFont (ZatiColours::monoFont (Metrics::fValue, isDirectory).withExtraKerningFactor (0.02f));
+        g.setFont (ZatiColours::textoFont (Metrics::fValue, isDirectory).withExtraKerningFactor (0.02f));
         g.drawFittedText (filename, r.reduced (kEdgeV, 0), juce::Justification::centredLeft, 1, 0.9f);
     }
 
@@ -1643,7 +1641,7 @@ public:
         //  lo que su linea pinta: dos pixeles.
         b.R    = (float) Metrics::grosorFader * 0.5f;
         b.aire = 2;
-        const auto fuente = ZatiColours::monoFont ((float) Metrics::fMeta, true);
+        const auto fuente = ZatiColours::textoFont ((float) Metrics::fMeta, true);
         { juce::GlyphArrangement ga; ga.addLineOfText (fuente, "L", 0.0f, 0.0f); ga.createPath (b.pL); }
         { juce::GlyphArrangement ga; ga.addLineOfText (fuente, "R", 0.0f, 0.0f); ga.createPath (b.pR); }
         b.tL = b.pL.getBounds();
@@ -2064,7 +2062,7 @@ public:
 
             if (h >= Metrics::fMeta + 4 && w >= 48)
             {
-                const auto fuente = ZatiColours::monoFont ((float) Metrics::fMeta, true);
+                const auto fuente = ZatiColours::textoFont ((float) Metrics::fMeta, true);
                 g.setFont (fuente);
                 //  A UN LADO DEL POMO, NUNCA ENCIMA. La cifra vive a la derecha,
                 //  en la ranura vacia; cuando el valor sube hasta ahi -a 0 dB el
@@ -2759,21 +2757,14 @@ public:
             g.setColour (off);
             const auto fPad = ZatiColours::displayFont (juce::jmin (48.0f, (float) b.getHeight() * 0.44f));
             g.setFont (fPad);
-            //  LA CHAPA DEL PAD, CON EL JUEGO PROPIO. Es la cifra mas grande de
-            //  la app y la que mas se mira, asi que es la primera que gana
-            //  dibujo. Ver Cifras::dibuja: el ancho lo sigue diciendo la fuente,
-            //  o sea que el banco mide lo mismo que se pinta.
-            if (Cifras::soloCifras (t) && (float) area.getHeight() >= Cifras::kAltoMin)
-                Cifras::dibuja (g, t, area.toFloat(), fPad, juce::Justification::centred, off);
-            else
-                g.drawText (t, area, juce::Justification::centred);
+            g.drawText (t, area, juce::Justification::centred);
 
             const auto fn = b.getProperties().getWithDefault ("fn", juce::String()).toString();
             if (fn.isNotEmpty())
             {
                 g.setColour (ZatiColours::inkDim);
-                g.setFont (ZatiColours::monoFont (Metrics::fLabel).withExtraKerningFactor (0.02f));
-                g.drawFittedText (fn, strip.reduced (kEdgeV, 0), juce::Justification::centred, 1, 0.85f);
+                g.setFont (ZatiColours::textoFont (Metrics::fLabel).withExtraKerningFactor (0.02f));
+                g.drawFittedText (fn, strip.reduced (kEdgeV, 0), juce::Justification::centred, 1, 0.9f);
             }
             return;
         }
@@ -2853,27 +2844,16 @@ public:
         //  dentro de su mitad separaria los dos otra vez.
         const auto just = rep.id != Iconos::Id::ninguno ? Lang::start()
                                                         : juce::Justification::centred;
-        //  Y SI EL ROTULO ES SOLO CIFRAS, se dibuja con el juego propio.
-        //
-        //  «Las letras si que sean de texto, pero los numeros no»: una sola
-        //  letra y esto se cae al texto entero, que es lo correcto — mezclar
-        //  una cifra dibujada con una palabra de fuente en el mismo rotulo
-        //  serian dos alfabetos en una tapa.
-        //
-        //  Y con SUELO, como los iconos: por debajo de `kAltoMin` un trazo con
-        //  antialias es una mancha y la fuente lee mejor. *Donde no cabe, no
-        //  sale* — la misma decision que `reparteTapa` toma con el dibujo.
-        if (Cifras::soloCifras (t) && (float) area.getHeight() >= Cifras::kAltoMin)
-            Cifras::dibuja (g, t, area.toFloat(), rep.fuente, just, col);
-        else
-            g.drawFittedText (t, area, just, 2, 0.9f);
+        //  Una sola letra en toda la app, numeros incluidos: hubo un juego de cifras dibujado y al lado de Oswald
+        //  parecia otra fuente.
+        g.drawFittedText (t, area, just, 2, 0.9f);
     }
 
     juce::Font getLabelFont (juce::Label& l) override
     {
         //  `fLectura` y no `fValue`: ver el comentario del token. Las cajas de
         //  texto de los sliders llevan su ancho escrito en pixeles.
-        return cabeEn (ZatiColours::monoFont (Metrics::fLectura, true), l.getText(),   // accesibilidad#26
+        return cabeEn (ZatiColours::textoFont (Metrics::fLectura, true), l.getText(),   // accesibilidad#26
                        getLabelBorderSize (l).subtractedFrom (l.getLocalBounds()).getWidth());
     }
 };

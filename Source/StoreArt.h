@@ -69,7 +69,7 @@ namespace StoreArt
                 PadButton tapa (i);
                 tapa.setBounds (0, 0, 78, juce::roundToInt (ch / escala));
                 tapa.setZati (Zati::forPad (i));
-                tapa.setSampleInfo (Kits::render (i), Kits::table()[(size_t) i].name);
+                tapa.setSampleInfo (Kits::render (i), Kits::nombre (i));
                 const bool suena = i == 0 || i == 6 || i == 11 || i == 13;
                 tapa.setPlaying (suena);
                 tapa.setFlash (suena ? 1.0f : 0.0f);

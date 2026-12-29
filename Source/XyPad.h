@@ -122,7 +122,7 @@ public:
         //  estorban a la mano: X abajo, que es la direccion en la que corre, e
         //  Y arriba a la izquierda, girado no - girar texto en cuatro idiomas
         //  con arabe dentro es como se pierde una tarde.
-        g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.08f));
+        g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
         g.setColour (ZatiColours::lcdDim);
         auto top = r.removeFromTop (kInset).toNearestInt().reduced (Metrics::halfGap, 0);
         g.drawText (yName + "  " + Lang::ltr (yValue), top, Lang::start());

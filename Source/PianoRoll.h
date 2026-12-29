@@ -530,7 +530,7 @@ public:
             {
                 g.setColour (ZatiColours::textOn (negra ? ZatiColours::groove (0.72f)
                                                         : ZatiColours::chassisTop));
-                g.setFont (ZatiColours::monoFont (Metrics::fTiny, true));
+                g.setFont (ZatiColours::textoFont (Metrics::fTiny, true));
                 //  El DO dice ademas su octava -es la referencia- y las otras
                 //  seis solo su letra: repetir el numero en las siete es
                 //  gastar la columna en decir siete veces lo mismo.
@@ -1045,7 +1045,7 @@ private:
                         anchoCol * (float) (b - a + 1), banda.getHeight());
         }
 
-        g.setFont (ZatiColours::monoFont (Metrics::fTiny, true));
+        g.setFont (ZatiColours::textoFont (Metrics::fTiny, true));
         const float anchoPulso = anchoCol * 4.0f;
         //  «1.3» son tres signos a cuerpo pequeno: unos 22 px. Donde el pulso
         //  no los da, se rotula solo el compas, que es una cifra.

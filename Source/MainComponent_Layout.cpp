@@ -1154,14 +1154,14 @@ void MainComponent::maquetaMaquina (Cara& c)
             if (conPaginas)
             {
                 const auto span = faceColumn.isEmpty() ? getLocalBounds() : faceColumn;
-                const float tw = juce::GlyphArrangement::getStringWidth (ZatiColours::labelFont (Metrics::fMeta, 0.30f),
+                const float tw = juce::GlyphArrangement::getStringWidth (ZatiColours::labelFont (Metrics::fMeta),
                                                                          textoCosturaControl());
                 const int cy = (ctrlSeamTop + ctrlPlateArea.getY()) / 2;
                 //  La banda de las mayusculas del titulo, con la cuenta de `engraveIn`: caja de 11 px centrada en la mitad de la
                 //  costura, la linea centrada en la caja por ascendente + descendente, y la «E» de alto desde la linea base.
                 float capArribaAbs = 0.0f, capAbajoAbs = 0.0f;
                 {
-                    const auto fT = ZatiColours::labelFont (Metrics::fMeta, 0.30f);
+                    const auto fT = ZatiColours::labelFont (Metrics::fMeta);
                     juce::GlyphArrangement ga;
                     ga.addLineOfText (fT, "E", 0.0f, 0.0f);
                     juce::Path trazo;
@@ -1438,7 +1438,7 @@ void MainComponent::maquetaMaquina (Cara& c)
             if (w < Metrics::hit)
             {
                 const int anchoPares = 2 * (perSide * Metrics::hit + (perSide - 1) * Metrics::gap);
-                const auto fuente = ZatiColours::labelFont (Metrics::fMeta, 0.30f);
+                const auto fuente = ZatiColours::labelFont (Metrics::fMeta);
                 //  Lo que engraveIn reserva alrededor: nueve px de aire a cada
                 //  lado de la palabra y diez de margen del rayado.
                 const int palabra = (int) std::ceil (juce::GlyphArrangement::getStringWidth (fuente, T ("PADS")))
@@ -1927,7 +1927,7 @@ void MainComponent::maquetaRanura()
             const int pidePre = juce::jmax (Metrics::hit,
                                   (int) std::ceil (juce::GlyphArrangement::getStringWidth
                                     (fPre, ranuraPresetsBtn.getButtonText())) + 2 * Metrics::margenTapa);
-            const auto fTitR = ZatiColours::labelFont (Metrics::fLabel, 0.14f);
+            const auto fTitR = ZatiColours::labelFont (Metrics::fLabel);
             const int pideTitR = (int) std::ceil (juce::GlyphArrangement::getStringWidth
                                    (fTitR, T ("PRESETS"))) + 2 * Metrics::lg;
             const bool cabePre = puestoR >= 0
@@ -3023,7 +3023,7 @@ void MainComponent::maquetaPad (juce::Rectangle<int> full)
         padSectionArea[2] = {};
 
         {
-            const auto f = ZatiColours::monoFont (Metrics::fLabel, true).withExtraKerningFactor (0.06f);
+            const auto f = ZatiColours::rotuloFont (Metrics::fLabel);
             int ancho = 0;
             for (auto* s : { &startSlider, &endSlider, &fadeInSlider, &fadeOutSlider })
                 if (const char* t = claveDeMando (*s))
@@ -4006,10 +4006,10 @@ void MainComponent::maquetaExport()
         //  fila-, que es la leccion que esta misma ficha ya lleva escrita dos
         //  veces aqui arriba: pedir sin una fila y colocarla igual es como una
         //  fila se queda con altura cero.
+        //  Y SIN PEDIR DE MAS: una fila y dos aires que ya no se colocan dejaban 64 px muertos en medio.
         auto inner = sheetFromBottom (exportSheet, Metrics::hit + kExportBloque + Metrics::sm
                                                      + (Metrics::hit + Metrics::sm) * 2
-                                                     + Metrics::btn * 2 + Metrics::sm * 2
-                                                     + Metrics::hit + Metrics::sm);
+                                                     + Metrics::hit + Metrics::sm + Metrics::btn + Ficha::marco);
         exportGrupos.clear();
 
         auto titleRow = inner.removeFromTop (Metrics::hit);
@@ -4722,7 +4722,7 @@ void MainComponent::maquetaVst (juce::Rectangle<int> full)
         //  dos: la del alto y la de la escalera.
         //  Y LA PALABRA SE MIDE CON LA LETRA QUE LA DIBUJA, no con una parecida.
         //
-        //  Esto llevaba `monoFont (fMeta, true)` escrito a mano, y la tapa no
+        //  Esto llevaba `textoFont (fMeta, true)` escrito a mano, y la tapa no
         //  usa esa: `reparteTapa` saca la letra del alto de la CAPA -no del
         //  componente- y recorta `margenTapa` y `keyAir`. Con la copia salia
         //  justo la tapa de 40 px que `expo.py` canto: «VOLVER needs 35 has
@@ -4759,7 +4759,7 @@ void MainComponent::maquetaVst (juce::Rectangle<int> full)
         //  a 412 px entraban las tres y el titulo se quedaba sin aire: «SQUEEZE
         //  28, ANATOMIA 28». Es la misma cuenta que la escalera del titulo de
         //  MIDI hace con `pideTitulo`, y por la misma razon.
-        const auto fTit = ZatiColours::labelFont (Metrics::fLabel, 0.14f);
+        const auto fTit = ZatiColours::labelFont (Metrics::fLabel);
         const int pideTit = (int) std::ceil (juce::GlyphArrangement::getStringWidth
                               (fTit, T ("INSTRUMENTO") + "  " + juce::String (juce::CharPointer_UTF8 ("\xc2\xb7"))
                                        + "  " + T ("PAD %1", juce::String ("64"))))
@@ -7152,7 +7152,7 @@ void MainComponent::maquetaSeq (juce::Rectangle<int> full)
         //  no se pierde -el fichero se importa y se exporta igual desde la
         //  pantalla donde la tapa si cabe-.
         {
-            const auto fTitulo = ZatiColours::labelFont (Metrics::fLabel, 0.14f);
+            const auto fTitulo = ZatiColours::labelFont (Metrics::fLabel);
             const auto base = T (seqPage == seqPagePiano ? "PIANO"
                                                          : (seqPage == seqPageStep ? "PATRON"
                                                                                    : "PASOS"));
@@ -7186,8 +7186,7 @@ void MainComponent::maquetaSeq (juce::Rectangle<int> full)
             //  `labelFont` al 85 %, el renglon de datos en mono `fMeta` con su
             //  kerning, y medirlos con la misma seria la misma regla escrita
             //  con dos numeros.
-            const auto fDato = ZatiColours::monoFont (Metrics::fMeta, true)
-                                   .withExtraKerningFactor (0.10f);
+            const auto fDato = ZatiColours::rotuloFont (Metrics::fMeta);
             //  Y CON EL AIRE QUE `dejaSitio` LE VA A QUITAR. La banda de la
             //  cadena la recorta `dejaSitio` contra CINCO tapas con
             //  `Metrics::sm` de separacion, y esta cuenta solo reservaba UNA:
@@ -7838,7 +7837,7 @@ void MainComponent::maquetaSeq (juce::Rectangle<int> full)
             //  resto, nunca por debajo de su caja mas sus dos teclas. Y nunca
             //  MENOS de la mitad para LARGO, que es lo que habia: donde el
             //  renglon da de si, la pista sobrante es suya y se agarra mejor.
-            const auto fCifra = ZatiColours::monoFont (Metrics::fValue, true);
+            const auto fCifra = ZatiColours::textoFont (Metrics::fValue, true);
             const auto pideCaja = [&fCifra] (const juce::String& t)
             {
                 return (int) std::ceil (juce::GlyphArrangement::getStringWidth (fCifra, t))
@@ -8205,7 +8204,7 @@ void MainComponent::maquetaSeq (juce::Rectangle<int> full)
                         //  mando va a escribir en sus DOS extremos -que es donde
                         //  el texto es mas largo- y se pide eso. Los seis pixeles
                         //  salen de las teclas, como alli salieron del dial.
-                        const auto f = ZatiColours::monoFont (Metrics::fValue, true);
+                        const auto f = ZatiColours::textoFont (Metrics::fValue, true);
                         const int minCaja = (int) std::ceil (juce::jmax (
                                                 juce::GlyphArrangement::getStringWidth (f, sl.getTextFromValue (sl.getMinimum())),
                                                 juce::GlyphArrangement::getStringWidth (f, sl.getTextFromValue (sl.getMaximum()))))
@@ -8271,7 +8270,7 @@ void MainComponent::maquetaSeq (juce::Rectangle<int> full)
                         //  dial de cuarenta Y palabra arabe, y entre un dial de
                         //  36 y un bloqueo cuyo valor no se lee no hay duda.
                         const int minCaja = (int) std::ceil (juce::GlyphArrangement::getStringWidth
-                                                (ZatiColours::monoFont (Metrics::fValue, true), T ("off")))
+                                                (ZatiColours::textoFont (Metrics::fValue, true), T ("off")))
                                           + ZatiLookAndFeel::kRotuloMargen;
                         const int paraNum = celda.getWidth() - Metrics::hit;
                         cuatro[i]->setTextBoxStyle (celda.getWidth() - minCaja >= Metrics::chip
@@ -8681,7 +8680,7 @@ void MainComponent::maquetaSeq (juce::Rectangle<int> full)
                     //  Metrics::chip de dial la casilla se cae entera, que es
                     //  lo que este bloque ya hacia.
                     const int minCaja = (int) std::ceil (juce::GlyphArrangement::getStringWidth
-                                            (ZatiColours::monoFont (Metrics::fValue, true), T ("off")))
+                                            (ZatiColours::textoFont (Metrics::fValue, true), T ("off")))
                                       + ZatiLookAndFeel::kRotuloMargen;
                     const int paraNum = celda.getWidth() - Metrics::hit;
                     cuatro[i]->setTextBoxStyle (celda.getWidth() - minCaja >= Metrics::chip
@@ -8745,6 +8744,20 @@ void MainComponent::maquetaTour()
     {
         tourSheet.setBounds (getLocalBounds());
         tourFoco = tourObjetivo (tourPaso);
+        //  guia#tumbada: lo que se senala puede estar mas abajo de lo que la ficha ensena -con el movil de lado,
+        //  de la onda del pad asomaban catorce pixeles-. Debajo del velo nadie puede desplazarla: se desplaza sola.
+        for (auto* c : getChildren())
+            if (auto* f = dynamic_cast<Sheet*> (c);
+                f != nullptr && f != &tourSheet && f->isVisible() && f->desplazable && ! tourFoco.isEmpty() && tourSheet.isVisible())
+            {
+                f->vista.setViewPosition (0, 0);
+                tourFoco = tourObjetivo (tourPaso);
+                const auto ve = f->getLocalArea (&f->vista, f->vista.getLocalBounds()) + f->getPosition();
+                const int falta = tourFoco.getY() + juce::jmin (tourFoco.getHeight(), ve.getHeight() * 55 / 100) + Metrics::sm - ve.getBottom();
+                if (falta <= 0 || ! ve.withHeight (juce::jmax (ve.getHeight(), 4000)).intersects (tourFoco)) continue;
+                f->vista.setViewPosition (0, falta);
+                tourFoco = tourObjetivo (tourPaso);
+            }
         //  Ver UiAudit::tourPaso: que "este paso no señala nada" sea un numero.
         UiAudit::tourPaso  = tourPaso;
         //  Y ACOTADO A LA VENTANA. Un anillo solo puede marcar lo que se ve:
@@ -8764,6 +8777,7 @@ void MainComponent::maquetaTour()
                 && f->sheetBounds.intersects (tourFoco))
                 tourFoco = tourFoco.getIntersection (f->getLocalArea (&f->vista, f->vista.getLocalBounds())
                                                          + f->getPosition());
+        UiAudit::tourObj   = tourFoco;
         UiAudit::tourFocoW = tourFoco.getWidth();
         UiAudit::tourFocoH = tourFoco.getHeight();
         //  Y DONDE quedo. Ver UiAudit::tourFocoX: el tamano solo no ve un
@@ -8802,6 +8816,7 @@ void MainComponent::maquetaTour()
         //  sin tope taparia la maquina que esta senalando - y el paso entero
         //  consiste en que se vea.
         const int tope = ventana.getHeight() * 55 / 100;
+        const bool tumbada = ventana.getHeight() < 480;
 
         //  LA BOTONERA SIEMPRE ABAJO, Y SOLO SE MUEVE LA TARJETA. Iba dentro
         //  del muelle, asi que saltaba con el: SIGUIENTE estaba en y=799 en
@@ -8823,6 +8838,13 @@ void MainComponent::maquetaTour()
             tourDock = ventana.removeFromBottom (juce::jmin (altoTarjeta - Metrics::sm,
                                                              tope - tourBotonera.getHeight()))
                               .getUnion (tourBotonera);
+        else if (tumbada && tourFoco.getBottom() - tourBotonera.getY() > (tourFoco.getHeight() < 3 * Metrics::hit ? Metrics::sm : tourFoco.getHeight() / 3))
+        {
+            //  guia#tumbada: con el movil de lado la botonera de abajo tapaba justo lo que se senala (EFECTOS,
+            //  TEMPO, INSTRUMENTOS). Ahi sube con la tarjeta: es el unico caso en que cambia de sitio.
+            tourDock = ventana.removeFromTop (altoTarjeta - Metrics::sm + tourBotonera.getHeight());
+            tourBotonera = tourDock.withTop (tourDock.getBottom() - tourBotonera.getHeight());
+        }
         else
             tourDock = ventana.removeFromTop (juce::jmin (altoTarjeta, tope));
         //  Y EL MUELLE TAMBIEN SE APUNTA. Es la unica tarjeta de la casa que
@@ -8832,7 +8854,8 @@ void MainComponent::maquetaTour()
         //  dia que existe. No lleva suelo abajo: no es una tarjeta centrada
         //  sobre la maquina sino un muelle pegado a un borde, asi que la regla
         //  ASOMA no es suya.
-        UiAudit::tarjeta (altoTarjeta + (objetivoArriba ? tourBotonera.getHeight() : 0), tope,
+        const bool pegadas = tourDock.contains (tourBotonera);
+        UiAudit::tarjeta (altoTarjeta + (pegadas ? tourBotonera.getHeight() : 0), tope,
                           false, -1, 0, tourDock,
                           Metrics::margenFichaX, Metrics::margenFichaY,
                           (int) tourSheet.getProperties()["capa"]);
@@ -8860,14 +8883,21 @@ void MainComponent::maquetaTour()
         //  guia#anillo: el hueco con xs de aire alrededor de lo que senala, y nunca debajo de la tarjeta.
         if (! tourFoco.isEmpty())
         {
-            auto libre = getLocalBounds();
+            //  El anillo se dibuja dos por fuera: a menos de xs del filo de la ventana no se ve entero.
+            auto libre = getLocalBounds().reduced (Metrics::xs);
             for (auto r : { tourDock, tourBotonera })
                 if (! r.isEmpty())
                 {
                     if (r.getCentreY() > tourFoco.getCentreY()) libre.setBottom (juce::jmin (libre.getBottom(), r.getY() - Metrics::xs));
                     else                                         libre.setTop (juce::jmax (libre.getY(), r.getBottom() + Metrics::xs));
                 }
-            tourFoco = tourFoco.expanded (Metrics::xs).getIntersection (libre);
+            //  LO SENALADO NO SE RECORTA NUNCA: dos zonas de dedo que se pisan un pixel bastaban para que el
+            //  corte de abajo dejara el paso 19 en una tira de 8 px encima de MASTER. Cede solo el aire.
+            const auto entero = tourFoco;
+            auto objetivo = tourFoco.getIntersection (libre);
+            //  ...y nunca mas pequeno que un dedo: rodea la tapa pintada, que mide menos que su zona.
+            const auto aire = [] (int lado) { return juce::jmax (Metrics::xs, (Metrics::hit - lado + 1) / 2); };
+            tourFoco = tourFoco.expanded (aire (tourFoco.getWidth()), aire (tourFoco.getHeight())).getIntersection (libre);
             //  guia#corte: el filo no parte una tapa; la que cae casi entera dentro entra, la otra sale.
             //  Lo que tapa una ficha de capa mayor no se ve, asi que no cuenta.
             std::vector<std::pair<juce::Rectangle<int>, int>> fichas;
@@ -8883,7 +8913,7 @@ void MainComponent::maquetaTour()
                     const int k = h->getProperties().contains ("capa") ? (int) h->getProperties()["capa"] : capa;
                     if (dynamic_cast<juce::Button*> (h) != nullptr || dynamic_cast<juce::Slider*> (h) != nullptr)
                     {
-                        const auto r = getLocalArea (h, h->getLocalBounds());
+                        const auto r = tapaPintada (*h);
                         if (h->isEnabled() && std::none_of (fichas.begin(), fichas.end(), [&] (const auto& f)
                                 { return f.second > k && f.first.contains (r.getCentre()); }))
                             tapas.push_back (r);
@@ -8893,6 +8923,17 @@ void MainComponent::maquetaTour()
                 }
             };
             junta (*this, 0);
+            //  Y los rotulos de familia de INSTRUMENTOS, que van pintados: «TECLAS» salia partido por el filo.
+            if (tourPaso == 14 && ! instBtns.isEmpty() && instBtns[0]->getParentComponent() != nullptr)
+                for (const auto& r : instCatArea)
+                    if (! r.isEmpty()) tapas.push_back (getLocalArea (instBtns[0]->getParentComponent(), r));
+            //  Y SI LO TAPA LA TARJETA, acaba en la ultima fila que se ve entera y no a media tapa.
+            for (const auto& t : tapas)
+                if (t.intersects (objetivo) && entero.contains (t) && ! libre.contains (t))
+                {
+                    if (t.getBottom() > libre.getBottom())  objetivo.setBottom (juce::jmax (objetivo.getY(), t.getY()));
+                    else if (t.getY() < libre.getY())       objetivo.setTop (juce::jmin (objetivo.getBottom(), t.getBottom()));
+                }
             for (int vuelta = 0; vuelta < 8 && ! tourFoco.isEmpty(); ++vuelta)
             {
                 bool cambio = false;
@@ -8904,12 +8945,11 @@ void MainComponent::maquetaTour()
                     if (vuelta < 4 && libre.contains (conAire)
                         && (juce::int64) dentro.getWidth() * dentro.getHeight() * 2 > (juce::int64) t.getWidth() * t.getHeight())
                         tourFoco = tourFoco.getUnion (conAire);
-                    else if (t.getY() < tourFoco.getY())               tourFoco.setTop (t.getBottom());
-                    else if (t.getBottom() > tourFoco.getBottom())     tourFoco.setBottom (t.getY());
-                    else if (t.getX() < tourFoco.getX())               tourFoco.setLeft (t.getRight());
-                    else                                               tourFoco.setRight (t.getX());
+                    else if (t.getY() < tourFoco.getY())               tourFoco.setTop (juce::jmin (t.getBottom(), objetivo.getY()));
+                    else if (t.getBottom() > tourFoco.getBottom())     tourFoco.setBottom (juce::jmax (t.getY(), objetivo.getBottom()));
+                    else if (t.getX() < tourFoco.getX())               tourFoco.setLeft (juce::jmin (t.getRight(), objetivo.getX()));
+                    else                                               tourFoco.setRight (juce::jmax (t.getX(), objetivo.getRight()));
                     cambio = true;
-                    if (tourFoco.isEmpty()) break;
                 }
                 if (! cambio) break;
             }

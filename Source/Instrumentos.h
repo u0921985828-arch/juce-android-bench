@@ -54,7 +54,7 @@
 //
 //  Los cuatro bancos de fabrica son cuatro instrumentos de dieciseis presets:
 //  ya lo eran, solo que no habia donde enseñarlos. Se listan desde
-//  Kits::table() y no copiando 64 ficheros a ZATI/Instrumentos, que costaria
+//  kSonidos y no copiando 64 ficheros a ZATI/Instrumentos, que costaria
 //  megas de instalacion para decir algo que la app ya sabe.
 //
 //  Y hace falta que este: un menu de contenido que abre VACIO -porque nadie ha

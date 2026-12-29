@@ -1118,7 +1118,7 @@ void MainComponent::cableaPreset()
         presetNombreBox.setMultiLine (false);
         presetNombreBox.setReturnKeyStartsNewLine (false);
         presetNombreBox.setJustification (juce::Justification::centredLeft);   // visual#2
-        presetNombreBox.setFont (ZatiColours::monoFont (Metrics::fValue, true));
+        presetNombreBox.setFont (ZatiColours::textoFont (Metrics::fValue, true));
         pintaCajaNombre (presetNombreBox);
         presetSheet.addAndMakeVisible (presetNombreBox);
 
@@ -1156,7 +1156,7 @@ void MainComponent::cableaCanNom()
         canNomBox.setReturnKeyStartsNewLine (false);
         canNomBox.setInputRestrictions (24);
         canNomBox.setJustification (juce::Justification::centredLeft);   // visual#2
-        canNomBox.setFont (ZatiColours::monoFont (Metrics::fValue, true));
+        canNomBox.setFont (ZatiColours::textoFont (Metrics::fValue, true));
         pintaCajaNombre (canNomBox);
         canNomBox.onReturnKey = [this] { canNomGuardarBtn.triggerClick(); };
         canNomSheet.addAndMakeVisible (canNomBox);
@@ -1521,7 +1521,7 @@ void MainComponent::cableaAjustes()
         projNameBox.setInputRestrictions (ProjectStore::kNombreMax);
         projNameBox.setReturnKeyStartsNewLine (false);
         projNameBox.setJustification (juce::Justification::centredLeft);
-        projNameBox.setFont (ZatiColours::monoFont (Metrics::fValue, true));
+        projNameBox.setFont (ZatiColours::textoFont (Metrics::fValue, true));
         projNameBox.setColour (juce::TextEditor::backgroundColourId, ZatiColours::screenBg);
         projNameBox.setColour (juce::TextEditor::textColourId,       ZatiColours::lcdFg);
         projNameBox.setColour (juce::TextEditor::outlineColourId,    ZatiColours::ink.withAlpha (0.35f));
@@ -2598,14 +2598,13 @@ void MainComponent::cableaBrowse()
         browseVacio.setMinimumHorizontalScale (1.0f);
         browseVacio.setInterceptsMouseClicks (false, false);
         browseVacio.setColour (juce::Label::textColourId, ZatiColours::inkDim);
-        browseVacio.setFont (ZatiColours::monoFont (Metrics::fMeta, true)
-                                 .withExtraKerningFactor (0.08f));
+        browseVacio.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
         browseVacio.setVisible (false);
         browseSheet.addAndMakeVisible (browseVacio);
         projVacio.setJustificationType (juce::Justification::centred);
         projVacio.setMinimumHorizontalScale (1.0f);
         projVacio.setInterceptsMouseClicks (false, false);
-        projVacio.setFont (ZatiColours::monoFont (Metrics::fMeta, true));
+        projVacio.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
         setSheet.cuerpo.addChildComponent (projVacio);
 
         styleButton (browseCloseButton, kKey);
@@ -4664,7 +4663,7 @@ void MainComponent::cableaMezcla()
     mixSheet.addAndMakeVisible (masterFader);
 
     masterLabel.setText (T ("MASTER"), juce::dontSendNotification);
-    masterLabel.setFont (ZatiColours::monoFont (Metrics::fMeta, true));
+    masterLabel.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
     masterLabel.setColour (juce::Label::textColourId, ZatiColours::ink);
     masterLabel.setJustificationType (Lang::start());
     masterLabel.setInterceptsMouseClicks (false, false);
@@ -9629,11 +9628,11 @@ void MainComponent::LupaEnvio::paint (juce::Graphics& g)
     g.drawLine (c.x, c.y, c.x + (rad - 8.0f) * std::sin (ang), c.y - (rad - 8.0f) * std::cos (ang), 3.0f);
     cuerpo.removeFromLeft (8.0f);
     g.setColour (ZatiColours::lcdFg);
-    g.setFont (ZatiColours::monoFont (juce::jmin (34.0f, cuerpo.getHeight() * 0.45f), true));
+    g.setFont (ZatiColours::textoFont (juce::jmin (34.0f, cuerpo.getHeight() * 0.45f), true));
     g.drawText (juce::String ((int) std::round (valor * 100.0f)) + " %", cuerpo, juce::Justification::centredLeft, false);
     g.setColour (ZatiColours::ink.withAlpha (0.75f));
-    g.setFont (ZatiColours::monoFont (Metrics::fMeta, false));
-    g.drawFittedText (ruta, pie.toNearestInt(), juce::Justification::centred, 1, 0.8f);
+    g.setFont (ZatiColours::textoFont (Metrics::fMeta, false));
+    g.drawFittedText (ruta, pie.toNearestInt(), juce::Justification::centred, 1, 0.9f);
 }
 
 void MainComponent::refrescaEnvios()
@@ -12328,12 +12327,16 @@ void MainComponent::stepFabricaJob()
             //  la fabrica entraba con la afinacion, el filtro y el choke del
             //  sonido que hubiera, y el instrumento nuevo sonaba como el viejo.
             ponPadPorDefecto (dst);
-            assignSampleToPad (dst, sb, Kits::table()[src].name, false);
+            assignSampleToPad (dst, sb, Kits::nombre (src), false);
             //  Y SE MARCA DE FABRICA, DESPUES: `assignSampleToPad` lo borra
             //  porque es el embudo de todo lo que entra en un pad, asi que
             //  quien sabe que esto es la fabrica es esta funcion. Es lo que
             //  hace que una toma pueda ocupar el hueco sin pisar nada tuyo.
             padDeFabrica[(size_t) dst] = true;
+            //  Y ENTRA ENTERO: los dos milisegundos de ATAQUE son para una muestra cortada a mano, y la fabrica
+            //  ya empieza en cero. Puestos aqui le quitaban el golpe del palo a toda la bateria.
+            padAttack[(size_t) dst] = 0.0f;
+            engine.setPadAttack (dst, 0.0f);
             //  El color del pad lo pone Zati::forPad y no se toca: el orden de
             //  corte manda sobre cualquier idea decorativa.
             padHasSample[(size_t) dst] = true;
@@ -14407,7 +14410,7 @@ void MainComponent::ProjectList::paintListBoxItem (int row, juce::Graphics& g, i
     Lang::takeStart (r, Metrics::sm);
     if (row < notas.size())
     {
-        const auto f = ZatiColours::monoFont (Metrics::fMeta, true);
+        const auto f = ZatiColours::textoFont (Metrics::fMeta, true);
         g.setFont (f);
         g.setColour (fg.withAlpha (0.75f));
         g.drawText (notas[row], Lang::takeEnd (r, (int) std::ceil (juce::GlyphArrangement::getStringWidth (f, notas[row])) + 2),
@@ -14415,7 +14418,7 @@ void MainComponent::ProjectList::paintListBoxItem (int row, juce::Graphics& g, i
         Lang::takeEnd (r, Metrics::sm);
     }
     g.setColour (fg);
-    g.setFont (ZatiColours::monoFont (Metrics::fValue, true).withExtraKerningFactor (0.04f));
+    g.setFont (ZatiColours::textoFont (Metrics::fValue, true).withExtraKerningFactor (0.02f));
     g.drawFittedText (names[row], r, Lang::start(), 1, 0.9f);
 }
 
@@ -15453,7 +15456,7 @@ void MainComponent::applyState (const juce::ValueTree& s)
             //  equivocarse hacia el lado seguro, que es negarse a grabar.
             padDeFabrica[(size_t) i] = p.hasProperty ("fab")
                                          ? (bool) p.getProperty ("fab")
-                                         : (padName[(size_t) i] == Kits::table()[(size_t) i].name);
+                                         : (padName[(size_t) i] == Kits::nombre (i));
             padPitch[(size_t) i]   = num ("pitch", 0.0, -48.0, 48.0);
             padCents[(size_t) i]   = num ("cents", 0.0, -100.0, 100.0);
             padKeepLen[(size_t) i] = (bool)  p.getProperty ("keeplen", false);
@@ -16609,7 +16612,7 @@ void MainComponent::miraCosturas()
 
 juce::Font MainComponent::fuenteContinuidad()
 {
-    return ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.10f);
+    return ZatiColours::rotuloFont (Metrics::fMeta);
 }
 
 void MainComponent::deleteProject (juce::String name)
@@ -16684,13 +16687,13 @@ void MainComponent::patronDemo()
     refreshStepGrid();
 }
 
-//  demo#cancion: EL PROYECTO DEMO, una cancion entera. Ocho patrones con su oficio -bateria por un
-//  lado, bajo, acordes y melodias por otro- y un arreglo de cuarenta compases en cuatro carriles:
-//  bateria, bajo, acordes y melodia. La menor, 112, y la vuelta Am F C G en cuatro compases.
-//  Todo son pads de la fabrica; el cero de cada uno es la nota a la que esta afinado en Kits.h.
+//  demo#cancion: EL PROYECTO DEMO, una cancion entera de dos minutos. Ocho patrones con su oficio
+//  -tres de bateria; bajo, acordes, dos melodias y un arpegio- y un arreglo de sesenta y cuatro
+//  compases en cuatro carriles: bateria, bajo, acordes y melodia. La menor, 120.
+//  Todo son pads de la fabrica; el cero de cada uno es la nota de `hz` en FabricaSonidos.h.
 void MainComponent::cancionDemo()
 {
-    bpmSlider.setValue (112.0, juce::sendNotificationSync);
+    bpmSlider.setValue (120.0, juce::sendNotificationSync);
     const int pc = engine.pasosPorCompas();
     auto largo = [this] (int banco, int pasos) { engine.setPatternLength (banco, pasos); };
     auto pon = [this] (int banco, int pad, int paso, int semis, int vel, int cuartos)
@@ -16700,117 +16703,156 @@ void MainComponent::cancionDemo()
         if (semis != 0)  engine.setStepNote (banco, paso, pad, semis);
         engine.setStepVel (banco, paso, pad, vel);
         if (cuartos > 0) engine.setStepLen (banco, paso, pad, juce::jmin (63, cuartos));
+        //  EL ARRASTRE: la semicorchea debil llega un poco tarde. Va en cada paso y no en SWING, que es
+        //  del transporte y se quedaria puesto en el proyecto siguiente.
+        if ((paso & 1) != 0) engine.setStepNudge (banco, paso, pad, 9);
     };
-    //  Un renglon de caja de ritmos: cada caracter es un paso; X fuerte, x medio, o flojo.
-    auto ritmo = [&pon] (int banco, int pad, const char* r)
+    //  Un renglon de caja de ritmos: cada caracter es un paso, y la fuerza va del 1 al 9.
+    auto ritmo = [&pon] (int banco, int pad, const char* r, int desde = 0)
     {
         for (int i = 0; r[i] != 0; ++i)
-            if (r[i] != '.') pon (banco, pad, i, 0, juce::roundToInt ((r[i] == 'X' ? 124 : r[i] == 'x' ? 94 : 58) * (banco == 0 ? 0.55f : 1.0f)), 0);   // la estrofa, por debajo del estribillo
+            if (r[i] != '.') pon (banco, pad, desde + i, 0, 10 + 13 * (r[i] - '0'), 0);
     };
-    enum { kick = 0, snare, hat, open, rim, tomLo, tomMi, tomHi, clap, ride, crash, shake, conga,
-           riser = 34, bajo = 48, puls = 56, tecla = 57, cuerda = 60, solista = 62, arpegio = 63 };
+    enum { kick = 0, snare, hat, open, rim, tomLo, tomMi, tomHi, clap, ride, crash, shake, conga, cowbell,
+           riser = 34, impacto = 36, subidaPlato = 45,
+           bajo = 48, colchon = 54, campana = 55, puls = 56, tecla = 57, cuerda = 60, solista = 62, arpegio = 63 };
 
-    //  P1 BATERIA DE ESTROFA, dos compases.
+    //  P1 BATERIA DE ESTROFA, dos compases: bombo a negras, palma, y el hueco relleno flojito.
     largo (0, 2 * pc);
-    ritmo (0, kick,  "X.....x.X.......X.....x.X..x....");
-    ritmo (0, snare, "....X.......X.......X.......X..o");
-    ritmo (0, hat,   "x.o.x.o.x.o.x.oox.o.x.o.x.o.x...");
-    ritmo (0, open,  "..............................o.");
-    ritmo (0, rim,   ".......o..o............o..o.....");
+    ritmo (0, kick,  "7...7...7...7...7...7...7...7..3");
+    ritmo (0, clap,  "....7.......7.......7.......7..2");
+    ritmo (0, hat,   "..7...7...7...74..7...7..37...73");
+    ritmo (0, shake, "3.52.35.3.52.35.3.52.35.3.52.354");
+    ritmo (0, rim,   "...4..5....4......4..5.....4.3..");
 
-    //  P2 BATERIA DE ESTRIBILLO: bombo a negras, palmas, plato y percusion.
-    largo (1, 2 * pc);
-    ritmo (1, kick,  "X...X...X...X..xX...X...X...X.x.");
-    ritmo (1, snare, "....X.......X.......X.......X.o.");
-    ritmo (1, clap,  "....X.......X.......X.......X...");
-    ritmo (1, open,  "..x...x...x...x...x...x...x...x.");
-    ritmo (1, shake, "oxooxooxoxooxooxoxooxooxoxooxoox");
-    ritmo (1, conga, "...o..x....o..x....o..x..o.o..x.");
+    //  P2 BATERIA DE ESTRIBILLO, cuatro compases: plato al entrar, charles abierto a contratiempo y percusion.
+    largo (1, 4 * pc);
+    ritmo (1, crash, "7");
+    for (int c = 0; c < 4; ++c)
+    {
+        ritmo (1, kick,  c == 3 ? "9...9...9...9.5." : c == 1 ? "9...9...9...9..5" : "9...9...9...9...", c * pc);
+        ritmo (1, clap,  "....8.......8...", c * pc);
+        ritmo (1, snare, c == 3 ? "....6.......6..3" : "....6..2....6...", c * pc);
+        ritmo (1, open,  "..7...7...7...7.", c * pc);
+        ritmo (1, hat,   "54.454.454.454.5", c * pc);
+        ritmo (1, shake, "4.64.46.4.64.465", c * pc);
+        ritmo (1, conga, c & 1 ? "...4..6...3.4.6." : "...4..6....4....", c * pc);
+        ritmo (1, ride,  c < 2 ? "................" : "4...4...4...4...", c * pc);
+    }
 
-    //  P3 REDOBLE, un compas que entrega la seccion siguiente.
+    //  P3 REDOBLE, un compas que entrega la seccion siguiente y deja sin bombo el ultimo tiempo.
     largo (2, pc);
-    ritmo (2, kick,  "X...x...X.......");
-    ritmo (2, snare, "....X...o.o.xxXX");
-    ritmo (2, tomHi, "......xx........");
-    ritmo (2, tomMi, ".........x.x....");
-    ritmo (2, tomLo, "............x.x.");
-    ritmo (2, hat,   "x.x.x...........");
+    ritmo (2, kick,  "9...9...9.......");
+    ritmo (2, clap,  "....7.......7...");
+    ritmo (2, snare, "....3.3.3.445678");
+    ritmo (2, tomHi, "......6..6......");
+    ritmo (2, tomMi, "..........6.5...");
+    ritmo (2, tomLo, ".............7.8");
+    ritmo (2, hat,   "..7...7.........");
 
-    //  P4 BAJO: la raiz de cada acorde, su octava y su quinta. BASS es un La 1.
+    //  P4 BAJO: a contratiempo del bombo, con la octava y una nota de paso que lleva al acorde que viene. BASS es un La 1.
     largo (3, 4 * pc);
     static constexpr int raices[4] = { 0, -4, 3, -2 };           // La Fa Do Sol
+    static constexpr int paso14[4] = { -2, 2, 2, -5 };
     for (int c = 0; c < 4; ++c)
     {
         const int r = raices[c], o = c * pc;
-        pon (3, bajo, o,      r,      78, 11);  pon (3, bajo, o + 3,  r,      58, 9);
-        pon (3, bajo, o + 6,  r + 12, 64,  7);   pon (3, bajo, o + 8,  r,      74, 11);
-        pon (3, bajo, o + 11, r + 7,  58,  9);   pon (3, bajo, o + 14, r + 12, 60,  7);
+        pon (3, bajo, o,      r,               92, 6);   pon (3, bajo, o + 3,  r,      74, 3);
+        pon (3, bajo, o + 6,  r,               96, 7);   pon (3, bajo, o + 10, r + 12, 84, 3);
+        pon (3, bajo, o + 11, r + 7,  70, 4);   pon (3, bajo, o + 14, paso14[c], 88, 7);
     }
 
-    //  P5 ACORDES: cuerda sostenida (Do 4) y tecla a contratiempo (Mi 4).
+    //  P5 ACORDES con novena, movidos lo justo: el colchon y la cuerda sostienen y la tecla los toca a tres por dos.
     largo (4, 4 * pc);
-    static constexpr int acordes[4][4] = { { 57, 60, 64, 69 }, { 57, 60, 65, 69 }, { 55, 60, 64, 67 }, { 55, 59, 62, 67 } };
-    auto acorde = [&] (int pad, int raiz, int c, int paso, int vel, int cuartos)
-    {
-        const int s = c * pc + paso;
-        pon (4, pad, s, acordes[c][0] - raiz, vel, cuartos);
-        for (int k = 1; k < 4; ++k) engine.setStepExtra (4, s, pad, k - 1, acordes[c][k] - raiz, true);
-    };
+    static constexpr int acordes[4][4] = { { 55, 59, 60, 64 }, { 55, 57, 60, 64 }, { 55, 59, 62, 64 }, { 57, 59, 62, 67 } };
+    static constexpr int agudas[4] = { 64, 65, 67, 62 };
     for (int c = 0; c < 4; ++c)
     {
-        acorde (cuerda, 60, c, 0, 58, 62);
-        for (int paso : { 2, 6, 11, 14 }) acorde (tecla, 64, c, paso, paso == 6 ? 62 : 48, 6);
+        const int o = c * pc;
+        auto acorde = [&] (int pad, int raiz, int paso, int vel, int cuartos, int cuantas)
+        {
+            pon (4, pad, o + paso, acordes[c][4 - cuantas] - raiz, vel, cuartos);
+            for (int k = 1; k < cuantas; ++k) engine.setStepExtra (4, o + paso, pad, k - 1, acordes[c][4 - cuantas + k] - raiz, true);
+        };
+        acorde (colchon, 57, 0, 74, 62, 3);
+        pon (4, cuerda, o, agudas[c] - 60, 62, 62);
+        acorde (tecla, 64, 0,  92, 10, 4);   acorde (tecla, 64, 3,  66, 5, 4);
+        acorde (tecla, 64, 6,  84, 9, 4);    acorde (tecla, 64, 10, 72, 7, 4);
+        if ((c & 1) != 0) acorde (tecla, 64, 13, 62, 6, 4);
     }
 
-    //  P6 MELODIA DE ESTROFA, en PLUCK (La 4); P7 LA DEL ESTRIBILLO, en LEAD (Do 5).
+    //  P6 MELODIA DE ESTROFA, en PLUCK (La 4), con la campana (Mi 5) contestando; P7 LA DEL ESTRIBILLO, en LEAD (Do 5)
+    //  sobre su contracanto en ARP (Sol 4).
     struct Nota { int paso, midi, pasos, vel; };
     static constexpr Nota estrofa[] = {
-        { 0, 76, 3, 100 }, { 3, 74, 3, 84 }, { 6, 72, 2, 84 }, { 8, 69, 3, 96 }, { 11, 72, 3, 84 }, { 14, 74, 2, 80 },
-        { 16, 72, 3, 100 }, { 19, 69, 3, 84 }, { 22, 72, 4, 88 }, { 26, 77, 2, 96 }, { 28, 76, 4, 88 },
-        { 32, 79, 3, 104 }, { 35, 76, 3, 84 }, { 38, 74, 2, 84 }, { 40, 76, 4, 96 }, { 44, 72, 4, 84 },
-        { 48, 74, 4, 100 }, { 52, 71, 4, 84 }, { 56, 74, 2, 88 }, { 58, 76, 2, 84 }, { 60, 74, 2, 84 }, { 62, 71, 2, 80 } };
+        { 0, 76, 3, 100 }, { 3, 74, 3, 78 }, { 6, 72, 3, 88 }, { 10, 71, 2, 74 }, { 12, 72, 3, 90 },
+        { 16, 69, 3, 98 }, { 19, 72, 3, 78 }, { 22, 76, 4, 92 }, { 28, 74, 2, 80 }, { 30, 72, 2, 76 },
+        { 32, 79, 3, 104 }, { 35, 76, 3, 80 }, { 38, 74, 3, 88 }, { 42, 72, 2, 74 }, { 44, 74, 3, 90 },
+        { 48, 71, 3, 98 }, { 51, 74, 3, 80 }, { 54, 79, 4, 96 }, { 60, 76, 2, 80 }, { 62, 74, 2, 74 } };
+    static constexpr Nota respuesta[] = { { 26, 84, 4, 58 }, { 27, 83, 4, 46 }, { 58, 83, 4, 58 }, { 59, 81, 5, 46 } };
     static constexpr Nota estribillo[] = {
-        { 0, 81, 6, 104 }, { 6, 79, 2, 84 }, { 8, 76, 6, 96 }, { 14, 79, 2, 84 },
-        { 16, 81, 4, 100 }, { 20, 84, 4, 104 }, { 24, 81, 4, 92 }, { 28, 77, 4, 88 },
-        { 32, 79, 6, 104 }, { 38, 76, 2, 84 }, { 40, 72, 4, 92 }, { 44, 74, 2, 84 }, { 46, 76, 2, 88 },
-        { 48, 74, 6, 100 }, { 54, 76, 2, 84 }, { 56, 79, 4, 100 }, { 60, 83, 4, 104 } };
+        { 0, 81, 3, 108 }, { 3, 79, 3, 88 }, { 6, 76, 4, 100 }, { 10, 74, 2, 82 }, { 12, 76, 4, 98 },
+        { 16, 72, 6, 104 }, { 22, 74, 2, 82 }, { 24, 76, 3, 96 }, { 27, 77, 3, 88 }, { 30, 76, 2, 82 },
+        { 32, 79, 3, 108 }, { 35, 76, 3, 88 }, { 38, 74, 4, 100 }, { 42, 72, 2, 82 }, { 44, 74, 4, 98 },
+        { 48, 71, 6, 104 }, { 54, 72, 2, 82 }, { 56, 74, 4, 96 }, { 60, 76, 2, 88 }, { 62, 79, 2, 94 } };
     largo (5, 4 * pc);
-    for (const auto& n : estrofa)    pon (5, puls, n.paso, n.midi - 69, n.vel, n.pasos * 4 - 1);
+    for (const auto& n : estrofa)    pon (5, puls,    n.paso, n.midi - 69, n.vel, n.pasos * 4 - 1);
+    for (const auto& n : respuesta)  pon (5, campana, n.paso, n.midi - 76, n.vel, n.pasos * 4 - 1);
     largo (6, 4 * pc);
-    for (const auto& n : estribillo) pon (6, solista, n.paso, n.midi - 72, juce::jmin (127, n.vel + 14), n.pasos * 4 - 1);
+    for (const auto& n : estribillo) pon (6, solista, n.paso, n.midi - 72, n.vel, n.pasos * 4 - 1);
 
-    //  P8 ARPEGIO en corcheas sobre los mismos acordes. ARP es un Sol 4.
+    //  P8 ARPEGIO en semicorcheas, y el filtro se le abre a lo largo de los cuatro compases. El contracanto del
+    //  estribillo es el mismo dibujo en corcheas y por debajo.
     largo (7, 4 * pc);
-    static constexpr int orden[8] = { 0, 1, 2, 3, 2, 1, 2, 3 };
+    static constexpr int dibujo[16] = { 0, 2, 3, 1, 2, 3, 0, 2, 3, 2, 1, 3, 2, 3, 1, 2 };
+    static constexpr int fuerza[16] = { 96, 52, 70, 88, 54, 66, 90, 52, 68, 86, 50, 64, 84, 56, 74, 60 };
     for (int c = 0; c < 4; ++c)
-        for (int k = 0; k < 8; ++k)
-            pon (7, arpegio, c * pc + 2 * k, acordes[c][orden[k]] + 12 - 67, k == 0 ? 84 : (k & 1) != 0 ? 54 : 66, 7);
+        for (int k = 0; k < 16; ++k)
+        {
+            const int paso = c * pc + k, nota = acordes[c][dibujo[k]] + 12 - 67;
+            pon (7, arpegio, paso, nota, fuerza[k], 4);
+            engine.setStepLock (7, paso, arpegio, 58 + 42 * paso / (4 * pc - 1));
+            if ((k & 1) == 0) pon (6, arpegio, paso, nota, fuerza[k] * 5 / 8, 5);
+        }
 
-    //  EL ARREGLO: entrada, estrofa, puente, estribillo, respiro, estribillo y salida.
+    //  EL ARREGLO: entrada, estrofa, estribillo, respiro, estribillo doble y salida.
     vaciaCancion();
-    auto bloque = [&] (int carril, int patron, int compas, int compases)
+    auto bloque = [&] (int carril, int patron, int compas, int pasos)
     {
         BloqueUI b;
-        b.lane = carril; b.bank = patron; b.compas = compas; b.paso = 0; b.largo = compases * pc;
+        b.lane = carril; b.bank = patron; b.compas = compas; b.paso = 0; b.largo = pasos;
         bloques.push_back (b);
     };
     auto cada = [&] (int carril, int patron, int desde, int hasta, int mide)
-    { for (int c = desde; c < hasta; c += mide) bloque (carril, patron, c, juce::jmin (mide, hasta - c)); };
+    { for (int c = desde; c < hasta; c += mide) bloque (carril, patron, c, juce::jmin (mide, hasta - c) * pc); };
+    auto suelto = [&] (int carril, int pad, int compas, int paso)
+    { bloque (carril, -pad - 1, compas, 1); bloques.back().paso = paso; };
     enum { P1, P2, P3, P4, P5, P6, P7, P8 };
     enum { bateria, graves, armonia, melodia };
-    cada (bateria, P1, 4, 15, 2);    bloque (bateria, P3, 15, 1);
-    cada (bateria, P2, 16, 23, 2);   bloque (bateria, P3, 23, 1);
-    bloque (bateria, P3, 27, 1);
-    cada (bateria, P2, 28, 35, 2);   bloque (bateria, P3, 35, 1);
-    cada (bateria, P1, 36, 38, 2);
-    cada (graves,  P4, 4, 24, 4);    cada (graves,  P4, 28, 38, 4);
-    cada (armonia, P5, 0, 40, 4);
-    bloque (melodia, -riser - 1, 3, 0);  bloques.back().paso = pc / 2;  bloques.back().largo = 1;
-    cada (melodia, P8, 4, 8, 4);     cada (melodia, P6, 8, 12, 4);   cada (melodia, P8, 12, 16, 4);
-    cada (melodia, P7, 16, 24, 4);   cada (melodia, P6, 24, 28, 4);  cada (melodia, P7, 28, 36, 4);
-    cada (melodia, P8, 36, 40, 4);
-    engine.setSongLength (40);
-    songLenSlider.setValue (40.0, juce::dontSendNotification);
+    const int medio = pc / 2;
+
+    //  0 a 8: acordes solos, el arpegio abriendose, la subida y el redoble.
+    cada (armonia, P5, 0, 64, 4);
+    bloque (melodia, P8, 4, 2 * pc + medio);   suelto (melodia, riser, 6, medio);   bloque (bateria, P3, 7, pc);
+    //  8 a 24: estrofa. La melodia espera cuatro compases y se calla antes del estribillo.
+    cada (bateria, P1, 8, 23, 2);              cada (graves, P4, 8, 32, 4);
+    suelto (melodia, impacto, 8, 0);           suelto (melodia, subidaPlato, 10, pc - 3);
+    cada (melodia, P6, 12, 20, 4);             bloque (melodia, P6, 20, 2 * pc + medio);
+    suelto (melodia, riser, 22, medio);        bloque (bateria, P3, 23, pc);
+    //  24 a 32: estribillo.
+    cada (bateria, P2, 24, 31, 4);             bloque (bateria, P3, 31, pc);        cada (melodia, P7, 24, 32, 4);
+    //  32 a 40: respiro sin bateria ni bajo.
+    suelto (bateria, impacto, 32, 0);          bloque (melodia, P6, 32, 4 * pc);
+    bloque (melodia, P8, 36, 2 * pc + medio);  suelto (melodia, riser, 38, medio);  bloque (bateria, P3, 39, pc);
+    //  40 a 56: estribillo doble.
+    cada (bateria, P2, 40, 47, 4);             bloque (bateria, P3, 47, pc);
+    cada (bateria, P2, 48, 55, 4);             bloque (bateria, P3, 55, pc);
+    cada (graves, P4, 40, 60, 4);              cada (melodia, P7, 40, 56, 4);
+    //  56 a 64: salida.
+    cada (bateria, P1, 56, 60, 2);             bloque (melodia, P8, 56, 4 * pc);    suelto (bateria, impacto, 60, 0);
+
+    engine.setSongLength (64);
+    songLenSlider.setValue (64.0, juce::dontSendNotification);
     publicaBloques();
     selectedPattern = 0;
     engine.setEditPattern (0);
@@ -16821,19 +16863,83 @@ void MainComponent::cancionDemo()
     mezclaDemoPendiente = true;       // el kit llega despues y cada pad vuelve entonces a su defecto
 }
 
-//  La mezcla del DEMO, con el kit ya puesto: la bateria seca y lo melodico a su canal, con eco y sala.
+//  LA MEZCLA DEL DEMO, con el kit ya puesto: cada familia a su canal con lo que le hace falta, y todo lo que no es
+//  bateria respira con el bombo.
 void MainComponent::mezclaDemo()
 {
     mezclaDemoPendiente = false;
     const int antes = canalActual;
-    for (int p : { 56, 57, 60, 62, 63 }) engine.setPadCanal (p, 1);
-    ponCanalActual (1);
-    ponEnRanura (0, AudioEngine::kFxDly);
-    ponEnRanura (1, AudioEngine::kFxRev);
-    for (int f : { AudioEngine::kFxDly, AudioEngine::kFxRev }) engine.setFxParam (1, f, 2, 0.22f);
-    engine.setFxParam (1, AudioEngine::kFxDly, 0, 402.0f);       // corchea con puntillo a 112
+    enum { cBombo, cCaja, cPlatos, cBajo, cAcordes, cMelodia, cEfectos };
+    struct Pista { int pad, canal; float gana, pan, suelta; bool corta; };
+    static constexpr Pista pistas[] = {
+        {  0, cBombo,   1.45f,  0.00f,   5.0f, true  },                                                     // KICK
+        {  1, cCaja,    0.62f,  0.00f,   5.0f, true  }, {  8, cCaja,    0.92f,  0.00f,   5.0f, true  },     // SNARE, CLAP
+        {  4, cCaja,    0.50f,  0.30f,   5.0f, true  }, {  5, cCaja,    0.80f,  0.35f,   5.0f, true  },     // RIM, TOM LO
+        {  6, cCaja,    0.75f,  0.00f,   5.0f, true  }, {  7, cCaja,    0.70f, -0.35f,   5.0f, true  },     // TOM MI, TOM HI
+        { 12, cCaja,    0.55f, -0.40f,   5.0f, true  },                                                     // CONGA
+        {  2, cPlatos,  0.50f,  0.12f,   5.0f, true  }, {  3, cPlatos,  0.48f,  0.12f,   5.0f, true  },     // HAT, OPEN
+        {  9, cPlatos,  0.34f, -0.25f,   5.0f, true  }, { 10, cPlatos,  0.60f,  0.15f,   5.0f, true  },     // RIDE, CRASH
+        { 11, cPlatos,  0.36f, -0.30f,   5.0f, true  },                                                     // SHAKE
+        { 48, cBajo,    1.90f,  0.00f,  60.0f, true  },                                                     // BASS
+        { 54, cAcordes, 0.46f,  0.00f, 420.0f, false }, { 60, cAcordes, 0.34f,  0.00f, 420.0f, false },     // PAD, STRING
+        { 57, cAcordes, 0.62f,  0.00f, 180.0f, true  },                                                     // KEY
+        { 55, cMelodia, 0.50f, -0.25f, 500.0f, false }, { 56, cMelodia, 0.78f,  0.10f, 160.0f, true  },     // BELL, PLUCK
+        { 62, cMelodia, 0.88f,  0.00f, 140.0f, true  }, { 63, cMelodia, 0.52f, -0.12f, 120.0f, true  },     // LEAD, ARP
+        { 34, cEfectos, 0.70f,  0.00f,   5.0f, true  }, { 36, cEfectos, 0.95f,  0.00f,   5.0f, true  },     // RISER, IMPACT
+        { 45, cEfectos, 0.50f,  0.00f,   5.0f, true  } };                                                   // SWELL
+    for (const auto& q : pistas)
+    {
+        const auto k = (size_t) q.pad;
+        padGain[k] = q.gana;       engine.setPadGain    (q.pad, q.gana);
+        padPan[k] = q.pan;         engine.setPadPan     (q.pad, q.pan);
+        padRelease[k] = q.suelta;  engine.setPadRelease (q.pad, q.suelta);
+        padSelfCut[k] = q.corta;   engine.setPadSelfCut (q.pad, q.corta);
+        engine.setPadCanal (q.pad, q.canal);
+    }
+    for (int p : { 2, 3 }) { padChokeUI[(size_t) p] = 1; engine.setPadChoke (p, 1); }     // el charles cerrado calla al abierto
+
+    for (auto [p, a] : { std::pair { 2, 1.2f }, std::pair { 11, 1.3f } }) { padAnchoUI[(size_t) p] = a; engine.setPadAncho (p, a); }
+
+    //  Los niveles, medidos por canal en el estribillo (LUFS): bombo -17, bajo -22, caja -23, platos -22, acordes -20,
+    //  melodia -17. El limitador de cada canal sujeta el golpe, y asi el total sale a -13 sin tocar el de la escucha.
+    static constexpr float faders[] = { 2.3f, 3.3f, 3.0f, 2.6f, 2.1f, 3.1f, 1.8f };
+    for (int c = cBombo; c <= cEfectos; ++c) engine.setCanalGain (c, faders[c]);
+
+    //  p3, p4 y p5 a cero se quedan en su defecto.
+    struct Puesto { int canal, ranura, fx; float p0, p1, mix, p3, p4, p5; };
+    static constexpr Puesto cadena[] = {
+        { cBombo,   0, AudioEngine::kFxPre,   0.22f,   0.45f, 1.00f, 0.0f, 0.0f, 0.0f },
+        { cBombo,   1, AudioEngine::kFxLim,  -5.0f,   20.0f,  1.00f, 0.0f, 0.0f, 0.0f },
+        { cCaja,    0, AudioEngine::kFxRev,   0.45f,   0.45f, 0.22f, 0.0f, 0.0f, 0.0f },
+        { cCaja,    1, AudioEngine::kFxCmp, -30.0f,    3.0f,  1.00f, 0.0f, 8.0f, 60.0f },
+        { cCaja,    2, AudioEngine::kFxLim,  -5.0f,    6.0f,  1.00f, 0.0f, 0.0f, 0.0f },
+        { cPlatos,  0, AudioEngine::kFxHpf, 320.0f,    0.707f, 1.0f, 0.0f, 0.0f, 0.0f },
+        { cPlatos,  1, AudioEngine::kFxLim, -12.0f,   10.0f,  1.00f, 0.0f, 0.0f, 0.0f },
+        { cBajo,    0, AudioEngine::kFxPre,   0.50f,   0.60f, 1.00f, 0.0f, 0.0f, 0.0f },
+        { cBajo,    1, AudioEngine::kFxDuc,   2.0f,    0.60f, 1.00f, 4.0f, 0.0f, 0.0f },
+        { cBajo,    2, AudioEngine::kFxLim,  -9.0f,   40.0f,  1.00f, 0.0f, 0.0f, 0.0f },
+        { cAcordes, 0, AudioEngine::kFxHpf, 150.0f,    0.707f, 1.0f, 0.0f, 0.0f, 0.0f },
+        { cAcordes, 1, AudioEngine::kFxRev,   0.62f,   0.50f, 0.24f, 0.0f, 0.0f, 0.0f },
+        { cAcordes, 2, AudioEngine::kFxDuc,   2.0f,    0.62f, 1.00f, 4.0f, 0.0f, 0.0f },
+        { cAcordes, 3, AudioEngine::kFxWid,   1.6f,  160.0f,  1.00f, 0.0f, 0.0f, 0.0f },
+        { cMelodia, 0, AudioEngine::kFxDly, 375.0f,    0.38f, 0.24f, 3.0f, 0.0f, 0.0f },       // corchea con puntillo, al tempo
+        { cMelodia, 1, AudioEngine::kFxRev,   0.68f,   0.45f, 0.22f, 0.0f, 0.0f, 0.0f },
+        { cMelodia, 2, AudioEngine::kFxDuc,   2.0f,    0.42f, 1.00f, 4.0f, 0.0f, 0.0f },
+        { cMelodia, 3, AudioEngine::kFxLim,  -9.0f,   80.0f,  1.00f, 0.0f, 0.0f, 0.0f },
+        { cMelodia, 4, AudioEngine::kFxWid,   1.5f,  200.0f,  1.00f, 0.0f, 0.0f, 0.0f } };
+    for (const auto& q : cadena)
+    {
+        ponCanalActual (q.canal);
+        ponEnRanura (q.ranura, q.fx);
+        engine.setFxParam (q.canal, q.fx, 0, q.p0);
+        engine.setFxParam (q.canal, q.fx, 1, q.p1);
+        engine.setFxParam (q.canal, q.fx, 2, q.mix);
+        for (auto [k, v] : { std::pair { 3, q.p3 }, std::pair { 4, q.p4 }, std::pair { 5, q.p5 } })
+            if (v > 0.0f) engine.setFxParam (q.canal, q.fx, k, v);
+    }
     ponCanalActual (antes);
     refrescaRanuras();
+    selectPad (juce::jmax (0, selectedPad));
 }
 
 void MainComponent::songPorDefecto()
@@ -20624,6 +20730,15 @@ juce::String MainComponent::guiaTexto (const char* clave)
 //  QUE SENALA CADA PASO. Vacio = sin objetivo: el primero y el ultimo hablan de
 //  la app entera y no de una pieza, y ahi un anillo alrededor de algo seria
 //  senalar por senalar.
+//  LO QUE SE VE DE UN CONTROL, en coordenadas de ventana: una tapa se dibuja mas baja que su zona de dedo, y el
+//  anillo cenido a la zona de dedo pisaba «CONTROL» y «EFECTOS · CANAL 01», que se pintan en ese aire.
+juce::Rectangle<int> MainComponent::tapaPintada (const juce::Component& c) const
+{
+    const auto r = getLocalArea (&c, c.getLocalBounds());
+    return dynamic_cast<const juce::TextButton*> (&c) == nullptr ? r
+             : r.reduced (0, ZatiLookAndFeel::aireTapaVertical (r.getHeight()));
+}
+
 juce::Rectangle<int> MainComponent::tourObjetivo (int paso) const
 {
     auto deComponente = [this] (const juce::Component* c) -> juce::Rectangle<int>
@@ -20632,13 +20747,44 @@ juce::Rectangle<int> MainComponent::tourObjetivo (int paso) const
         //  no tiene sitio, asi que el anillo caeria sobre nada. Es la misma
         //  regla que el banco aplica a los controles que no se maquetan.
         if (c == nullptr || ! c->isShowing()) return {};
-        return getLocalArea (c, c->getLocalBounds());
+        return tapaPintada (*c);
     };
 
     auto unionDe = [&] (std::initializer_list<const juce::Component*> cs)
     {
         juce::Rectangle<int> r;
         for (auto* c : cs) r = r.getUnion (deComponente (c));
+        return r;
+    };
+
+    //  UN MANDO SE SENALA CON SU NOMBRE, Y UNA FILA CON EL PANEL QUE LA ENVUELVE: el anillo partia por la mitad
+    //  «AFINAR», «NOTA» y «MANDAR NOTAS A», que van pintados justo encima de lo que se senalaba.
+    auto deFicha = [this] (const Sheet& s, juce::Rectangle<int> r)
+    {
+        return r.isEmpty() ? r : getLocalArea (&s.donde(), r);
+    };
+    auto conNombre = [&] (const juce::Component* k) -> juce::Rectangle<int>
+    {
+        auto r = deComponente (k);
+        if (r.isEmpty()) return r;
+        const int alto = ZatiLookAndFeel::kKnobName + ZatiLookAndFeel::kKnobNameGap;
+        return r.expanded (ZatiLookAndFeel::kKnobNameBleed, 0).withTop (r.getY() - alto);
+    };
+    auto conPaneles = [&] (juce::Rectangle<int> r, const Sheet& s, const juce::Array<juce::Rectangle<int>>& grupos)
+    {
+        const auto base = r;
+        for (const auto& g : grupos)
+            if (const auto q = deFicha (s, g); ! base.isEmpty() && q.intersects (base)) r = r.getUnion (q);
+        return r;
+    };
+    //  Los rotulos del secuenciador viven en bandas y no en paneles: entra la que toca lo senalado por arriba.
+    auto conRotulos = [&] (juce::Rectangle<int> r)
+    {
+        const auto base = r;
+        if (! base.isEmpty())
+            for (const auto& b : seqLabelBands)
+                if (const auto q = deFicha (seqSheet, b.band); q.intersects (base.withTop (base.getY() - Metrics::halfGap)))
+                    r = r.getUnion (q);
         return r;
     };
 
@@ -20652,13 +20798,13 @@ juce::Rectangle<int> MainComponent::tourObjetivo (int paso) const
         case 3:  return deComponente (&loadButton).getUnion (deComponente (&playButton));
         case 4:  return fxButtons.isEmpty() ? juce::Rectangle<int>()
                         : deComponente (fxButtons[0]).getUnion (deComponente (fxButtons[fxButtons.size() - 1]));
-        case 5:  return ctrlPlateArea;
+        case 5:  return ctrlPlateArea.reduced (Metrics::xs + 2);   // el plato lleva CONTROL pegado encima: el anillo, por dentro
         //  LA FICHA DE MANDOS, por los mandos que HAY: cuantos salen depende
         //  del efecto, y deComponente devuelve vacio para los que no se ven.
         case 6:
         {
             juce::Rectangle<int> r;
-            for (auto* k : mandosFicha) r = r.getUnion (deComponente (k));
+            for (auto* k : mandosFicha) r = r.getUnion (conNombre (k));
             return r;
         }
         case 7:  return deComponente (&stepGrid);
@@ -20667,14 +20813,32 @@ juce::Rectangle<int> MainComponent::tourObjetivo (int paso) const
         //  Esto apuntaba a `stepStripArea`, que solo se asigna a vacio desde
         //  que la tira dejo la cara: velo uniforme, ni agujero ni anillo. Se
         //  pregunta a los mandos, y la union de los que HAY.
-        case 8:  return unionDe ({ &noteSlider, &velSlider, &rollSlider, &lockSlider,
-                                   &atkPasoSlider, &panPasoSlider });
+        case 8:  return conRotulos (unionDe ({ &noteSlider, &velSlider, &rollSlider, &lockSlider,
+                                               &atkPasoSlider, &panPasoSlider }));
         case 9:  return deComponente (&pianoGrid);
-        case 10: return deComponente (&patDoubleBtn).getUnion (deComponente (&seqHumanBtn));
+        //  LA PAGINA ENTERA, que es lo que su texto cuenta: cadena, desplazar, copiar, swing y rejilla.
+        case 10:
+        {
+            juce::Rectangle<int> r;
+            for (const auto& b : seqLabelBands) r = r.getUnion (deFicha (seqSheet, b.band));
+            if (r.isEmpty()) return r;
+            for (auto* c : seqSheet.donde().getChildren())
+                if (const auto q = deComponente (c); q.getY() >= r.getY()) r = r.getUnion (q);
+            return r;
+        }
         case 11: return deComponente (&tapButton);
         case 12: return deComponente (&waveform);
-        case 13: return unionDe ({ &pitchSlider, &fineSlider, &volSlider, &panSlider, &attackSlider,
-                                   &releaseSlider, &cutSlider, &resoSlider, &anchoSlider });
+        case 13:
+        {
+            juce::Rectangle<int> r;
+            for (const juce::Component* k : { (const juce::Component*) &pitchSlider, (const juce::Component*) &fineSlider,
+                                              (const juce::Component*) &volSlider, (const juce::Component*) &panSlider,
+                                              (const juce::Component*) &attackSlider, (const juce::Component*) &releaseSlider,
+                                              (const juce::Component*) &cutSlider, (const juce::Component*) &resoSlider,
+                                              (const juce::Component*) &anchoSlider })
+                r = r.getUnion (conNombre (k));
+            return r.isEmpty() ? r : r.getUnion (deFicha (padSheet, padSectionArea[0]));   // y su titulo, SONIDO
+        }
         case 14:
         {
             juce::Rectangle<int> r;
@@ -20688,9 +20852,9 @@ juce::Rectangle<int> MainComponent::tourObjetivo (int paso) const
         case 15: return deComponente (&rackButton);
         case 16: return deComponente (&songGrid);
         case 17: return deComponente (&autoBtn);
-        case 18: return deComponente (&exportMasterButton).getUnion (deComponente (&exportStemsButton));
+        case 18: return conPaneles (unionDe ({ &exportMasterButton, &exportStemsButton }), exportSheet, exportGrupos);
         case 19: return unionDe ({ &projSaveButton, &projLoadButton, &projNewButton });
-        case 20: return unionDe ({ &midiOutBtn, &midiInBtn });
+        case 20: return conPaneles (unionDe ({ &midiOutBtn, &midiInBtn }), setSheet, setGrupos);
         //  guia#corte: con su rotulo PRUEBAS, que va pegado encima.
         case 21:
         {
@@ -20709,6 +20873,8 @@ juce::Rectangle<int> MainComponent::tourObjetivo (int paso) const
             if (! skinButtons.isEmpty())
                 r = r.getUnion (deComponente (skinButtons[0]))
                      .getUnion (deComponente (skinButtons[skinButtons.size() - 1]));
+            if (! r.isEmpty())   // con sus dos rotulos, IDIOMA y CARCASA
+                r = r.getUnion (deFicha (setSheet, langRowArea)).getUnion (deFicha (setSheet, skinRowArea));
             return r;
         }
         //  LA LISTA DE GESTOS, TRAIDA A COORDENADAS DE VENTANA.
@@ -20770,6 +20936,8 @@ void MainComponent::tourPrepara (int paso)
             refrescaTiraPaso();
             refreshStepGrid();
             resized();
+            //  Donde la tira no cabe bajo la rejilla, los mandos del paso estan en PATRON: se ensenan alli.
+            if (tourObjetivo (8).isEmpty()) { showSeqPage (seqPageStep); resized(); }
             break;
         }
         case 9:  openSheet (seqSheet, secButton); showSeqPage (seqPagePiano); refreshPiano(); break;
@@ -20806,7 +20974,7 @@ void MainComponent::tourPrepara (int paso)
 juce::Font MainComponent::tourBodyFont() const
 {
     const float h = tourLetraBase ? Metrics::fBody / ZatiColours::escalaTexto.load() : Metrics::fBody;   // accesibilidad#26
-    return ZatiColours::monoFont (h, false).withExtraKerningFactor (0.02f);
+    return ZatiColours::textoFont (h, false).withExtraKerningFactor (0.02f);
 }
 
 //  guia#aire: interlinea de 1.45 la letra, que el parrafo es lo unico que se lee entero.

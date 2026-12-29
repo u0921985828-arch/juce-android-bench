@@ -296,7 +296,7 @@ private:
             g.setColour (ZatiColours::lcdFg.withAlpha (0.10f));
             g.drawVerticalLine ((int) x, dentro.getY(), dentro.getBottom());
             g.setColour (tintaRotulo());
-            g.setFont (ZatiColours::monoFont (cuerpoRotulo, false));
+            g.setFont (ZatiColours::textoFont (cuerpoRotulo, false));
             g.drawText (kEt[i], juce::Rectangle<float> (x + 2.0f, dentro.getBottom() - 13.0f,
                                                         32.0f, 12.0f),
                         juce::Justification::centredLeft);

@@ -493,7 +493,7 @@ public:
         if (sample == nullptr || mins.isEmpty())
         {
             g.setColour (lcdDim);
-            g.setFont (ZatiColours::monoFont (Metrics::fLabel, true).withExtraKerningFactor (0.18f));
+            g.setFont (ZatiColours::rotuloFont (Metrics::fLabel));
             g.drawText (T ("TAP A PAD TO LOAD ITS WAVEFORM"), getLocalBounds(), juce::Justification::centred);
             g.setColour (ZatiColours::knobEdge.withAlpha (0.25f));
             g.drawRoundedRectangle (b.reduced (1.0f), Metrics::radio, Metrics::filo);
@@ -558,7 +558,7 @@ public:
             // Non-chromatic reinforcement: a 4px bar per fragment under the
             // wave, plus the pad number. Colour alone is never the signal.
             const float barY = wave.getBottom() + 1.0f;
-            g.setFont (ZatiColours::monoFont (Metrics::fMeta, true));
+            g.setFont (ZatiColours::textoFont (Metrics::fMeta, true));
             for (const auto& s : segments)
             {
                 const float x0 = normToX (s.start01);
@@ -712,7 +712,7 @@ public:
                     if (i < 99)
                     {
                         g.setColour (ZatiColours::textOn (ZatiColours::screenBg).withAlpha (0.75f));
-                        g.setFont (ZatiColours::monoFont (Metrics::fMeta - 1.0f, false));
+                        g.setFont (ZatiColours::textoFont (Metrics::fMeta - 1.0f, false));
                         g.drawText (juce::String ((int) i + 1),
                                     (int) mx + 3, wave.getY() + 2, 22, 12,
                                     juce::Justification::topLeft);
@@ -761,7 +761,7 @@ public:
         }
 
         // readouts
-        const auto infoFont = ZatiColours::monoFont (Metrics::fLabel, true).withExtraKerningFactor (0.08f);
+        const auto infoFont = ZatiColours::rotuloFont (Metrics::fLabel);
         g.setFont (infoFont);
         auto top2 = b.reduced (11.0f, 7.0f).removeFromTop (13.0f);
         g.setColour (activeColour (accent));
@@ -785,7 +785,7 @@ public:
         }
 
         g.setColour (lcdFg);
-        g.drawFittedText (infoName, nameRow.toNearestInt(), juce::Justification::topLeft, 1, 0.7f);
+        g.drawFittedText (infoName, nameRow.toNearestInt(), juce::Justification::topLeft, 1, 0.9f);
 
         // TRIM only makes sense for a single window; on a chopped source each
         // fragment carries its own, and the text would collide with their
@@ -794,7 +794,7 @@ public:
         {
             auto bot = b.reduced (11.0f, 6.0f).removeFromBottom (12.0f);
             g.setColour (lcdDim);
-            g.setFont (ZatiColours::monoFont (Metrics::fMeta, true));
+            g.setFont (ZatiColours::textoFont (Metrics::fMeta, true));
             g.drawText (T ("TRIM") + " " + Lang::ltr (juce::String (start01, 2)
                                                 + juce::String (juce::CharPointer_UTF8 (" \xe2\x86\x92 "))
                                                 + juce::String (end01, 2)),
@@ -897,7 +897,7 @@ private:
     //  Lo que ocupa el rotulo de recorte, para que la regla no lo pise.
     float trimTextWidth() const
     {
-        const auto f = ZatiColours::monoFont (Metrics::fMeta, true);
+        const auto f = ZatiColours::textoFont (Metrics::fMeta, true);
         return juce::GlyphArrangement::getStringWidth (
                    f, T ("TRIM") + " " + Lang::ltr (juce::String (start01, 2)
                         + juce::String (juce::CharPointer_UTF8 (" \xe2\x86\x92 "))

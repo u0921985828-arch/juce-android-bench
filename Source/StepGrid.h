@@ -429,7 +429,7 @@ public:
             g.setColour (tira);
             g.fillRect (gut);
             g.setColour (ZatiColours::textOn (tira));
-            g.setFont (ZatiColours::monoFont (Metrics::fMeta, true));
+            g.setFont (ZatiColours::textoFont (Metrics::fMeta, true));
             g.drawText (juce::String (laneBase + pad + 1).paddedLeft ('0', 2), gut, juce::Justification::centred);
 
             for (int c = 0; c < cols; ++c)

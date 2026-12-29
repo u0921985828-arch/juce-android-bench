@@ -316,7 +316,7 @@ public:
         if (fx < 0 && vacio.isNotEmpty())
         {
             g.setColour (ZatiColours::lcdFg.withAlpha (0.8f));
-            g.setFont (ZatiColours::monoFont (Metrics::fMeta, true));
+            g.setFont (ZatiColours::textoFont (Metrics::fMeta, true));
             g.drawFittedText (vacio, dentro.reduced (4.0f).toNearestInt(), juce::Justification::centred, 3, 1.0f);
         }
         if (fx < 0 || dentro.getWidth() < 6.0f || dentro.getHeight() < 5.0f) return;

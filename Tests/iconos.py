@@ -39,7 +39,7 @@
 #
 #      python3 Tests/iconos.py
 # ============================================================================
-import json, math, os, subprocess, sys
+import json, math, os, re, subprocess, sys
 
 #  LA PANTALLA QUE SE COMPRUEBA ES LA QUE SE USA: `PANTALLA` vive en
 #  `kits.py`, al lado de `display_alive`, y quien arranca la app la escribe
@@ -258,7 +258,6 @@ def juzgaPeso (fallos):
     grandes, _ = corre (N_PESO)
     filas = []
     for d in grandes:
-        if d["icono"].startswith ("cifra"): continue
         m, n = mapa (d)
         filas.append ((sum (m) / len (m), casco (m, n), mancha (m, n), d["icono"]))
     if not filas:
@@ -387,32 +386,21 @@ def main():
 
     fallos = []
 
-    #  ==========================================================================
-    #  EL ANCHO DE UNA CIFRA LO DICE LA FUENTE, y esto lo lee del FUENTE.
-    #
-    #  Las cifras dibujadas tienen una regla que ninguna medida de pixeles puede
-    #  ver: cada una ocupa la celda que la fuente le habria dado, para que lo que
-    #  `expo.py` mide con `getStringWidth` y lo que se pinta sean el mismo numero.
-    #  Con un avance propio, un rotulo de cifras cabria en la cuenta y no en la
-    #  pantalla —o al reves— y las reglas TRUNC, SQUEEZE y CORTADO estarian
-    #  midiendo un ancho que no existe.
-    #
-    #  Y SALIO MEDIDO que hacia falta escribirlo: con `Cifras::dibuja` cambiado a
-    #  un ancho fijo de 9 px por cifra, las 1456 corridas de `expo.py` siguen
-    #  dando **los mismos 3346 TOUCH y cero en las diecinueve duras**, porque el
-    #  banco mide el rotulo con la fuente y la fuente no cambio. Una regla que
-    #  solo vive en un comentario no protege nada, asi que se lee del codigo —la
-    #  misma figura que `maqueta.py` con los tokens de `Metrics` y `suministro.py`
-    #  con los SHA de las acciones.
+    #  UNA SOLA LETRA EN TODA LA APP, NUMEROS INCLUIDOS. Llego de una captura: «hay fuentes que no cambiaste y al ojo
+    #  queda diferente». Eran dos: una mono en los valores y un juego de cifras dibujado en las tapas de solo numeros.
     ico = os.path.join (ROOT, "Source", "Iconos.h")
     try:
         fuente = open (ico, encoding="utf-8").read()
     except OSError:
-        sys.exit ("FALLA  no puedo leer Source/Iconos.h: la regla del ancho no mide nada")
-    cuerpo = fuente.split ("namespace Cifras", 1)[-1]
-    if "GlyphArrangement::getStringWidth" not in cuerpo:
-        fallos.append ("Cifras::dibuja no saca su ancho de la fuente: lo medido y lo "
-                       "dibujado dejan de ser el mismo numero")
+        sys.exit ("FALLA  no puedo leer Source/Iconos.h: las reglas del fuente no miden nada")
+    letras = sorted (f for f in os.listdir (os.path.join (ROOT, "Source", "fonts")) if f.endswith ((".ttf", ".otf")))
+    otras = [f for f in letras if not f.startswith ("Oswald")]
+    if otras or not letras: fallos.append ("la app lleva otra letra ademas de Oswald: %s" % (otras or "ninguna"))
+    for f in sorted (os.listdir (os.path.join (ROOT, "Source"))):
+        if f.endswith ((".h", ".cpp")) and f != "ZatiLookAndFeel.h":
+            t = re.sub (r"//.*", "", open (os.path.join (ROOT, "Source", f), encoding="utf-8").read())
+            if re.search (r"\bFontOptions\b|\bjuce::Font\s*[({]\s*[\d\"(]|createSystemTypefaceFor|namespace Cifras", t):
+                fallos.append ("%s se fabrica su propia letra en vez de pedirla a ZatiColours" % f)
 
     #  ==========================================================================
     #  EL GROSOR DE LINEA ES UNO, Y ESO TAMBIEN SE LEE DEL FUENTE.
@@ -451,9 +439,7 @@ def main():
     #  Habia VEINTICINCO anchos distintos entre 0.7 y 5.0 repartidos por
     #  treinta y tres iconos, mas tres anchuras de trazo tecleadas -la escalera
     #  de `bit` a 3.4, la espiral de `insCuerdas` a 1.75 y la Z de la marca a
-    #  24*0.086, que era el `grosorPara` de hace dos versiones-, mas las cifras,
-    #  que iban a 0.115 de su alto contra 0.072 de un icono: un numero al lado
-    #  de un icono del mismo tamano salia un sesenta por ciento mas gordo.
+    #  24*0.086, que era el `grosorPara` de hace dos versiones-.
     #
     #  Lo que esta regla NO juzga, y se dice para que no se confunda con un
     #  olvido: un rectangulo TRAZADO mas estrecho que dos veces `kBanda` -las
@@ -461,7 +447,6 @@ def main():
     #  porque sus dos paredes se solapan, y lo que se ve es una banda de cuatro
     #  pixeles. Es un bloque y no una linea, y quien lo quiera cambiar tendra
     #  que decidir si una mano son cuatro dedos o cuatro rayas. Se deja escrito.
-    import re                                                      # noqa: E402
     if not re.search (r"constexpr float kBanda\s*=", fuente):
         fallos.append ("no hay `Iconos::kBanda`: el grosor de linea vuelve a ser "
                        "un numero por icono")
@@ -626,30 +611,10 @@ def main():
 
         marca = ""
         if se_sale:            marca += " FUERA"; fallos.append ("%s se sale de su caja" % nombre)
-        #  EL MENOS NO PUEDE PAGAR MAS TINTA, y es una excepcion declarada como
-        #  la del marco. `TINTA_MIN` existe para que un DIBUJO no sea cuatro
-        #  trazos grises que no se leen: un icono dice una cosa entera y si la
-        #  dice con poca tinta es que la dice mal. El menos es UN TRAZO, y lo que
-        #  pinta es lo que un menos pinta —una barra de 11 px en una caja de 24,
-        #  o sea 0.032—. Cumplia el liston solo porque las cifras iban con un
-        #  trazo un sesenta por ciento mas gordo que los iconos; igualado el
-        #  grosor, el que se queda corto es el liston y no el glifo. Los diez
-        #  digitos siguen entre 0.097 y 0.188 y no hacen falta excepciones.
-        if tinta < TINTA_MIN and nombre != "cifra -":
+        if tinta < TINTA_MIN:
             marca += " SIN_TINTA"; fallos.append ("%s casi no pinta (%.3f)" % (nombre, tinta))
         if tinta > TINTA_MAX:  marca += " MANCHA"; fallos.append ("%s es una mancha (%.3f)" % (nombre, tinta))
-        #  EL MARCO NO APLICA A LAS CIFRAS, y es una excepcion declarada y no
-        #  una rebaja del liston. Eran una -el menos- cuando la regla miraba el
-        #  lado largo, y son las once desde que mira el corto, por la misma
-        #  razon y no por una nueva: la PROPORCION de una cifra es parte de la
-        #  cifra. Un 1 es estrecho, un menos es una barra corta y los diez
-        #  digitos salen a 0.67 x 0.92 porque es la caja de un digito; pedirles
-        #  que llenen un cuadrado es pedirles que dejen de parecer numeros, y
-        #  entre ellas —que es con quien se ven, en una fila de pasos— la
-        #  proporcion ya es la misma para todas. La regla existe porque un
-        #  dibujo pequeno se lee como si estuviera mas lejos que sus vecinos, y
-        #  eso vale para un icono, que dice una cosa entera.
-        if llena < LLENA_MIN and not nombre.startswith ("cifra"):
+        if llena < LLENA_MIN:
             marca += " PEQUENO"
             fallos.append ("%s no llena su marco por el lado corto (%.2f)" % (nombre, llena))
         if desvio > CENTRO_MAX:

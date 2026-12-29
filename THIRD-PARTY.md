@@ -2,21 +2,20 @@
 
 Todo lo que se distribuye dentro del APK y no es código de ARTiFACTS. Los
 textos completos de licencia están en `LICENSES/`, y esos textos **tienen que
-viajar con la app**: las dos tipografías son OFL, y la OFL obliga a incluir su
+viajar con la app**: la tipografía es OFL, y la OFL obliga a incluir su
 licencia allí donde se redistribuya el tipo.
 
 | Qué | Versión | Licencia | Dónde está |
 |---|---|---|---|
 | JUCE | 8.0.15 | GPLv3 **o** licencia comercial de JUCE — ver abajo | se compila dentro del binario |
 | Oboe (dentro de JUCE) | 1.10.0 | Apache 2.0 | `LICENSES/Oboe-Apache-2.0.txt` |
-| Oswald (Bold, Medium) | Google Fonts | SIL OFL 1.1 | `LICENSES/Oswald-OFL.txt` |
-| JetBrains Mono (Regular, Bold) | JetBrains | SIL OFL 1.1 | `LICENSES/JetBrainsMono-OFL.txt` |
+| Oswald (Bold, Medium), con cifras del mismo ancho y dos flechas añadidas por `Tools/letra.py` | Google Fonts | SIL OFL 1.1 | `LICENSES/Oswald-OFL.txt` |
 
 ## Audio de fábrica — ninguno es de nadie
 
 **La app no distribuye una sola grabación.** Los 64 sonidos de fábrica se
 sintetizan al arrancar desde las recetas de `Source/Kits.h`, así que dentro del
-APK no hay audio con derechos de terceros: sólo las dos tipografías y el código.
+APK no hay audio con derechos de terceros: sólo la tipografía y el código.
 
 No siempre fue así, y conviene que conste. Este apartado afirmaba que «la app
 sale vacía» mientras `Source/kits/` llevaba **31 ficheros `.flac`, 916 250

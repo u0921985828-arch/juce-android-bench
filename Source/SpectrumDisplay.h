@@ -289,7 +289,7 @@ public:
         for (float y = b.getY() + 2.0f; y < b.getBottom() - 1.0f; y += 3.0f)
             g.fillRect (b.getX() + 1.0f, y, b.getWidth() - 2.0f, 1.0f);
 
-        g.setFont (ZatiColours::monoFont (Metrics::fLabel, true).withExtraKerningFactor (0.08f));
+        g.setFont (ZatiColours::rotuloFont (Metrics::fLabel));
 
         //  THE SCREEN, REORGANISED.
         //
@@ -466,7 +466,7 @@ public:
             //  la tercera dice de quien es.
             auto bpmCell = band.removeFromRight (68.0f);
             g.setColour (ZatiColours::lcdDim);
-            g.setFont (ZatiColours::monoFont (Metrics::fMeta, true));
+            g.setFont (ZatiColours::textoFont (Metrics::fMeta, true));
             g.drawText (Lang::ltr (juce::String (bpm, 1) + " BPM"),
                         bpmCell.withHeight (kMeterFila * 2.0f).withY (band.getY()),
                         juce::Justification::centredRight);
@@ -475,7 +475,7 @@ public:
             auto gutter = band.removeFromLeft (10.0f);
 
             g.setColour (ZatiColours::lcdDim);
-            g.setFont (ZatiColours::monoFont (Metrics::fTiny, true));
+            g.setFont (ZatiColours::textoFont (Metrics::fTiny, true));
             g.drawText ("L", gutter.withHeight (kMeterFila).withY (band.getY()), juce::Justification::centredLeft);
             g.drawText ("R", gutter.withHeight (kMeterFila).withY (band.getY() + kMeterFila), juce::Justification::centredLeft);
 
@@ -593,7 +593,7 @@ public:
                 const auto entera = T ("CANAL") + " " + nn;
 
                 g.setColour (ZatiColours::lcdDim);
-                g.setFont (ZatiColours::monoFont (Metrics::fTiny, true));
+                g.setFont (ZatiColours::textoFont (Metrics::fTiny, true));
 
                 const auto cajaFila = bpmCell.withHeight (kMeterFila).withY (filaY (2) - 1.0f);
                 const auto cajaGut  = gutter.withHeight (kMeterFila).withY (filaY (2) - 1.0f);

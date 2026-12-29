@@ -309,6 +309,55 @@ def guia (malas):
     print()
 
 
+def anillos (malas):
+    """EL ANILLO RODEA LO QUE SENALA Y NO PARTE NADA. El paso 19 llego en una captura con el anillo de ocho
+    pixeles encima de MASTER, y todas las reglas de antes en verde: tenia tamano de dedo y estaba en la ventana."""
+    import concurrent.futures as cf
+    casos = [(t, l, i, n) for t, l, i in (("393x873", "es", "35,0,20,0"), ("360x640", "ar", ""), ("915x412", "zh", ""))
+             for n in range (PASOS) if n != PORTADA]
+    def uno (c):
+        return c, list (_json (_corre ({"ZATI_OPEN": "tour%d" % c[3], "ZATI_LANG": c[1], "ZATI_INSETS": c[2]}, c[0])))
+    medidos = 0
+    with cf.ThreadPoolExecutor (4) as ex:
+        for (tam, idi, _, n), ds in ex.map (uno, casos):
+            quien = "%s %s paso %d" % (tam, idi, n)
+            d = next ((x for x in ds if "tour" in x and "obj" in x), None)
+            if d is None:
+                malas.append ("%s: no contesto" % quien); continue
+            medidos += 1
+            X0, Y0 = d["focoX"], d["focoY"]; X1, Y1 = X0 + d["focoW"], Y0 + d["focoH"]
+            ox, oy, ow, oh = d["obj"]
+            if min (ow, oh, X1 - X0, Y1 - Y0) <= 0:
+                malas.append ("%s: no senala nada" % quien); continue
+            #  Lo que se ve de lo senalado: entre el muelle y la botonera.
+            a, b = oy, oy + oh
+            for r in (d["dock"], d["bar"]):
+                if r[2] <= 0: continue
+                if r[1] + r[3] / 2 > (Y0 + Y1) / 2: b = min (b, r[1])
+                else:                               a = max (a, r[1] + r[3])
+            if X0 > ox + 2 or X1 < ox + ow - 2 or min (Y1, b) - max (Y0, a) < (0.75 if int (tam.split ("x")[1]) > 480 else 0.6) * (b - a) - 2:
+                malas.append ("%s: el anillo (%d,%d)-(%d,%d) no rodea lo que senala (%d,%d)-(%d,%d)"
+                              % (quien, X0, Y0, X1, Y1, ox, a, ox + ow, b))
+            #  Y no parte ninguna tapa, mando ni rotulo de la ficha que se ve.
+            guia_ = next ((t["capa"] for t in ds if t.get ("apertura") == "tour"), 99)
+            capa = max ([t["capa"] for t in ds if t.get ("kind") == "button" and t["capa"] != guia_], default=0)
+            marco = next ((t for t in ds if t.get ("tarjeta") == 1 and t["capa"] == capa), None)
+            for t in ds:
+                if t.get ("capa") != capa or not (t.get ("kind") in ("button", "slider") or "rotulo" in t): continue
+                if t.get ("on") == 0 or t.get ("inSlider"): continue
+                m = (t.get ("aire") or 0 if "kind" in t else 0) + 2
+                x0, y0, x1, y1 = t["x"] + m, t["y"] + m, t["x"] + t["w"] - m, t["y"] + t["h"] - m
+                if x1 <= x0 or y1 <= y0: continue
+                if marco and not (y0 >= marco["y"] and y1 <= marco["y"] + marco["h"]): continue
+                if x1 <= X0 + 2 or x0 >= X1 - 2 or y1 <= Y0 + 2 or y0 >= Y1 - 2: continue      # fuera
+                if x0 >= X0 and x1 <= X1 and y0 >= Y0 and y1 <= Y1: continue                   # entero dentro
+                if x0 <= X0 and x1 >= X1 and y0 <= Y0 and y1 >= Y1: continue                   # el anillo dentro de el
+                malas.append ("%s: el anillo (%d,%d)-(%d,%d) parte «%s» (%d,%d)-(%d,%d)"
+                              % (quien, X0, Y0, X1, Y1, t.get ("text") or t.get ("rotulo") or t.get ("path", "?")[-24:],
+                                 x0, y0, x1, y1))
+    print ("anillos medidos: %d de %d, en tres pantallas y tres idiomas" % (medidos, len (casos)))
+
+
 def main():
     if not os.path.exists (APP): sys.exit ("no hay binario: compila primero")
     if not display_alive(): sys.exit ("la pantalla virtual no responde")
@@ -317,6 +366,7 @@ def main():
     VENT = [int (v) for v in size.lower().split ("x")]
     malas = []
     guia (malas)
+    anillos (malas)
     pags  = {}
     focos = {}
     print ("%-6s %10s   %s" % ("paso", "objetivo", "que pasa"))

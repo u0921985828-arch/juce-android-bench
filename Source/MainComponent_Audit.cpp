@@ -4121,7 +4121,7 @@ void MainComponent::auditOpen (const juce::String& pedido)
         movimiento = mov; padFlash[0] = 0.0f; refreshPad (0);
         std::cout << "{\"sistema\":1,\"pulsacion\":" << Metrics::pulsacion() << ",\"movimiento\":" << (mov ? 1 : 0)
                   << ",\"destello_quieto\":" << quieto
-                  << ",\"letra\":" << ZatiColours::monoFont (10.0f).getHeight() << ",\"excluye\":[";   // accesibilidad#26
+                  << ",\"letra\":" << ZatiColours::textoFont (10.0f).getHeight() << ",\"excluye\":[";   // accesibilidad#26
         const auto z = Sistema::ultimaExclusion();
         for (int i = 0; i < z.size(); ++i)
             std::cout << (i ? "," : "") << "[" << z[i].getX() << "," << z[i].getY() << "," << z[i].getWidth() << "," << z[i].getHeight() << "]";
@@ -4181,6 +4181,10 @@ void MainComponent::auditOpen (const juce::String& pedido)
     }
     else if (which == "demo")   // producto#1
     {
+        //  La sesion guardada vuelve por tandas: medir antes de que acabe era contar 44 pads de 64.
+        for (const auto tope = juce::Time::getMillisecondCounter() + 60000u;
+             padJob != nullptr && juce::Time::getMillisecondCounter() < tope; juce::Thread::sleep (1))
+            stepPadJob();
         closeAllSheets();
         std::cout << "{\"demo\":1,\"largo\":" << engine.getPatternLength (0) << ",\"golpes\":[";
         bool primero = true;
@@ -4233,7 +4237,7 @@ void MainComponent::auditOpen (const juce::String& pedido)
         {
             int bat = 0, mel = 0;
             for (int st = 0; st < engine.getPatternLength (b); ++st)
-                for (int p = 0; p < kNumPads; ++p) if (pattern[(size_t) b][(size_t) st][(size_t) p]) ++(p < 16 ? bat : mel);
+                for (int p = 0; p < kNumPads; ++p) if (pattern[(size_t) b][(size_t) st][(size_t) p]) ++(p < 48 ? bat : mel);   // los bancos A, B y C son golpes; el D, notas
             reparto << (b ? " " : "") << bat << "/" << mel;
         }
         int compases = 0; juce::uint32 carriles = 0;
@@ -4249,7 +4253,7 @@ void MainComponent::auditOpen (const juce::String& pedido)
             std::unique_ptr<juce::AudioFormatReader> lee (fs.isEmpty() ? nullptr : wav.createReaderFor (fs[0].createInputStream().release(), true));
             const int tramo = (int) (48000.0 * 4.0 * 240.0 / engine.getBpm());      // cuatro compases
             juce::AudioBuffer<float> buf (2, tramo);
-            for (int s = 0; lee != nullptr && s < 10; ++s)
+            for (int s = 0; lee != nullptr && s < compases / 4; ++s)
             {
                 lee->read (&buf, 0, tramo, (juce::int64) s * tramo, true, true);
                 secciones << (s ? " " : "") << juce::String (juce::Decibels::gainToDecibels (buf.getRMSLevel (0, 0, tramo)), 1);
@@ -4277,6 +4281,10 @@ void MainComponent::auditOpen (const juce::String& pedido)
     //  LAS DECISIONES DE LA AUDITORIA QUE VIVEN EN LA CARA, por el mismo camino que el dedo. Ver Tests/demo.py.
     else if (which == "decisiones")
     {
+        //  La sesion guardada vuelve por tandas: medir antes de que acabe era contar 44 pads de 64.
+        for (const auto tope = juce::Time::getMillisecondCounter() + 60000u;
+             padJob != nullptr && juce::Time::getMillisecondCounter() < tope; juce::Thread::sleep (1))
+            stepPadJob();
         esperaFabrica();
         auto conMuestra = [this] { int n = 0; for (int i = 0; i < kNumPads; ++i) n += padHasSample[(size_t) i] ? 1 : 0; return n; };
         //  Un proyecto de cuando DAMP iba al reves: 0.30 guardado suena hoy en 0.70. Y uno de hoy no se toca.
@@ -8822,7 +8830,7 @@ void MainComponent::auditRack()
     const int lupaPct = (int) std::round (lupaEnvio.valor * 100.0f);
     const int lupaFina = (int) canEnvios[7]->getMouseDragSensitivity();
     //  efectos#rutas: la ruta entera cabe a su tamano en la caja (salia «CH. 3 -> CH.» sin el 8).
-    const int lupaCabe = juce::GlyphArrangement::getStringWidth (ZatiColours::monoFont (Metrics::fMeta, false), lupaEnvio.ruta)
+    const int lupaCabe = juce::GlyphArrangement::getStringWidth (ZatiColours::textoFont (Metrics::fMeta, false), lupaEnvio.ruta)
                              <= (float) lupaEnvio.getWidth() - 18.0f && lupaEnvio.ruta.endsWith ("8") ? 1 : 0;
     if (canEnvios[7]->onDragEnd) canEnvios[7]->onDragEnd();
     const int lupaSuelta = lupaEnvio.isVisible() ? 1 : 0;

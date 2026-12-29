@@ -121,7 +121,7 @@ void MainComponent::paint (juce::Graphics& g)
 
         auto engrave = [&g, &rule, &s, &huecoFlechas] (const juce::String& t, float y) -> juce::Range<float>
         {
-        g.setFont (ZatiColours::labelFont (Metrics::fMeta, 0.30f));
+        g.setFont (ZatiColours::labelFont (Metrics::fMeta));
         const float tw  = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), t);
         const float cx  = s.getCentreX();
         const float x0  = cx - tw * 0.5f;
@@ -607,7 +607,7 @@ void MainComponent::paint (juce::Graphics& g)
     // 4. Machine face: CTRL labels (bank-dependent), VU strip, step LEDs.
     {
         g.setColour (ZatiColours::ink.withAlpha (0.85f));
-        g.setFont (ZatiColours::labelFont (Metrics::fMeta, 0.16f));
+        g.setFont (ZatiColours::labelFont (Metrics::fMeta));
         juce::Slider* ks[3] = { &macroCtrl1, &macroCtrl2, &macroCtrl3 };
         for (int i = 0; i < 3; ++i)
         {
@@ -624,7 +624,7 @@ void MainComponent::paint (juce::Graphics& g)
 
             // Label names, readout measures — never the other way round.
             g.setColour (touched ? ZatiColours::ink : ZatiColours::ink.withAlpha (Metrics::alfaSeccion));
-            g.setFont (ZatiColours::labelFont (touched ? 10.5f : 10.0f, 0.16f));
+            g.setFont (ZatiColours::labelFont (Metrics::fMeta));
             if (vivo)
             g.drawText (touched ? macroParamLabel (i) : macroBaseLabel (i),
                         r.getX() - 8, r.getY() - ZatiLookAndFeel::kCtrlName + ZatiLookAndFeel::kTextPad,
@@ -636,7 +636,7 @@ void MainComponent::paint (juce::Graphics& g)
             g.setColour (ZatiColours::screenBg);
             g.fillRoundedRectangle (chip.toFloat(), Metrics::radioChip);
             g.setColour (touched ? ZatiColours::lcdFg : ZatiColours::lcdFg.withAlpha (0.8f));
-            g.setFont (ZatiColours::monoFont (Metrics::fLabel, true));
+            g.setFont (ZatiColours::textoFont (Metrics::fLabel, true));
             g.drawText (vivo ? macroReadout (i) : juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x94")),
                         chip, juce::Justification::centred);
         }
@@ -652,13 +652,23 @@ void MainComponent::paintAspectoPage (juce::Graphics& g)
     if (setSheet.sheetBounds.isEmpty()) return;
 
     g.setColour (ZatiColours::inkDim);
-    g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.12f));
-    if (! langRowArea.isEmpty())
-        { auto r = langRowArea; pintaTitulo (g, Lang::takeStart (r, Metrics::canalonSeccion), T ("IDIOMA"), "seccion", false, 0.75f); }
-    if (! skinRowArea.isEmpty())
-        { auto r = skinRowArea; pintaTitulo (g, Lang::takeStart (r, Metrics::canalonSeccion), T ("CARCASA"), "seccion", false, 0.75f); }
-    if (! movRowArea.isEmpty())
-        { auto r = movRowArea; pintaTitulo (g, Lang::takeStart (r, Metrics::canalonSeccion), T ("MOVIMIENTO"), "seccion", false, 0.75f); }
+    g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
+    //  LAS TRES CON LA MISMA LETRA: MOVIMIENTO no cabia y salia mas pequena que IDIOMA y CARCASA.
+    struct Fila { juce::Rectangle<int> r; juce::String t; };
+    const Fila filas[] = { { langRowArea, T ("IDIOMA") }, { skinRowArea, T ("CARCASA") }, { movRowArea, T ("MOVIMIENTO") } };
+    auto letra = g.getCurrentFont();
+    for (float k : { 0.06f, 0.0f })
+    {
+        letra = letra.withExtraKerningFactor (k);
+        if (std::all_of (std::begin (filas), std::end (filas), [&] (const Fila& f)
+              { return juce::GlyphArrangement::getStringWidth (letra, f.t) <= (float) Metrics::canalonSeccion; })) break;
+    }
+    for (auto f : filas)
+        if (! f.r.isEmpty())
+        {
+            g.setFont (letra);
+            pintaTitulo (g, Lang::takeStart (f.r, Metrics::canalonSeccion), f.t, "seccion", false, 0.9f);
+        }
 }
 
 // The audio path, measured rather than assumed. Everything here comes from
@@ -674,7 +684,7 @@ void MainComponent::paintAudioInfo (juce::Graphics& g, juce::Rectangle<int> area
     auto* dev = dispositivo();
 
     g.setColour (ZatiColours::lcdDim);
-    g.setFont (ZatiColours::labelFont (Metrics::fMeta, 0.20f));
+    g.setFont (ZatiColours::labelFont (Metrics::fMeta));
     g.drawText (T ("AUDIO"), inner.removeFromTop (12), juce::Justification::centredLeft);
 
     //  What the app decided this phone can carry. It is not a setting, it is
@@ -683,16 +693,16 @@ void MainComponent::paintAudioInfo (juce::Graphics& g, juce::Rectangle<int> area
     {
         auto r = inner.removeFromTop (Metrics::bandaSubtitulo);
         g.setColour (ZatiColours::lcdDim);
-        g.setFont (ZatiColours::monoFont (Metrics::fMeta, true));
+        g.setFont (ZatiColours::encajada (ZatiColours::rotuloFont (Metrics::fMeta), T ("EQUIPO"), 54.0f));
         g.drawText (T ("EQUIPO"), r.removeFromLeft (54), juce::Justification::centredLeft);
-        g.setFont (ZatiColours::monoFont (Metrics::fValue, true));
-        g.drawFittedText (DeviceTier::describe(), r, juce::Justification::centredLeft, 1, 0.7f);
+        g.setFont (ZatiColours::textoFont (Metrics::fValue, true));
+        g.drawFittedText (DeviceTier::describe(), r, juce::Justification::centredLeft, 1, 0.9f);
     }
 
     if (dev == nullptr)
     {
         g.setColour (ZatiColours::redLcd);
-        g.setFont (ZatiColours::monoFont (Metrics::fValue, true));
+        g.setFont (ZatiColours::textoFont (Metrics::fValue, true));
         g.drawText (T ("sin dispositivo de audio"), inner, juce::Justification::centredLeft);
         return;
     }
@@ -713,15 +723,15 @@ void MainComponent::paintAudioInfo (juce::Graphics& g, juce::Rectangle<int> area
     {
         auto r = inner.removeFromTop (Metrics::bandaSubtitulo);
         g.setColour (ZatiColours::lcdDim);
-        g.setFont (ZatiColours::monoFont (Metrics::fMeta, true));
+        g.setFont (ZatiColours::encajada (ZatiColours::rotuloFont (Metrics::fMeta), k, 54.0f));
         g.drawText (k, r.removeFromLeft (54), juce::Justification::centredLeft);
         g.setColour (c);
-        const auto letra = ZatiColours::monoFont (Metrics::fValue, true);
+        const auto letra = ZatiColours::textoFont (Metrics::fValue, true);
         g.setFont (letra);
         //  Half of these values come from the OS - device names, granted
         //  stream terms - so none of them has a length we can plan around.
         //  Y de los que van a trozos, los que caben enteros: «the devic...» no decia nada (telefono).
-        g.drawFittedText (ZatiColours::loQueCabe (letra, v, (float) r.getWidth() / 0.7f), r, juce::Justification::centredLeft, 1, 0.7f);
+        g.drawFittedText (ZatiColours::loQueCabe (letra, v, (float) r.getWidth() / 0.9f), r, juce::Justification::centredLeft, 1, 0.9f);
     };
 
     line (T ("ruta"),  dev->getTypeName() + " / " + dev->getName(), ZatiColours::lcdFg);
@@ -749,7 +759,7 @@ void MainComponent::paintAudioInfo (juce::Graphics& g, juce::Rectangle<int> area
     //  past it belongs to the phone's audio path, and no setting in this app
     //  can give it back. Without this split a bad phone reads as a bad app.
     g.setColour (ZatiColours::lcdDim.withAlpha (0.85f));
-    g.setFont (ZatiColours::monoFont (Metrics::fFine, false));
+    g.setFont (ZatiColours::textoFont (Metrics::fFine, false));
     juce::String note = T ("de esos, %1 ms son el bufer", juce::String (blockMs, 1));
     if (totalMs - blockMs > 20.0)
     {
@@ -763,7 +773,7 @@ void MainComponent::paintAudioInfo (juce::Graphics& g, juce::Rectangle<int> area
         else
             note += " " + juce::String::charToString ((juce::juce_wchar) 0x00B7) + " " + T ("el resto es el telefono, no lo pone nadie mas bajo");
     }
-    g.drawFittedText (note, inner.removeFromTop (Metrics::bandaFina), juce::Justification::centredLeft, 1, 0.7f);
+    g.drawFittedText (ZatiColours::loQueCabe (g.getCurrentFont(), note, (float) inner.getWidth() / 0.9f), inner.removeFromTop (Metrics::bandaFina), juce::Justification::centredLeft, 1, 0.9f);
 
     //  Whether the phone allows the fast lane at all. JUCE already asks Oboe
     //  for exclusive + low latency, so if the answer here is "no soportado"
@@ -896,7 +906,7 @@ void MainComponent::paintAudioInfo (juce::Graphics& g, juce::Rectangle<int> area
     if (fastPath.ran && ! fastPath.exclusive && fastPath.nIntentos > 0)
     {
         g.setColour (ZatiColours::lcdDim.withAlpha (0.85f));
-        g.setFont (ZatiColours::monoFont (Metrics::fFine, false));
+        g.setFont (ZatiColours::textoFont (Metrics::fFine, false));
         //  Y LO QUE COSTO LA SONDA, en el mismo renglon del rotulo. Se publica
         //  porque esta sonda ya provoco un ANR -seis flujos abiertos, arrancados
         //  y cerrados en el hilo de mensajes- y la siguiente captura de pantalla
@@ -905,7 +915,7 @@ void MainComponent::paintAudioInfo (juce::Graphics& g, juce::Rectangle<int> area
         g.drawFittedText (T ("intentos") + "  "
                             + Lang::ltr (juce::String (fastPath.ms) + " ms"),
                           inner.removeFromTop (Metrics::bandaFina),
-                          juce::Justification::centredLeft, 1, 0.7f);
+                          juce::Justification::centredLeft, 1, 0.9f);
 
         for (int i = 0; i < fastPath.nIntentos; ++i)
         {
@@ -921,10 +931,10 @@ void MainComponent::paintAudioInfo (juce::Graphics& g, juce::Rectangle<int> area
                        : t.exclusiva             ? ZatiColours::lcdFg
                        : t.mmap                  ? ZatiColours::yellow
                                                  : ZatiColours::redLcd);
-            g.setFont (ZatiColours::monoFont (Metrics::fFine, i == fastPath.gano));
+            g.setFont (ZatiColours::textoFont (Metrics::fFine, i == fastPath.gano));
             g.drawFittedText (Lang::ltr (juce::String (i + 1)) + " " + AudioPath::pideIntento (t)
                                 + "  " + AudioPath::describeIntento (t),
-                              r, juce::Justification::centredLeft, 1, 0.7f);
+                              r, juce::Justification::centredLeft, 1, 0.9f);
         }
     }
 
@@ -941,10 +951,10 @@ void MainComponent::paintAudioInfo (juce::Graphics& g, juce::Rectangle<int> area
             : measuredMs <= 60.0f ? ZatiColours::yellow : ZatiColours::redLcd);
 
     g.setColour (ZatiColours::lcdDim.withAlpha (0.85f));
-    g.setFont (ZatiColours::monoFont (Metrics::fFine, false));
+    g.setFont (ZatiColours::textoFont (Metrics::fFine, false));
     g.drawFittedText (measureNote.isNotEmpty() ? measureNote
                                                : T ("MEDIR emite un click y lo escucha con el micro"),
-                      inner.removeFromTop (Metrics::bandaFina), juce::Justification::centredLeft, 1, 0.7f);
+                      inner.removeFromTop (Metrics::bandaFina), juce::Justification::centredLeft, 1, 0.9f);
 }
 
 //  The AUDIO card. What the device is doing, and the language it says it in.
@@ -969,7 +979,7 @@ void MainComponent::paintAudioSheetContent (juce::Graphics& g)
     if (! pruebasLabelArea.isEmpty())
     {
         g.setColour (ZatiColours::inkDim);
-        g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.12f));
+        g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
         pintaTitulo (g, pruebasLabelArea, T ("PRUEBAS"), "seccion");
     }
 
@@ -977,7 +987,7 @@ void MainComponent::paintAudioSheetContent (juce::Graphics& g)
     //  burst size: on Android that is the fast path, and anything below it
     //  buys nothing.
     g.setColour (ZatiColours::inkDim);
-    g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.12f));
+    g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
     //  SIN APARATO LA FILA NO SE QUEDA MUDA. Las fichas del bufer y del reloj
     //  salen del dispositivo, y sin el la fila era un rotulo y nada al lado:
     //  la feria (J4 M11) lo leyo como un control roto. Se dice por que.
@@ -1008,7 +1018,7 @@ void MainComponent::paintBrowseSheetContent (juce::Graphics& g)
 
     auto inner = browseSheet.areaContenido();
     g.setColour (ZatiColours::ink.withAlpha (0.9f));
-    g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.14f));
+    g.setFont (ZatiColours::labelFont (Metrics::fLabel));
     //  Y EL ENCABEZADO DICE A QUE SE HA ENTRADO. El mismo navegador sirve para
     //  dos cosas y el titulo se quedaba en "CARGAR EN PAD 1 - elige una muestra
     //  wav/aiff/flac/ogg/mp3" mientras se elegia la carpeta del rebote: dos
@@ -1046,7 +1056,7 @@ void MainComponent::paintBrowseSheetContent (juce::Graphics& g)
     bool hayBrowseSub = sub.isNotEmpty();
     if (hayBrowseSub && ! picked)
     {
-        g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.08f));
+        g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
         hayBrowseSub = cabeEntero (g, browseSubRow, sub, Metrics::apretonAyuda);
     }
     const int cabBrowse = altoCabecera (hayBrowseSub);
@@ -1054,7 +1064,7 @@ void MainComponent::paintBrowseSheetContent (juce::Graphics& g)
     browseSubRow   = centraEnRenglon (browseSubRow,   cabBrowse);
 
     g.setColour (ZatiColours::ink.withAlpha (0.9f));
-    g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.14f));
+    g.setFont (ZatiColours::labelFont (Metrics::fLabel));
     pintaTitulo (g, browseTitleRow,
                  eligiendoCarpeta
                    ? T ("CARPETA DE EXPORTAR")
@@ -1062,7 +1072,7 @@ void MainComponent::paintBrowseSheetContent (juce::Graphics& g)
                  "titulo", true);
 
     g.setColour (ZatiColours::inkDim);
-    g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.08f));
+    g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
     //  APUNTADO: se recorta con `antesDe` y nadie lo comprobaba. Un rotulo que
     //  el banco no ve puede acabar debajo de la cruz sin que las mil corridas
     //  digan nada — es como la mesa estuvo titulada «MIX» a mano durante meses.
@@ -1105,7 +1115,7 @@ void MainComponent::paintBusy (juce::Graphics& g)
     const double secs = juce::jmax (0.0, (juce::Time::getMillisecondCounterHiRes() - busyStartMs) / 1000.0);
     const auto   time = Lang::ltr (juce::String (secs, 1) + " s");
 
-    g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.10f));
+    g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
     const int timeW = (int) std::ceil (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), time)) + 6;
     auto timeCell = Lang::takeEnd (in, timeW);
 
@@ -1171,7 +1181,7 @@ void MainComponent::paintChopSheetContent (juce::Graphics& g)
     //  renglon desde que esta ficha tambien puede cambiar de pad.
     titleRow = dejaSitio (titleRow, { &chopCloseButton, &chopPadPickBtn });
     g.setColour (ZatiColours::ink.withAlpha (0.9f));
-    g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.14f));
+    g.setFont (ZatiColours::labelFont (Metrics::fLabel));
     pintaTitulo (g, titleRow,
                  //  Sin «PAD nn»: el numero ya lo lleva la tapa del selector, a
                  //  su lado en este renglon (decia «PAD 61» y luego «61»).
@@ -1180,7 +1190,7 @@ void MainComponent::paintChopSheetContent (juce::Graphics& g)
                                                      : juce::String()), "titulo", true);
 
     g.setColour (ZatiColours::inkDim);
-    g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.06f));
+    g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
     {
         //  Y se para antes del boton de cerrar. El titulo si lo hacia y esto
         //  no, y el boton mide 40 px sobre una fila pintada de 32: la primera
@@ -1201,14 +1211,14 @@ void MainComponent::paintChopSheetContent (juce::Graphics& g)
 
     inner.removeFromTop (Metrics::sm);
     g.setColour (ZatiColours::ink.withAlpha (Metrics::alfaCapitulo));
-    g.setFont (ZatiColours::labelFont (Metrics::fMeta, 0.16f));
+    g.setFont (ZatiColours::labelFont (Metrics::fMeta));
     //  Con la sangria del panel, como la maqueta: sin ella COMO y TROZOS
     //  nacian en el filo de su placa y no a plomo con sus tapas.
     pintaTitulo (g, inner.removeFromTop (Metrics::bandaSubtitulo).reduced (Metrics::panelSangria, 0), T ("COMO"), "seccion");
     inner.removeFromTop (Metrics::hit + Metrics::sm);
 
     g.setColour (ZatiColours::ink.withAlpha (Metrics::alfaCapitulo));
-    g.setFont (ZatiColours::labelFont (Metrics::fMeta, 0.16f));
+    g.setFont (ZatiColours::labelFont (Metrics::fMeta));
     //  En GOLPES el numero es un TECHO y el rotulo lo dice, porque un boton que
     //  pone 16 y produce 9 trozos parece roto si nadie lo explica.
     //  Y por `apunta`: lo que se PINTA tiene que salir en el volcado de
@@ -1241,10 +1251,10 @@ void MainComponent::paintChopSheetContent (juce::Graphics& g)
     if (uiSample[(size_t) sp] == nullptr)
     {
         g.setColour (ZatiColours::red);
-        g.setFont (ZatiColours::monoFont (Metrics::fLabel, true));
+        g.setFont (ZatiColours::textoFont (Metrics::fLabel, true));
         const auto t = T ("Este pad no tiene sonido que cortar.");
-        apunta (g, planned, t, "plan", 0.0f, 1, 0.8f);
-        g.drawFittedText (t, planned, Lang::start (juce::Justification::top), 1, 0.8f);
+        apunta (g, planned, t, "plan", 0.0f, 1, 0.9f);
+        g.drawFittedText (t, planned, Lang::start (juce::Justification::top), 1, 0.9f);
         return;
     }
 
@@ -1265,21 +1275,21 @@ void MainComponent::paintChopSheetContent (juce::Graphics& g)
     if (chopByHits)
     {
         g.setColour (hits >= 2 ? ZatiColours::inkDim : ZatiColours::red);
-        g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.06f));
+        g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
         const auto t = hits >= 2 ? T ("%1 golpes encontrados", juce::String (hits))
                                  : T ("no hay golpes que separar aqui");
         const auto caja = planned.removeFromTop (18);
-        apunta (g, caja, t, "plan", 0.0f, 1, 0.8f);
-        g.drawFittedText (t, caja, Lang::start (juce::Justification::top), 1, 0.8f);
+        apunta (g, caja, t, "plan", 0.0f, 1, 0.9f);
+        g.drawFittedText (t, caja, Lang::start (juce::Justification::top), 1, 0.9f);
     }
 
     g.setColour (ZatiColours::ink.withAlpha (0.85f));
-    g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.06f));
+    g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
     {
         const auto t    = T ("va a pads: %1", nums.joinIntoString (" "));
         const auto caja = planned.removeFromTop (22);
-        apunta (g, caja, t, "plan", 0.0f, 2, 0.8f);
-        g.drawFittedText (t, caja, Lang::start (juce::Justification::top), 2, 0.8f);
+        apunta (g, caja, t, "plan", 0.0f, 2, 0.9f);
+        g.drawFittedText (t, caja, Lang::start (juce::Justification::top), 2, 0.9f);
     }
 
     //  Y ESTAS TRES FRASES PASAN POR `T()`, que es donde no estaban.
@@ -1302,8 +1312,8 @@ void MainComponent::paintChopSheetContent (juce::Graphics& g)
         warn = T ("no pisa ningun pad con sonido");
 
     g.setColour (overwritten > 0 ? ZatiColours::red : ZatiColours::inkDim);
-    apunta (g, planned, warn, "plan", 0.0f, 1, 0.8f);
-    g.drawFittedText (warn, planned, Lang::start (juce::Justification::top), 1, 0.8f);
+    apunta (g, planned, warn, "plan", 0.0f, 1, 0.9f);
+    g.drawFittedText (warn, planned, Lang::start (juce::Justification::top), 1, 0.9f);
 }
 
 void MainComponent::paintExportSheetContent (juce::Graphics& g)
@@ -1316,7 +1326,7 @@ void MainComponent::paintExportSheetContent (juce::Graphics& g)
     auto inner = exportSheet.areaContenido();
 
     g.setColour (ZatiColours::ink.withAlpha (0.9f));
-    g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.14f));
+    g.setFont (ZatiColours::labelFont (Metrics::fLabel));
     //  Con los dos numeros a mano -un 2 de arriba y una banda de 18- el titulo
     //  caia NUEVE pixeles por encima del centro de la cruz. Ninguno de los dos
     //  decidia nada que el maquetado no hubiera decidido ya.
@@ -1350,10 +1360,10 @@ void MainComponent::paintExportSheetContent (juce::Graphics& g)
     {
         auto r = inner.removeFromTop (kExportLinea);
         g.setColour (ZatiColours::inkDim);
-        g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.08f));
+        g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
         g.drawText (k, Lang::takeStart (r, 76), Lang::start());
         g.setColour (vc);
-        const auto fv = ZatiColours::monoFont (Metrics::fValue, true);
+        const auto fv = ZatiColours::textoFont (Metrics::fValue, true);
         const auto cabe = ZatiColours::loQueCabe (fv, v, (float) r.getWidth());
         g.setFont (ZatiColours::encajada (fv, cabe, (float) r.getWidth()));
         g.drawText (cabe, r, Lang::start());
@@ -1411,7 +1421,7 @@ void MainComponent::paintExportSheetContent (juce::Graphics& g)
                         * juce::jlimit (0.0f, 1.0f, exportJob->progress.load (std::memory_order_relaxed)))));
 
         g.setColour (ZatiColours::inkDim);
-        g.setFont (ZatiColours::monoFont (Metrics::fMeta, true));
+        g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
         g.drawText (T ("escribiendo %1", juce::String (exportJob->passDone.load (std::memory_order_relaxed) + 1)
                                        + "/" + juce::String (exportJob->passTotal.load (std::memory_order_relaxed))),
                     inner.removeFromTop (16), Lang::start());
@@ -1419,14 +1429,14 @@ void MainComponent::paintExportSheetContent (juce::Graphics& g)
     else if (exportStatus.isNotEmpty())
     {
         g.setColour (exportOk ? ZatiColours::accent : ZatiColours::red);
-        g.setFont (ZatiColours::monoFont (Metrics::fMeta, true));
+        g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
         g.drawFittedText (exportOk ? T ("listo: %1", exportStatus) : exportStatus,
-                          inner.removeFromTop (kExportAyuda), Lang::start (juce::Justification::top), 2);
+                          inner.removeFromTop (kExportAyuda), Lang::start (juce::Justification::top), 2, 0.9f);
     }
     else
     {
         g.setColour (ZatiColours::inkDim.withAlpha (Metrics::alfaAyuda));
-        g.setFont (ZatiColours::monoFont (Metrics::fMeta, false));
+        g.setFont (ZatiColours::textoFont (Metrics::fMeta, false));
         //  Y APUNTADA, para que `expo.py` la vea: TAPADO mira cada rotulo
         //  apuntado contra las tapas de su capa, y este texto a pelo con
         //  `drawFittedText` era invisible para el banco -que es como seis
@@ -1436,7 +1446,7 @@ void MainComponent::paintExportSheetContent (juce::Graphics& g)
                               exportOgg ? "OGG" : "WAV");
         auto caja = inner.removeFromTop (kExportAyuda);
         apunta (g, caja, ayuda, "ayuda", 0.0f, 2, 1.0f);
-        g.drawFittedText (ayuda, caja, Lang::start (juce::Justification::top), 2);
+        g.drawFittedText (ayuda, caja, Lang::start (juce::Justification::top), 2, 1.0f);
     }
 }
 
@@ -1457,7 +1467,7 @@ void MainComponent::paintGesturesPage (juce::Graphics& g, juce::Rectangle<int> a
     //  The same title the other two pages carry, in the same place. A page of
     //  a card that skips it reads as a different card.
     g.setColour (ZatiColours::ink.withAlpha (0.9f));
-    g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.14f));
+    g.setFont (ZatiColours::labelFont (Metrics::fLabel));
     //  El titulo lo pinta paintSetTitle para las cuatro paginas. Aqui habia
     //  un segundo "GESTOS" en otra caja: dos titulos para una pagina.
 
@@ -1491,6 +1501,15 @@ void MainComponent::paintGesturesPage (juce::Graphics& g, juce::Rectangle<int> a
 
     const int rowH = juce::jmax (1, area.getHeight() / kNumGestures);
 
+    //  DOS COLUMNAS, la primera del ancho del gesto mas largo de este idioma: cada fila empezaba el «que» donde
+    //  acababa su «como», y la lista se leia en escalera.
+    int columnaComo = 0;
+    {
+        const auto f = ZatiColours::rotuloFont (Metrics::fMeta);
+        for (int i = 0; i < kNumGestures; ++i)
+            columnaComo = juce::jmax (columnaComo, (int) std::ceil (juce::GlyphArrangement::getStringWidth (f, T (rows[i].how))) + 10);
+    }
+
     for (int i = 0; i < kNumGestures; ++i)
     {
         auto r = area.removeFromTop (rowH);
@@ -1506,13 +1525,8 @@ void MainComponent::paintGesturesPage (juce::Graphics& g, juce::Rectangle<int> a
         auto text = r.reduced (Metrics::aireTapa, 0);
 
         g.setColour (ZatiColours::ink.withAlpha (0.92f));
-        g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.06f));
-        //  The gesture takes the width its own words need, and what it does
-        //  takes the rest - a fixed split put "GOLPEA ARRIBA O ABAJO" over two
-        //  lines in Spanish and left half the row empty in English.
-        const int howW = juce::jlimit (90, text.getWidth() * 3 / 5,
-                                       (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(),
-                                                                                     T (rows[i].how)) + 10);
+        g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
+        const int howW = juce::jlimit (90, juce::jmax (90, text.getWidth() * 3 / 5), columnaComo);
         auto howCell = Lang::takeStart (text, howW);
         //  Y EL AIRE ENTRE LAS DOS COLUMNAS. Los diez pixeles de `howW` son
         //  del COMO cuando cabe en una linea; cuando el tope de tres quintos
@@ -1542,7 +1556,7 @@ void MainComponent::paintGesturesPage (juce::Graphics& g, juce::Rectangle<int> a
         //  el mismo texto. Ahora lleva la misma tinta que la columna de al
         //  lado -esto se LEE, no es un pie de foto- y no se aprieta.
         g.setColour (ZatiColours::ink.withAlpha (0.92f));
-        g.setFont (ZatiColours::monoFont (Metrics::fFine));
+        g.setFont (ZatiColours::textoFont (Metrics::fFine));
         apunta (g, text, T (rows[i].what), "gesto", 0.0f, 1, 1.0f);
         g.drawFittedText (T (rows[i].what), text, Lang::start(), 2, 1.0f);
     }
@@ -1562,7 +1576,7 @@ void MainComponent::paintInstSheetContent (juce::Graphics& g)
     //  nombre del pack encima de ELECTRIC PIANO. Ver Sheet::hazDesplazable.
     auto titleRow = antesDe (instTitleArea, instCloseButton);
     g.setColour (ZatiColours::ink.withAlpha (0.9f));
-    g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.14f));
+    g.setFont (ZatiColours::labelFont (Metrics::fLabel));
     //  EL TITULO DICE A DONDE VA ESTO, que es lo unico que no se puede deducir
     //  mirando una lista de nombres, y son dos destinos distintos: un kit se
     //  lleva el banco de delante y un instrumento un pad clavado del D.
@@ -1587,7 +1601,7 @@ void MainComponent::paintInstSheetContent (juce::Graphics& g)
         //  izquierda, asi que el nombre del pack se le metia debajo.
         auto fila = dejaSitio (instPackArea, { &instPackDownBtn, &instPackUpBtn });
         g.setColour (ZatiColours::ink.withAlpha (0.9f));
-        g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.10f));
+        g.setFont (ZatiColours::labelFont (Metrics::fLabel));
         const auto nombre = instCatalogo.empty() ? juce::String ("-")
                           : instCatalogo[(size_t) instPack].nombre;
         //  Pintado, no un componente, asi que lo unico que lo mide es
@@ -1608,7 +1622,7 @@ void MainComponent::paintInstSheetContent (juce::Graphics& g)
     //  por eso `inkDim` y no `ink`: dos rotulos con el mismo peso en la misma
     //  ficha se leen como dos titulos y no como titulo y subtitulo.
     g.setColour (ZatiColours::inkDim);
-    g.setFont (ZatiColours::labelFont (Metrics::fMeta, 0.16f));
+    g.setFont (ZatiColours::labelFont (Metrics::fMeta));
     for (int cat = 0; cat < Sintes::kCategorias; ++cat)
     {
         const auto banda = instCatArea[(size_t) cat];
@@ -1625,7 +1639,7 @@ void MainComponent::paintInstSheetContent (juce::Graphics& g)
     //  dieciseis pads del banco de delante, y eso no se puede deducir mirando
     //  una rejilla de nombres.
     g.setColour (ZatiColours::inkDim);
-    g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.06f));
+    g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
     juce::String pie;
     //  Y CUANDO NO HAY NADA INSTALADO, DONDE SE PONEN. Es la misma falta que
     //  tenia ZATI/Kits antes de MIS KITS: quien se baja un pack no tiene forma
@@ -1701,7 +1715,7 @@ void MainComponent::paintManualBody (juce::Graphics& g)
                 band = antesDe (band.translated (0, 0), *ver);
         const auto secText = T (ch.title);
         g.setColour (ZatiColours::ink.withAlpha (Metrics::alfaSeccion));
-        g.setFont (ZatiColours::labelFont (Metrics::fMeta, 0.22f));
+        g.setFont (ZatiColours::labelFont (Metrics::fMeta));
         //  Apuntado para el banco: es lo unico que hace que «cuantos capitulos
         //  se dibujan» sea una cifra y no una lectura. Ver Tests/plano.py.
         //
@@ -1721,7 +1735,7 @@ void MainComponent::paintManualBody (juce::Graphics& g)
         g.drawFittedText (secText, band, Lang::start(), 2, Metrics::apretonAyuda);
 
         const float tw = juce::GlyphArrangement::getStringWidth (
-                             ZatiColours::labelFont (Metrics::fMeta, 0.22f), secText);
+                             ZatiColours::labelFont (Metrics::fMeta), secText);
         const float ly = (float) band.getCentreY() + 1.0f;
         g.setColour (ZatiColours::ink.withAlpha (0.18f));
         //  El filete sale por el lado por el que se lee, no siempre por la
@@ -1741,7 +1755,7 @@ void MainComponent::paintManualBody (juce::Graphics& g)
                 g.setColour (Zati::colour (c).withAlpha (0.9f));
                 g.fillEllipse ((float) dot.getX() + 2.0f, (float) dot.getCentreY() - 2.5f, 5.0f, 5.0f);
                 g.setColour (ZatiColours::ink.withAlpha (0.92f));
-                g.setFont (ZatiColours::monoFont (Metrics::fBody));
+                g.setFont (ZatiColours::textoFont (Metrics::fBody));
                 //  Y APUNTADOS, que es lo que faltaba. El CUERPO de la guia
                 //  -sus dieciocho capitulos y la tabla de gestos que repite-
                 //  se dibujaba a pelo, sin pasar por `apunta`, asi que no salia
@@ -1776,7 +1790,7 @@ void MainComponent::paintManualBody (juce::Graphics& g)
             g.fillEllipse ((float) dot.getX() + 2.0f, (float) dot.getCentreY() - 2.5f, 5.0f, 5.0f);
 
             g.setColour (ZatiColours::ink.withAlpha (0.92f));
-            g.setFont (ZatiColours::monoFont (Metrics::fBody));
+            g.setFont (ZatiColours::textoFont (Metrics::fBody));
             //  Ver el bloque de arriba: el cuerpo de la guia tambien se apunta.
             //  Con papel PROPIO -`parrafo`- y no `dato`: `dato` es el renglon
             //  de ayuda de una ficha y el contrato lo ata a `bandaSubtitulo`
@@ -1815,7 +1829,7 @@ void MainComponent::paintManualSheetContent (juce::Graphics& g)
         auto sonda = antesDe (inner.withHeight (Metrics::bandaSubtitulo)
                                    .translated (0, Metrics::bandaTitulo),
                               manualCloseButton);
-        g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.10f));
+        g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
         hayGuiaSub = cabeEntero (g, sonda, guiaSub, Metrics::apretonAyuda);
     }
     const int cabGuia = altoCabecera (hayGuiaSub);
@@ -1824,11 +1838,11 @@ void MainComponent::paintManualSheetContent (juce::Graphics& g)
                              manualCloseButton);
 
     g.setColour (ZatiColours::ink.withAlpha (0.9f));
-    g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.14f));
+    g.setFont (ZatiColours::labelFont (Metrics::fLabel));
     pintaTitulo (g, antesDe (titleRow, manualCloseButton), T ("GUIA"), "titulo", true);
 
     g.setColour (ZatiColours::inkDim);
-    g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.10f));
+    g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
     //  EL NUMERO SALE DE LA TABLA, no de la frase.
     //
     //  Decia «en ocho capitulos» escrito a mano - en el rotulo, en la fila de
@@ -1865,7 +1879,7 @@ void MainComponent::paintMidiPage (juce::Graphics& g, juce::Rectangle<int> area)
     //  Los rotulos de los dos bloques, sobre sus tapas. Se pintan desde las
     //  posiciones que dejo resized(), que es de donde salen todas las medidas
     //  de esta cara.
-    g.setFont (ZatiColours::monoFont (Metrics::fMeta, true));
+    g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
     g.setColour (ZatiColours::textOn (ZatiColours::chassisTop).withAlpha (0.80f));
 
     auto label = [&g] (juce::Rectangle<int> ctrl, const juce::String& text)
@@ -1874,10 +1888,11 @@ void MainComponent::paintMidiPage (juce::Graphics& g, juce::Rectangle<int> area)
         //  El ancho es el del TEXTO y no el de la tapa de debajo: a 360 la tapa
         //  es mas corta y salia «RECIBIR NOTAS D» (visual#16).
         const int pide = (int) std::ceil (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), text)) + 2;
-        g.drawText (text, ctrl.withY (ctrl.getY() - Metrics::bandaSubtitulo)
-                              .withHeight (Metrics::bandaSubtitulo)
-                              .withWidth (juce::jmax (ctrl.getWidth(), pide)),
-                    juce::Justification::centredLeft, false);
+        //  En arabe crece hacia la izquierda: naciendo del canto izquierdo de la tapa se salia del panel por la derecha.
+        const int ancho = juce::jmax (ctrl.getWidth(), pide);
+        g.drawText (text, juce::Rectangle<int> (Lang::isRightToLeft (Lang::current()) ? ctrl.getRight() - ancho : ctrl.getX(),
+                                                ctrl.getY() - Metrics::bandaSubtitulo, ancho, Metrics::bandaSubtitulo),
+                    Lang::start(), false);
     };
     label (midiOutBtn.getBounds(), T ("MANDAR NOTAS A"));
     label (midiInBtn.getBounds(),  T ("RECIBIR NOTAS DE"));
@@ -1891,7 +1906,7 @@ void MainComponent::paintMidiPage (juce::Graphics& g, juce::Rectangle<int> area)
     //  Y la unica cifra que hace falta: sin ella hay que adivinar por que el
     //  modulo de al lado toca la nota equivocada.
     g.setColour (ZatiColours::textOn (ZatiColours::chassisTop).withAlpha (0.80f));
-    g.setFont (ZatiColours::monoFont (Metrics::fMeta, false));
+    g.setFont (ZatiColours::textoFont (Metrics::fMeta, false));
     //  Y DICE EL MAPA QUE ESTA PUESTO, no uno de los dos. Este renglon contaba
     //  el de PADS siempre, y con TECLADO elegido diria justo lo contrario de
     //  lo que la maquina hace.
@@ -1926,7 +1941,7 @@ void MainComponent::pintaChipCanal (juce::Graphics& g, int c, juce::Rectangle<in
         return;
     }
     g.setColour (tinta);
-    g.setFont (ZatiColours::monoFont (Metrics::fMeta, true));
+    g.setFont (ZatiColours::textoFont (Metrics::fMeta, true));
     g.drawText (juce::String (c + 1).paddedLeft ('0', 2), chip, juce::Justification::centred);
 }
 
@@ -1965,7 +1980,7 @@ void MainComponent::pintaRotuloCanal (juce::Graphics& g, int c, juce::Rectangle<
                                           : has ? padsTexto (cuenta)
                                                 : juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x94"));
     const int ancho = juce::jmax (24, r.getRight() - nameX);
-    g.setFont (ZatiColours::encajada (ZatiColours::monoFont (Metrics::fMeta), dice, (float) ancho));
+    g.setFont (ZatiColours::encajada (ZatiColours::textoFont (Metrics::fMeta), dice, (float) ancho));
     g.drawText (dice, nameX, fila.getY(), ancho, fila.getHeight(), Lang::start(), true);
 }
 
@@ -1975,7 +1990,7 @@ void MainComponent::paintCanalNombreContent (juce::Graphics& g)
     if (canNomSheet.sheetBounds.isEmpty() || canNomTituloBanda.isEmpty()
         || ! juce::isPositiveAndBelow (canEditado, kNumCanales)) return;
     g.setColour (ZatiColours::ink.withAlpha (0.9f));
-    g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.14f));
+    g.setFont (ZatiColours::labelFont (Metrics::fLabel));
     //  Dibujando, el titulo SIGUE diciendo de que canal es, en mayusculas como
     //  todas las fichas: «Dibuja con el dedo» perdia el canal y era el unico
     //  titulo en minusculas de la app. El lienzo ya dice que se dibuja.
@@ -2026,11 +2041,11 @@ void MainComponent::pintaCablesEnvio (juce::Graphics& g)
     if (! ks.isEmpty())
     {
         g.setColour (deA);
-        g.setFont (ZatiColours::labelFont (Metrics::fMeta, 0.16f));
+        g.setFont (ZatiColours::labelFont (Metrics::fMeta));
         g.drawText (T ("ENVIA"), ks.expanded (Metrics::halfGap, 0), juce::Justification::centred, false);
     }
     const juce::String rotulo = juce::String::fromUTF8 ("\xe2\x86\x90 ") + juce::String (canalActual + 1).paddedLeft ('0', 2);
-    g.setFont (ZatiColours::labelFont (Metrics::fMeta, 0.10f));
+    g.setFont (ZatiColours::labelFont (Metrics::fMeta));
     for (int d = 0; d < kNumCanales; ++d)
     {
         if (d == canalActual || d == envioGira || ! canEnvios[d]->isVisible() || engine.getCanalEnvio (canalActual, d) <= 0.0f) continue;
@@ -2084,7 +2099,7 @@ void MainComponent::paintMixRows (juce::Graphics& g)
         g.fillRect (chip);
         g.setColour (has ? ZatiColours::textOn (frag)
                          : ZatiColours::inkDim);
-        g.setFont (ZatiColours::monoFont (Metrics::fMeta, true));
+        g.setFont (ZatiColours::textoFont (Metrics::fMeta, true));
         g.drawText (juce::String (i + 1).paddedLeft ('0', 2), chip, juce::Justification::centred);
 
         g.setColour (has ? ZatiColours::ink.withAlpha (0.8f) : ZatiColours::inkDim.withAlpha (0.5f));
@@ -2095,7 +2110,7 @@ void MainComponent::paintMixRows (juce::Graphics& g)
         const auto nombre = has && padName[(size_t) i].isNotEmpty() ? padName[(size_t) i].toUpperCase()
                                                                     : juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x94"));
         const int anchoNombre = juce::jmax (24, fr.getX() - (estrecha ? 3 : 6) - nameX);
-        g.setFont (ZatiColours::encajada (ZatiColours::monoFont (Metrics::fMeta), nombre, (float) anchoNombre));
+        g.setFont (ZatiColours::encajada (ZatiColours::textoFont (Metrics::fMeta), nombre, (float) anchoNombre));
         g.drawText (nombre, nameX, fr.getY(), anchoNombre, fr.getHeight(), Lang::start(), true);
     }
 }
@@ -2105,7 +2120,7 @@ void MainComponent::paintMixSheetContent (juce::Graphics& g)
     if (mixSheet.sheetBounds.isEmpty()) return;
 
     g.setColour (ZatiColours::ink.withAlpha (0.9f));
-    g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.14f));
+    g.setFont (ZatiColours::labelFont (Metrics::fLabel));
     //  POR T() Y NO A MANO, que era la unica ficha cuyo titulo no se traducia.
     //
     //  La tabla tiene las dos filas -MIX vale MEZCLA en espanol, SOLO ACTIVO
@@ -2252,7 +2267,7 @@ void MainComponent::paintCanalPickContent (juce::Graphics& g)
 
     const int sp = juce::jmax (0, selectedPad);
     g.setColour (ZatiColours::ink.withAlpha (0.9f));
-    g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.14f));
+    g.setFont (ZatiColours::labelFont (Metrics::fLabel));
     pintaTitulo (g, titulo,
                  T ("PAD %1", Lang::ltr (juce::String (sp + 1))) + "  "
                    + juce::String::charToString ((juce::juce_wchar) 0x00B7) + "  " + T ("CANAL"),
@@ -2274,7 +2289,7 @@ void MainComponent::paintPadPickContent (juce::Graphics& g)
 
     const int sp = juce::jmax (0, selectedPad);
     g.setColour (ZatiColours::ink.withAlpha (0.9f));
-    g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.14f));
+    g.setFont (ZatiColours::labelFont (Metrics::fLabel));
     pintaTitulo (g, titulo,
                  T ("PAD %1", juce::String (sp + 1))
                    + (padName[(size_t) sp].isNotEmpty() ? "  " + juce::String::charToString ((juce::juce_wchar) 0x00B7) + "  " + padName[(size_t) sp] : juce::String()),
@@ -2299,7 +2314,7 @@ void MainComponent::paintRanuraContent (juce::Graphics& g)
     titulo = antesDe (titulo, ranuraCloseBtn.getBounds());
 
     g.setColour (ZatiColours::ink.withAlpha (0.9f));
-    g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.14f));
+    g.setFont (ZatiColours::labelFont (Metrics::fLabel));
     pintaTitulo (g, titulo, T ("RANURA %1", juce::String (ranuraEditada + 1)),
                  "titulo", true);
 
@@ -2316,7 +2331,7 @@ void MainComponent::paintRanuraContent (juce::Graphics& g)
     //  Las bandas vienen vacias cuando la rejilla no sale a cinco columnas,
     //  que es cuando una fila deja de ser una familia y el rotulo mentiria.
     g.setColour (ZatiColours::inkDim);
-    g.setFont (ZatiColours::labelFont (Metrics::fMeta, 0.16f));
+    g.setFont (ZatiColours::labelFont (Metrics::fMeta));
     for (int cat = 0; cat < kFxCategorias; ++cat)
     {
         const auto banda = ranuraCatArea[(size_t) cat];
@@ -2339,7 +2354,7 @@ void MainComponent::paintPresetContent (juce::Graphics& g)
     auto titulo = antesDe (presetTituloBanda, presetCloseBtn.getBounds());
 
     g.setColour (ZatiColours::ink.withAlpha (0.9f));
-    g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.14f));
+    g.setFont (ZatiColours::labelFont (Metrics::fLabel));
     pintaTitulo (g, titulo,
                  T (nombreLargoFx (presetEditado)) + "  " + dot + "  "
                    + fxPresetNombre (presetEditado),
@@ -2367,7 +2382,7 @@ void MainComponent::paintMandosContent (juce::Graphics& g)
     titulo << " " << dot << " " << T ("MANDOS");
 
     g.setColour (ZatiColours::ink.withAlpha (0.9f));
-    g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.14f));
+    g.setFont (ZatiColours::labelFont (Metrics::fLabel));
     pintaTitulo (g, antesDe (mandosTituloBanda, mandosCloseBtn.getBounds()), titulo, "titulo", true);
 
     if (! mandosAyudaBanda.isEmpty())
@@ -2386,7 +2401,7 @@ void MainComponent::paintMandosContent (juce::Graphics& g)
         juce::String nombre = nombreDestino (mandosFichaDestino[i]);
         if (suyo >= 0) nombre = Lang::ltr (juce::String (suyo + 1)) + " " + dot + " " + nombre;
         g.setColour (suyo >= 0 ? ZatiColours::accent : ZatiColours::ink.withAlpha (Metrics::alfaSeccion));
-        g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.10f));
+        g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
         g.drawText (nombre, bandAbove (*k, ZatiLookAndFeel::kKnobName, ZatiLookAndFeel::kKnobNameGap,
                                        ZatiLookAndFeel::kKnobNameBleed),
                     juce::Justification::centred);
@@ -2405,7 +2420,7 @@ void MainComponent::paintEqBandaContent (juce::Graphics& g)
 
     auto titulo = antesDe (eqBandaTituloBanda, eqBandaCloseBtn.getBounds());
     g.setColour (ZatiColours::ink.withAlpha (0.9f));
-    g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.14f));
+    g.setFont (ZatiColours::labelFont (Metrics::fLabel));
     pintaTitulo (g, titulo,
                  "EQ " + dot + " " + T ("BANDA %1", juce::String (b + 1))
                        + " " + dot + " " + Lang::ltr (fr),
@@ -2425,7 +2440,7 @@ void MainComponent::paintEqBandaContent (juce::Graphics& g)
     if (const char* clave = claveDeMando (eqQKnob))
     {
         g.setColour (ZatiColours::ink.withAlpha (Metrics::alfaSeccion));
-        g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.10f));
+        g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
         g.drawText (T (clave), bandAbove (eqQKnob, ZatiLookAndFeel::kKnobName, ZatiLookAndFeel::kKnobNameGap, ZatiLookAndFeel::kKnobNameBleed),
                     juce::Justification::centred);
     }
@@ -2438,7 +2453,7 @@ void MainComponent::paintPadSheetContent (juce::Graphics& g)
     const juce::String dot = juce::String::charToString ((juce::juce_wchar) 0x00B7);
     const int sp = juce::jmax (0, selectedPad);
     g.setColour (ZatiColours::ink.withAlpha (0.9f));
-    g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.14f));
+    g.setFont (ZatiColours::labelFont (Metrics::fLabel));
     //  The pad's name is a file name and files are named by whoever made
     //  them, so this line has no length it can count on. Stop it before the
     //  close button and let it shrink rather than run underneath.
@@ -2487,7 +2502,7 @@ void MainComponent::paintPadSheetContent (juce::Graphics& g)
             if (r.isEmpty()) continue;
 
             g.setColour (ZatiColours::ink.withAlpha (Metrics::alfaCapitulo));
-            g.setFont (ZatiColours::labelFont (Metrics::fMeta, 0.22f));
+            g.setFont (ZatiColours::labelFont (Metrics::fMeta));
             //  Sitting on the bottom edge of its band put the word straight
             //  onto the control under it. It keeps its own padding now, and
             //  the rule it rides moves with it.
@@ -2500,7 +2515,7 @@ void MainComponent::paintPadSheetContent (juce::Graphics& g)
             g.drawText (secText, textRow, Lang::start());
 
             const float tw = juce::GlyphArrangement::getStringWidth (
-                                 ZatiColours::labelFont (Metrics::fMeta, 0.22f),
+                                 ZatiColours::labelFont (Metrics::fMeta),
                                  secText);
             const float ly = (float) textRow.getCentreY() + 1.0f;
             g.setColour (ZatiColours::ink.withAlpha (0.18f));
@@ -2521,7 +2536,7 @@ void MainComponent::paintPadSheetContent (juce::Graphics& g)
         //  0.55 es el mismo con el que la cara pinta los nombres de sus tres
         //  mandos, medido en Tests/skins.py como "rotulo de seccion".
         g.setColour (ZatiColours::ink.withAlpha (Metrics::alfaSeccion));
-        g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.10f));
+        g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
         //  placeKnobRow reserves 16 for the name and then insets the knob by
         //  2, so the band is the sixteen pixels that end two above the dial.
         //  Y LA PALABRA SALE DE LA TABLA, no de un literal aqui. La misma que
@@ -2558,7 +2573,7 @@ void MainComponent::paintPadSheetContent (juce::Graphics& g)
         {
             // Start/End stay linear (a trim range, not a knob): label to the left.
             g.setColour (ZatiColours::ink.withAlpha (Metrics::alfaSeccion));
-            g.setFont (ZatiColours::monoFont (Metrics::fLabel, true).withExtraKerningFactor (0.06f));
+            g.setFont (ZatiColours::rotuloFont (Metrics::fLabel));
             auto lab = [this, &g] (juce::Slider& s)
             {
                 if (const char* t = claveDeMando (s))
@@ -2630,7 +2645,7 @@ void MainComponent::paintPianoSheetContent (juce::Graphics& g)
     pintaPaneles (g, pianoGrupos, "pianoGrupos");
 
     g.setColour (ZatiColours::ink.withAlpha (0.9f));
-    g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.14f));
+    g.setFont (ZatiColours::labelFont (Metrics::fLabel));
     //  El titulo se aparta de las TRES tapas de la cabecera, y por el lado que
     //  toque. Antes se apartaba solo de la cruz y solo por la derecha: en arabe
     //  el texto se va a la derecha, que es justo donde takeEnd habia puesto las
@@ -2660,7 +2675,7 @@ void MainComponent::paintPianoSheetContent (juce::Graphics& g)
     ayuda.setRight (titulo.getRight());
 
     const auto fuenteTit = g.getCurrentFont();
-    g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.10f));
+    g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
     const auto ayudaPiano = ayudaYDato (g, ayuda,
                                         T ("toca el teclado para oir, la rejilla para escribir"),
                                         T ("OCTAVA") + " " + PianoRoll::nombreDe (pianoBase)
@@ -2700,7 +2715,7 @@ void MainComponent::paintPianoSheetContent (juce::Graphics& g)
     //  Que se esta mirando, en notas y no en semitonos: "-12 a +12" no dice
     //  nada y "C-1 a C+1" dice exactamente donde esta la mano.
     g.setColour (ZatiColours::inkDim);
-    g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.10f));
+    g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
     //  Y la ayuda se para donde el titulo, que va justo encima: la cabecera
     //  lleva PAD -, PAD + y la cruz, y este renglon se metia por debajo de las
     //  tres - "la rejilla para escribir" acababa detras de PAD -.
@@ -2736,7 +2751,7 @@ void MainComponent::paintProjSheetContent (juce::Graphics& g)
     inner.removeFromTop (Metrics::bandaTitulo);   // el titulo, ver paintSetTitle
 
     g.setColour (ZatiColours::inkDim);
-    g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.08f));
+    g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
     //  The close button hangs off the end of this same band, so the subtitle
     //  has to stop before it starts.
     //  Stop before the corner keys - on whichever side they are. In Arabic
@@ -2764,14 +2779,14 @@ void MainComponent::paintProjSheetContent (juce::Graphics& g)
     {
         auto r = projNameRowArea;
         g.setColour (ZatiColours::inkDim);
-        g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.08f));
+        g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
         pintaTitulo (g, Lang::takeStart (r, Metrics::canalonSeccion), T ("NOMBRE"), "seccion");
     }
     if (! projPathRowArea.isEmpty())
     {
         auto r = projPathRowArea;
         g.setColour (ZatiColours::inkDim.withAlpha (Metrics::alfaAyuda));
-        g.setFont (ZatiColours::monoFont (Metrics::fFine, false));
+        g.setFont (ZatiColours::textoFont (Metrics::fFine, false));
         pintaTitulo (g, Lang::takeStart (r, Metrics::canalonSeccion), T ("CARPETA"), "seccion");
         //  Y ESTA TAMBIEN SE CACHEA, por lo mismo que `destinoCache` ocho
         //  cientas lineas mas arriba y con el mismo fallo: `ProjectStore::root
@@ -2807,7 +2822,7 @@ void MainComponent::paintRackSheetContent (juce::Graphics& g)
     //  que sale el maquetado. Ver Sheet::hazDesplazable.
     auto inner = rackSheet.cuerpo.getLocalBounds();
     g.setColour (ZatiColours::ink.withAlpha (0.9f));
-    g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.14f));
+    g.setFont (ZatiColours::labelFont (Metrics::fLabel));
     const juce::String dot = juce::String::charToString ((juce::juce_wchar) 0x00B7);
     //  Y DICE EL CANAL Y CUANTOS PADS LE ENTRAN, que es lo que hace falta
     //  saber antes de mover un fader: un envio de un canal vacio no se oye, y
@@ -2825,7 +2840,7 @@ void MainComponent::paintRackSheetContent (juce::Graphics& g)
     bool hayAyudaRack = false;
     {
         const auto fuenteTit = g.getCurrentFont();
-        g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.08f));
+        g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
         hayAyudaRack = cabeEntero (g, bandaRack, ayudaRack, Metrics::apretonAyuda);
         g.setFont (fuenteTit);
     }
@@ -2837,7 +2852,7 @@ void MainComponent::paintRackSheetContent (juce::Graphics& g)
                 + "  " + dot + "  " + padsTexto (cuantos), "titulo", true);
 
     g.setColour (ZatiColours::inkDim);
-    g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.08f));
+    g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
     {
         //  Y APARTADO DE LA CRUZ, que es lo que la regla del rotulo tapado
         //  saco en la primera corrida en que este renglon se apunto: la tapa
@@ -2893,7 +2908,7 @@ void MainComponent::paintSeqSheetContent (juce::Graphics& g)
     }
 
     g.setColour (ZatiColours::ink.withAlpha (0.9f));
-    g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.14f));
+    g.setFont (ZatiColours::labelFont (Metrics::fLabel));
     //  EL TITULO SE PARA DONDE EMPIEZA LA TAPA DE CERRAR.
     //
     //  El nombre de la muestra entra aqui y no tiene largo: uno importado de
@@ -2950,7 +2965,7 @@ void MainComponent::paintSeqSheetContent (juce::Graphics& g)
     //  chain shows its ACTUAL ORDER — "P1 P1 P2 P3" — instead of eight
     //  switches you have to decode.
     g.setColour (ZatiColours::inkDim);
-    g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.10f));
+    g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
 
     //  Y ESTE RENGLON CAE POR CAMPOS, como el titulo de arriba.
     //
@@ -3003,11 +3018,11 @@ void MainComponent::paintSeqSheetContent (juce::Graphics& g)
     seqChainBand = centraEnRenglon (seqChainBand, cabSeq);
 
     g.setColour (ZatiColours::ink.withAlpha (0.9f));
-    g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.14f));
+    g.setFont (ZatiColours::labelFont (Metrics::fLabel));
     pintaTitulo (g, tituloRow, t, "titulo", false, 0.85f);
 
     g.setColour (ZatiColours::inkDim);
-    g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.10f));
+    g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
 
     //  Apuntado al pintarlo y no calculado aparte, para que la banda que se
     //  repinta sea LA MISMA que se dibuja: dos cuentas del mismo rectangulo
@@ -3102,7 +3117,7 @@ void MainComponent::paintSeqSheetContent (juce::Graphics& g)
         pintaPaneles (g, bloquesSeq, "seqBloques");
 
         g.setColour (ZatiColours::inkDim);
-        g.setFont (ZatiColours::labelFont (Metrics::fMeta, 0.20f));
+        g.setFont (ZatiColours::labelFont (Metrics::fMeta));
 
         for (const auto& lb : seqLabelBands)
         {
@@ -3122,7 +3137,7 @@ void MainComponent::paintSeqSheetContent (juce::Graphics& g)
     if (seqPage == seqPageStep && seqTiraFilas < 2 && ! seqFootArea.isEmpty())
     {
         g.setColour (ZatiColours::inkDim.withAlpha (selectedStep < 0 ? 0.95f : 0.75f));
-        g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.10f));
+        g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
         const auto pieSec = selectedStep < 0
                               ? T ("toca un paso en la rejilla y sus mandos salen debajo")
                               : T ("editando el paso %1", Lang::ltr (juce::String (selectedStep + 1)));
@@ -3181,7 +3196,7 @@ void MainComponent::paintSetTitle (juce::Graphics& g)
                     : "AYUDA";
 
     g.setColour (ZatiColours::ink.withAlpha (0.9f));
-    g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.14f));
+    g.setFont (ZatiColours::labelFont (Metrics::fLabel));
     pintaTitulo (g, banda, setPage == pageProjects ? T ("PROYECTOS") : T ("SET") + "  " + punto + "  " + T (pag), "titulo", true);
 }
 
@@ -3209,7 +3224,7 @@ void MainComponent::paintSongSheetContent (juce::Graphics& g)
                               { &songCloseButton, &songZoomBtn });
 
     g.setColour (ZatiColours::ink.withAlpha (0.9f));
-    g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.14f));
+    g.setFont (ZatiColours::labelFont (Metrics::fLabel));
     //  Y APRIETA ANTES DE CORTARSE. Con tres tapas en el renglon, en 280x653
     //  «CANCION» pide 46 px y tiene 45: UNO. Estrecharles la zona a las tapas
     //  para devolverselo cambia un corte del titulo por un corte del ROTULO de
@@ -3220,7 +3235,7 @@ void MainComponent::paintSongSheetContent (juce::Graphics& g)
     const auto tituloReal = pintaTitulo (g, renglon, T ("SONG"), "titulo", false, 0.9f);
 
     g.setColour (ZatiColours::inkDim);
-    g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.10f));
+    g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
     const juce::String hint = songBrush == 0 ? T ("toca un bloque para borrarlo")
                             : songBrush < 0  ? T ("toca un compas para soltar el sonido")
                                              : T ("toca un compas para poner el patron");
@@ -3314,7 +3329,7 @@ void MainComponent::paintTourSheetContent (juce::Graphics& g)
 
     auto titleRow = inner.removeFromTop (Metrics::bandaTitulo);
     g.setColour (ZatiColours::ink.withAlpha (0.9f));
-    g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.14f));
+    g.setFont (ZatiColours::labelFont (Metrics::fLabel));
     //  Por pintaTitulo y no por drawText: era el UNICO titulo de ficha que no
     //  publicaba su banda, o sea el unico que el volcado de rotulos no veia -y
     //  por tanto invisible para la regla de «ningun rotulo pintado debajo de un
@@ -3351,9 +3366,9 @@ void MainComponent::paintTourSheetContent (juce::Graphics& g)
         {
             const auto cifra = Lang::ltr (juce::String (voy + 1) + "/" + juce::String (n));
             g.setColour (ZatiColours::inkDim);
-            g.setFont (ZatiColours::monoFont (Metrics::fMeta, true));
+            g.setFont (ZatiColours::textoFont (Metrics::fMeta, true));
             auto marca = Lang::takeEnd (titleRow, (int) std::ceil (juce::GlyphArrangement::getStringWidth (
-                                                         ZatiColours::monoFont (Metrics::fMeta, true), cifra)) + Metrics::sm);
+                                                         ZatiColours::textoFont (Metrics::fMeta, true), cifra)) + Metrics::sm);
             g.drawText (cifra, marca, Lang::end());
         }
     }
@@ -3397,7 +3412,7 @@ void MainComponent::paintMidiSheetContent (juce::Graphics& g)
     }
 
     g.setColour (ZatiColours::ink.withAlpha (0.9f));
-    g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.14f));
+    g.setFont (ZatiColours::labelFont (Metrics::fLabel));
     //  EL TITULO DICE DE DONDE SALE Y A DONDE ENTRA, por campos y con la
     //  escalera de siempre: un fichero que se escribe con el patron equivocado
     //  no falla, se publica.
@@ -3412,7 +3427,7 @@ void MainComponent::paintMidiSheetContent (juce::Graphics& g)
     //  semicorchea por paso» son dos cosas que se averiguan probando, y probar
     //  cuesta el patron que tenias escrito.
     g.setColour (ZatiColours::inkDim);
-    g.setFont (ZatiColours::monoFont (Metrics::fMeta).withExtraKerningFactor (0.08f));
+    g.setFont (ZatiColours::textoFont (Metrics::fMeta).withExtraKerningFactor (0.06f));
     pintaAyuda (g, midiAyudaArea,
                 T ("El do central es la nota del pad, y un paso es una semicorchea"),
                 Lang::start(), Metrics::apretonAyuda, kRenglonesAyudaMidi);
@@ -3463,7 +3478,7 @@ void MainComponent::paintVstSheetContent (juce::Graphics& g)
     //  tener, y solo protege de lo que se le nombra.
     auto titleRow = dejaSitio (vstTitleArea, { &vstCloseButton, &vstPadBtn, &vstVolver });
     g.setColour (ZatiColours::ink.withAlpha (0.9f));
-    g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.14f));
+    g.setFont (ZatiColours::labelFont (Metrics::fLabel));
     pintaTitulo (g, titleRow,
                  T ("INSTRUMENTO") + "  " + dot + "  "
                      + T ("PAD %1", Lang::ltr (juce::String (vstPad + 1))),
@@ -3566,7 +3581,7 @@ void MainComponent::paintVstSheetContent (juce::Graphics& g)
         if (w < 20)
         {
             g.setColour (ZatiColours::ink.withAlpha (0.9f));
-            g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.10f));
+            g.setFont (ZatiColours::labelFont (Metrics::fLabel));
             pintaTitulo (g, caja, Lang::ltr (juce::String (base / 12)), "seccion", true);
         }
         else
@@ -3587,7 +3602,7 @@ void MainComponent::paintVstSheetContent (juce::Graphics& g)
                 g.fillRoundedRectangle (celda.toFloat(), Metrics::radioChip);
                 g.setColour (on ? ZatiColours::textOn (ZatiColours::accent)
                                 : ZatiColours::inkDim);
-                g.setFont (ZatiColours::monoFont (Metrics::fMeta, on));
+                g.setFont (ZatiColours::textoFont (Metrics::fMeta, on));
                 g.drawText (Lang::ltr (juce::String (i - 2)), celda, juce::Justification::centred);
             }
         }
@@ -3604,7 +3619,7 @@ void MainComponent::paintVstSheetContent (juce::Graphics& g)
     if (fam >= 0 && vstMandos.size() == Sintes::kMandos && ! vstPanelMandos.isEmpty())
     {
         g.setColour (ZatiColours::ink.withAlpha (Metrics::alfaSeccion));
-        g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.10f));
+        g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
         for (int i = 0; i < Sintes::kMandos; ++i)
             if (auto* k = vstMandos[i])
                 if (! k->getBounds().isEmpty())
@@ -3616,7 +3631,7 @@ void MainComponent::paintVstSheetContent (juce::Graphics& g)
     if (! vstPieArea.isEmpty())
     {
         g.setColour (ZatiColours::inkDim);
-        g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.06f));
+        g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
         //  TRES lineas y no dos, y no cuesta un pixel: la banda mide 40 px y
         //  `fMeta` son diez unidades, o sea que tres renglones caben dentro de
         //  lo que ya se reservaba. Con dos, la frase merged -que dice el gesto
@@ -3667,7 +3682,7 @@ void MainComponent::paintXySheetContent (juce::Graphics& g)
     auto inner = xyPanel.getLocalBounds().reduced (Metrics::margenFichaX, Metrics::margenFichaY);
 
     g.setColour (ZatiColours::ink.withAlpha (0.9f));
-    g.setFont (ZatiColours::labelFont (Metrics::fLabel, 0.14f));
+    g.setFont (ZatiColours::labelFont (Metrics::fLabel));
     //  Se para antes del interruptor, que ahora comparte fila con el. Sin el
     //  tope, "XY - DLY - EN ESPERA" en arabe pasa por debajo de MOMENTANEO.
     {
@@ -3717,7 +3732,7 @@ void MainComponent::paintXySheetContent (juce::Graphics& g)
     }
 
     g.setColour (ZatiColours::inkDim);
-    g.setFont (ZatiColours::monoFont (Metrics::fMeta, true).withExtraKerningFactor (0.10f));
+    g.setFont (ZatiColours::rotuloFont (Metrics::fMeta));
     {
         //  Y LA AYUDA, IGUAL: con las seis ranuras vacias, «entra al tocar y sale
         //  al soltar» describe algo que no va a pasar. Se dice como se llega a
