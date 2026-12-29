@@ -78,10 +78,26 @@ def abre ():
     return int (m[1]) if m else -1
 
 
+def registro (n=40):
+    """Lo que el telefono dice de la app cuando algo va mal: su muerte, su cuelgue y lo que escribe ella."""
+    vistos = []
+    for l in sh ("logcat -d", t=60).splitlines():
+        if re.search (r"am_proc_died|has died|Fatal signal|tombstoned|F DEBUG|FATAL|ANR|Undefined|ndk_translation|berberis|nativebridge|"
+                      r"AndroidRuntime|JUCE|" + re.escape (PKG), l):
+            c = re.sub (r"^\S+ \S+ +\d+ +\d+ ", "", l)[:230]
+            if c not in vistos: vistos.append (c)
+    print ("\n".join ("   | " + c for c in vistos[-n:]), flush=True)
+
+
 print ("arranque en frio: %d ms (traducido: no es el de un telefono)" % abre())
 p = pid()
 if not p: falla ("no arranca")
 foto ("01-abre")
+if not nodos(): time.sleep (20)
+v = nodos()
+if not v: foto ("01-abre-tarde"); falla ("abre y no dibuja nada"); registro (60); sys.exit (1)
+if "SKIP" in v:                                       # la guia del primer arranque
+    toca ("NEXT"); foto ("01-guia"); p = viva ("la guia", p); toca ("SKIP"); foto ("01-sin-guia")
 v = nodos(); print ("TalkBack lee %d nombres:" % len (v), ", ".join (list (v)[:60]))
 
 for i, n in enumerate (["PAD", "SEQ", "SONG", "MIX", "XY", "SETUP"]):
@@ -115,8 +131,12 @@ mem = re.search (r"TOTAL PSS:\s+(\d+)|TOTAL\s+(\d+)", sh ("dumpsys meminfo " + P
 if mem: print ("memoria: %d MB" % (int (mem[1] or mem[2]) // 1024))
 
 log = sh ("logcat -d", t=60); open (os.path.join (OUT, "logcat.txt"), "w").write (log)
+ya = set()
 for l in log.splitlines():
+    if l[31:] in ya: continue
+    ya.add (l[31:])
     if re.search (r"FATAL EXCEPTION|Fatal signal|ANR in " + re.escape (PKG) + r"|JUCE.*[Aa]ssert", l): falla ("registro: " + l[:200])
 
+if fallos: registro()
 print ("VEREDICTO: " + ("OK" if not fallos else "%d fallos" % len (fallos)))
 sys.exit (1 if fallos else 0)
