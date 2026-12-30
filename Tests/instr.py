@@ -317,6 +317,10 @@ COSTE_MED = 130.0
 #  Y 500 desde que el diezmador va de ocho en ocho: el golpe de fabrica, que
 #  es la vara, bajo de 15.2 a 9.0 ms y los presets de 2.0 a 1.5 s la familia.
 #  Los dos cuestan menos, pero la vara encogio 1.25 veces mas.
+#
+#  La vara ya no es un golpe de fabrica: hoy abre una grabacion y cuesta 0.7 ms,
+#  asi que la proporcion subia doce veces sin que nada se encareciera. Es una
+#  cuenta fija, ajustada para dar lo mismo que daba el golpe (x30 de mediana).
 COSTE_PEOR = 500.0
 
 
@@ -692,7 +696,7 @@ def corre (dirtemp, fam=None):
         elif d.get ("instr") == "bancoD":
             extra["bancoD"] = d["ms"]
             extra["cuales"] = d.get ("cuales", "")
-        elif d.get ("instr") == "ref":    extra["msKits"] = d["msKits"]
+        elif d.get ("instr") == "ref":    extra["msVara"] = d["msVara"]
         elif d.get ("instr") == "vuelta": extra["vuelta"] = d
         elif d.get ("instr") == "resintesis": extra["resintesis"] = d
         elif d.get ("instr") == "cargar":
@@ -1387,13 +1391,13 @@ def main():
                            "inarmonicas, o `inarmonico` dejo de medir" % INARM_CENTS)
 
         # ---- EL COSTE, EN PROPORCION -------------------------------------
-        msRef = extra.get ("msKits", 0.0)
+        msRef = extra.get ("msVara", 0.0)
         mss = sorted (d["ms"] for d in filas)
         if msRef > 0.01 and mss:
             med  = mss[len (mss) // 2] / msRef
             peor = mss[-1] / msRef
             print ("coste: mediana x%.1f (%.0f ms)   peor x%.1f (%.0f ms)   "
-                   "(un golpe de fabrica %.1f ms)"
+                   "(la vara %.1f ms)"
                    % (med, mss[len (mss) // 2], peor, mss[-1], msRef))
             if med > COSTE_MED:
                 fallos.append ("sintetizar cuesta x%.1f la mediana (liston x%.0f)" % (med, COSTE_MED))

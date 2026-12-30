@@ -2141,6 +2141,9 @@ void MainComponent::auditExportAsync (bool cancelar)
 //      dos capas- y para eso no hacen falta los 384, hace falta uno por
 //      algoritmo.
 // ============================================================================
+//  Lo que dura la vara del coste, en muestras. Ver mas abajo.
+static constexpr int kMuestrasVara = 120000;
+
 void MainComponent::auditInstr()
 {
     const auto dir = juce::File (UiAudit::env ("ZATI_INSTR"));
@@ -2153,15 +2156,36 @@ void MainComponent::auditInstr()
     //  EL COSTE, EN PROPORCION Y NO EN MILISEGUNDOS ABSOLUTOS.
     //
     //  La doctrina de `Cpu.cpp`, citada: *el valor absoluto no dice si va a ir;
-    //  la proporcion si viaja*. La referencia es un golpe de fabrica rendido en
-    //  ESTA misma corrida y en ESTA misma maquina, que es lo unico que hace
-    //  comparable un numero medido en un portatil con uno medido en el CI.
+    //  la proporcion si viaja*. La vara se rinde en ESTA misma corrida y en
+    //  ESTA misma maquina, que es lo unico que hace comparable un numero medido
+    //  en un portatil con uno medido en el CI.
+    //
+    //  Y LA VARA ES UNA CUENTA FIJA, no un golpe de fabrica. Lo era, y el dia
+    //  que la fabrica paso de sintetizarse a abrir grabaciones bajo de 11.9 a
+    //  0.7 ms: los presets seguian costando lo mismo y la regla decia que se
+    //  habian encarecido doce veces. Seis senos con caida, un paso bajo y una
+    //  saturacion, que es la clase de trabajo que hace `Sintes`. La mejor de
+    //  tres, para que un tiron de la maquina no encoja la proporcion.
     {
-        const double t0 = juce::Time::getMillisecondCounterHiRes();
-        auto ref0 = Kits::render (0);
-        const double msRef = juce::Time::getMillisecondCounterHiRes() - t0;
-        juce::ignoreUnused (ref0);
-        std::cout << "{\"instr\":\"ref\",\"msKits\":" << juce::String (msRef, 2) << "}" << std::endl;
+        double msRef = 1.0e9;
+        volatile float sumidero = 0.0f;
+        for (int vez = 0; vez < 3; ++vez)
+        {
+            const double t0 = juce::Time::getMillisecondCounterHiRes();
+            float bajo = 0.0f;
+            for (int i = 0; i < kMuestrasVara; ++i)
+            {
+                const float t = (float) i / 48000.0f;
+                float x = 0.0f;
+                for (int p = 1; p <= 6; ++p)
+                    x += std::sin (juce::MathConstants<float>::twoPi * 110.0f * (float) p * t)
+                       * std::exp (-3.0f * (float) p * t) / (float) p;
+                bajo += 0.35f * (std::tanh (1.5f * x) - bajo);
+            }
+            sumidero = sumidero + bajo;
+            msRef = juce::jmin (msRef, juce::Time::getMillisecondCounterHiRes() - t0);
+        }
+        std::cout << "{\"instr\":\"ref\",\"msVara\":" << juce::String (msRef, 2) << "}" << std::endl;
     }
 
     //  LA PASADA DE UNA SOLA FAMILIA, Y POR QUE HACE FALTA.
