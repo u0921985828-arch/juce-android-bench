@@ -327,8 +327,54 @@ def cadenas (b):
     return [t.decode ("latin1") for t in re.findall (rb"[\x20-\x7e]{4,}", b)]
 
 
+#  LAS GRABACIONES SE APARTAN ENTERAS Y POR SUS BYTES, y no con una regla mas
+#  floja. Desde que la fabrica y los instrumentos son doscientos sesenta ogg hay
+#  veinte megas de audio comprimido dentro de la .so, y ahi cualquier palabra de
+#  tres letras sale por azar: «gpt» una vez, «llm» tres. Quitar los terminos
+#  cortos dejaria ciego el barrido en todo lo demas. Se busca cada fichero del
+#  arbol tal cual va dentro, se saca, y en su sitio queda LO QUE TIENE DE TEXTO,
+#  el comentario de Vorbis, que si puede llevar un nombre y se juzga igual.
+#  Una que no aparezca entera se queda donde esta, y se juzga como lo demas.
+def comentarioOgg (b):
+    i = b.find (b"\x03vorbis")
+    if i < 0: return b""
+    i += 7
+    trozos = []
+    try:
+        n, = struct.unpack_from ("<I", b, i); trozos.append (b[i + 4:i + 4 + n]); i += 4 + n
+        k, = struct.unpack_from ("<I", b, i); i += 4
+        for _ in range (min (k, 64)):
+            n, = struct.unpack_from ("<I", b, i); trozos.append (b[i + 4:i + 4 + n]); i += 4 + n
+    except struct.error:
+        return b
+    return b"\0".join (trozos)
+
+
+grabaciones = []
+for carpeta in ("kit", "inst"):
+    d = os.path.join (os.path.dirname (os.path.dirname (os.path.abspath (__file__))), "Source", carpeta)
+    for f in sorted (os.listdir (d)) if os.path.isdir (d) else []:
+        if f.endswith (".ogg"):
+            with open (os.path.join (d, f), "rb") as h: grabaciones.append (h.read())
+
+
+def sinGrabaciones (b):
+    cortes = sorted ((i, len (g), g) for g in grabaciones for i in [b.find (g)] if i >= 0)
+    trozos, desde = [], 0
+    for i, n, g in cortes:
+        if i < desde: continue
+        trozos += [b[desde:i], b"\0" + comentarioOgg (g) + b"\0"]; desde = i + n
+    return b"".join (trozos) + b[desde:], len (cortes)
+
+
 miembros = {i.filename: z.read (i.filename) for i in z.infolist()}
-texto = {f: cadenas (b) for f, b in miembros.items()}
+apartadas = 0
+texto = {}
+for f, b in miembros.items():
+    if f.endswith (".so"):
+        b, cuantas = sinGrabaciones (b)
+        apartadas = max (apartadas, cuantas)
+    texto[f] = cadenas (b)
 
 marcas, numeros = prohibido()
 if not marcas or not numeros:
@@ -359,6 +405,7 @@ visto = any (CONTROL in t for ss in texto.values() for t in ss)
 print()
 print ("lo escrito dentro: %d miembros, %d cadenas, %d terminos vigilados"
        % (len (miembros), sum (len (ss) for ss in texto.values()), len (IA) + len (marcas) + len (numeros)))
+print ("  grabaciones apartadas por sus bytes: %d de %d" % (apartadas, len (grabaciones)))
 print ("  control «%s»: %s" % (CONTROL, "encontrado" if visto else "NO ENCONTRADO"))
 for e in escrito:
     print ("  FALLA  " + e)
