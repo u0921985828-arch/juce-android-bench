@@ -125,12 +125,11 @@ mide ("los instrumentos primero",
              and packs[0]["instr"] == FAMILIAS,
        "" if not packs else "%s dentro=%d instr=%d (la tabla dice %d)"
                             % (packs[0]["id"], packs[0]["dentro"], packs[0]["instr"], FAMILIAS))
-#  Cuatro instrumentos y no sesenta y cuatro sonidos: los cuatro bancos de
-#  fabrica YA eran cuatro instrumentos de dieciseis presets, solo que no habia
-#  donde ensenarlos.
+#  Bancos y no sonidos sueltos: los cuatro de fabrica y los ocho kits por
+#  estilos, de dieciseis cada uno.
 f = por_id.get ("ZATI")
-mide ("la fabrica son cuatro bancos",
-       f is not None and f["instr"] == 4, "" if f is None else "%d instrumentos" % f["instr"])
+mide ("la fabrica son doce bancos",
+       f is not None and f["instr"] == 12, "" if f is None else "%d instrumentos" % f["instr"])
 mide ("la fabrica esta abierta", f is not None and f["abierto"] == 1)
 mide ("la fabrica va detras de los instrumentos",
        f is not None and packs.index (f) == 1,

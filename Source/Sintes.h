@@ -18,7 +18,7 @@
 //  Aqui un pad lleva un instrumento de verdad, y lo que lo hace de verdad son
 //  dos cosas que no se ven en una captura:
 //
-//  MULTIZONA. Cada preset se sintetiza a CINCO raices, una por octava, y al
+//  MULTIZONA. Lo sintetizado se rinde a CINCO raices, una por octava, y al
 //  tocar una nota se elige la mas cercana: como mucho seis semitonos de
 //  estiramiento en vez de veinticuatro. Cinco y no una porque setStepNote acota
 //  en +-24 y con raices en -24,-12,0,+12,+24 el rango entero queda embaldosado
@@ -32,15 +32,14 @@
 //  QUITAR RUIDO: un silenciador saca el primero y no hacer nada saca el segundo.
 //
 // ----------------------------------------------------------------------------
-//  POR QUE SINTETIZADOS Y NO GRABADOS.
+//  QUE SE SINTETIZA Y QUE NO.
 //
-//  Un multisample de verdad -un piano por notas y capas- son cientos de MB y no
-//  hay de donde sacarlo aqui. Es el mismo argumento que ya esta escrito para
-//  los iconos y para las maquinas de la fabrica: se dibuja/se genera
-//  porque cuesta cero bytes de instalacion y porque es NUESTRO. Lo que se puede
-//  prometer es lo que la persona pidio: no un Kontakt, pero con calidad.
+//  Lo que es de oscilador -bajos, subs, plucks, leads, FM y sincronia- se rinde
+//  aqui. Lo que es de madera, de metal o de garganta sale de una grabacion CC0 o
+//  de un modelo rendido fuera: ver `Grabados.h`. Durante un tiempo se sintetizo
+//  todo, y un piano o un saxo de formula sonaban a juguete.
 //
-//  Y LO QUE FALTABA NO ERAN MUESTRAS, ERA LA ENVOLVENTE. La peticion fue «que
+//  LA ENVOLVENTE ES DE LA VOZ, para las dos clases. La peticion fue «que
 //  suenen a un teclado MIDI con muchas librerias, pero de calidad», y la medida
 //  dijo donde estaba el agujero: la tabla escribia `rel` de 0.030 a 2.200 s
 //  -73.3:1- y los 384 presets sonaban a **0.180 s fijos y lineales**, 129 de
@@ -51,10 +50,8 @@
 //  cierran los DOCE: SOSTEN, CAE EN, SENS y ESCALA. Ninguno cuesta una muestra
 //  mas: los cuatro se aplican en la VOZ.
 //
-//  Y SE SINTETIZAN AL PONERLOS EN UN PAD, no al arrancar. Los 64 de fabrica se
-//  generan en el arranque porque son 64 golpes cortos; esto son 384 presets de
-//  diez zonas cada uno, o sea dos ordenes de magnitud mas. Se genera el que se
-//  usa, en el hilo del cargador y jamas en el de audio.
+//  Y SE PREPARAN AL PONERLOS EN UN PAD, no al arrancar: se rinde el que se usa,
+//  en el hilo del cargador y jamas en el de audio.
 //
 // ----------------------------------------------------------------------------
 //  EL BUCLE, Y POR QUE LLEVA FUNDIDO CRUZADO Y NO CICLOS ENTEROS.
@@ -90,7 +87,7 @@ namespace Sintes
     //  despues por `Tests/instr.py:128-137`, el recorrido entero va de **5.4 dB
     //  en BAJOS a 11.0 en CUERDA PULS**, asi que con tres capas el escalon no
     //  puede bajar de **2.7 ni de 5.5** por mucho que se pida: seis capas no
-    //  caben -`kMaxZonas` son dieciseis y tres por cinco raices ya son quince-.
+    //  caben -`kMaxZonas` son dieciocho y tres por cinco raices ya son quince-.
     //  Lo que si se pudo hacer, y se hizo, es que el motor DESHAGA el escalon
     //  de nivel al disparar (`SampleBuffer::Zona::fuerza`): el volumen lo pone
     //  la velocidad, que es continua, y de la capa se queda solo el TIMBRE, que
@@ -101,9 +98,6 @@ namespace Sintes
     //  audio, que es el unico presupuesto que no se puede gastar. Por eso no se
     //  hace lo otro que sale: mezclar dos capas en la voz serian cuatro
     //  `hermite4` por muestra y por voz, y este motor tiene sesenta y cuatro.
-    //
-    //  Quince zonas de las dieciseis que `kMaxZonas` permite. La dieciseisava
-    //  no se gasta.
     static constexpr int kCapas    = 3;    // suave / media / fuerte
     static constexpr int kZonas    = kRaices * kCapas;
 
@@ -130,6 +124,10 @@ namespace Sintes
     }
 
     static_assert (kZonas <= SampleBuffer::kMaxZonas, "no caben las zonas");
+
+    //  Muestras de guarda detras de cada zona: las del principio del bucle, para
+    //  que la cubica del motor no lea un hueco al dar la vuelta.
+    static constexpr int kGuardas = 2;
 
     //  DO3 = 130.81 Hz como raiz central. Con +-24 semitonos el instrumento va
     //  de DO1 (32.7) a DO5 (523.2): de un sub a una linea de lead, que es lo
@@ -307,6 +305,11 @@ namespace Sintes
     //  ENTRA y no en quien llama - la misma regla que los seis parametros de un
     //  pad y que `setSongCell`.
     Preset acota (int familia, const Preset& r);
+
+    //  Las dieciocho familias que pasaron a grabacion cambiaron de sitio y de
+    //  sentido sus cuatro mandos propios; las otras seis los tienen como
+    //  siempre. Lo pregunta `recetaDeTexto` al leer una receta de antes.
+    bool mandosRehechos (int familia) noexcept;
 
     //  Y la puerta de verdad: rinde LA RECETA QUE SE LE DE. `preset` se queda
     //  para decir de que fila salio, que es lo que el fichero guarda y lo que

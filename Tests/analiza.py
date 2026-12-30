@@ -36,9 +36,9 @@ MAX_PERDIDA_DB = -2.0     # al sumar los dos canales
 
 
 def tabla():
-    """slot -> (nombre, hz, segundos). Tienen que salir las sesenta y cuatro, en su orden."""
+    """slot -> (nombre, hz, segundos). Tienen que salir las ciento noventa y dos, en su orden."""
     txt = open (os.path.join (ROOT, "Source", "Fabrica.h"), encoding="utf8").read()
-    txt = txt[txt.index ("kSonidos[64]"):]
+    txt = txt[txt.index ("kSonidos[kCuantos]"):]
     return [(n, float (h), float (s)) for n, h, s in re.findall (r'\{ "([^"]+)",\s*([\d.]+)f,\s*([\d.]+)f \}', txt)]
 
 
@@ -56,6 +56,10 @@ def fabrica():
     subprocess.run ([APP], env=env, capture_output=True, timeout=300)
     fich = sorted (glob.glob (os.path.join (casa, "Music", "ZATI", ".sesion", "samples", "*.wav")))
     out = [lee (f) for f in fich]
+    if len (out) != 64: return out
+    #  Y detras los ocho kits por estilos, que no se cargan solos: ver kits.py.
+    subprocess.run ([APP], env=dict (env, ZATI_KITS=os.path.join (casa, "estilos")), capture_output=True, timeout=300)
+    out += [lee (f) for f in sorted (glob.glob (os.path.join (casa, "estilos", "kit*.wav")))]
     shutil.rmtree (casa, ignore_errors=True)
     return out
 
@@ -83,7 +87,7 @@ def main():
     if not os.path.exists (APP): sys.exit ("no hay binario")
     if not display_alive(): sys.exit ("la pantalla virtual no responde")
     t = tabla()
-    if len (t) != 64: sys.exit ("la tabla de Fabrica.h da %d filas y son 64" % len (t))
+    if len (t) != 192: sys.exit ("la tabla de Fabrica.h da %d filas y son 192" % len (t))
     filtro = [a.lower() for a in sys.argv[1:]]
     son = fabrica()
     fallos = []

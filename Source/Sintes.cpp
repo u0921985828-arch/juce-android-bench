@@ -1,4 +1,5 @@
 #include "Sintes.h"
+#include "Grabados.h"
 #include "Diezmador.h"
 
 #include <cmath>
@@ -45,7 +46,7 @@ namespace Sintes
     //  la continuacion cruda -`tmp[zonaLen + k]`- sino de **la cabeza ya
     //  fundida** (`tmp[pre + k]`), que es la muestra que la vuelta va a leer de
     //  verdad: en `k = 0` las dos coinciden por construccion, en `k = 1` ya no.
-    static constexpr int kGuardas = 2;
+    //  El numero vive en Sintes.h, que tambien lo usa Grabados.
 
     //  EL RUIDO SE SORTEA A LA TASA DE SALIDA Y SE MANTIENE.
     //
@@ -124,6 +125,15 @@ namespace Sintes
             case 8: r.sosten = v; break;   case 9:  r.caeEn = v; break;
             case 10: r.sens = v; break;    case 11: r.escala = v; break;
             default: break;
+        }
+    }
+
+    bool mandosRehechos (int familia) noexcept
+    {
+        switch (kTabla[juce::jlimit (0, kFamilias - 1, familia)].forma)
+        {
+            case fBajo: case fSub: case fPluck: case fLead: case fFm: case fSync: return false;
+            default: return true;
         }
     }
 
@@ -347,15 +357,6 @@ namespace Sintes
         //  con su propio liston (`r >= 0.9999` y perdida en mono 0.00 dB).
         inline bool monoDeVerdad (Forma f) noexcept { return f == fBajo || f == fSub; }
 
-        //  Y las fases de arranque por la proporcion aurea: arrancar todos en
-        //  cero es un pico enorme en la primera muestra y ademas los pone de
-        //  acuerdo justo cuando el ataque los esta destapando.
-        inline double faseDe (int k) noexcept
-        {
-            const double x = 0.6180339887 * (double) (k + 1);
-            return x - std::floor (x);
-        }
-
         //  A QUE VELOCIDAD VA EL LFO DE ESTA FAMILIA, escrito UNA vez.
         //
         //  Estaba metido dentro de cada rama del `switch` -`5.6 / fs` en el
@@ -366,27 +367,9 @@ namespace Sintes
         //  una velocidad que el generador ya no usa.
         //
         //  Cero significa «esta forma no lleva LFO».
-        inline double lfoHzDe (Forma forma, const Preset& P) noexcept
+        inline double lfoHzDe (Forma forma) noexcept
         {
-            switch (forma)
-            {
-                case fOrgano:  return 5.6;
-                case fCuerdas: return (double) P.p3;
-                case fColchon: return (double) P.p2 * 0.7;
-                case fLead:    return 4.2;
-                case fCoro:    return 5.1;
-                case fFlauta:  return 5.4;
-                //  Y las dos nuevas que llevan LFO. CELLOS vibra como cualquier
-                //  instrumento de arco; TUBOS no vibra: le TIEMBLA EL VIENTO, y
-                //  por eso va a menos de un hercio -un fuelle no es un vibrato-.
-                case fCello:   return 4.8;
-                case fTubo:    return 0.8;
-                case fBajo:    case fSub:   case fEp:     case fPluck:    case fCampana:
-                case fMetales: case fGuitarra: case fMazo: case fClav:   case fArpa:
-                case fFm:      case fSync:  case fPiano:  case fAcordeon: case fSitar:
-                case fCana:
-                default:       return 0.0;
-            }
+            return forma == fLead ? 4.2 : 0.0;              // y las grabadas llevan el suyo en `Grabados`
         }
 
         inline float limita (float x) noexcept
@@ -394,14 +377,6 @@ namespace Sintes
             return soft (juce::jlimit (-2.5f, 2.5f, x));
         }
 
-        //  Los cinco formantes de las vocales, en Hz. De las tablas de siempre
-        //  (Peterson-Barney redondeadas): a e i o u.
-        const double kVocal[5][3] =
-        {
-            { 730.0, 1090.0, 2440.0 }, { 530.0, 1840.0, 2480.0 },
-            { 270.0, 2290.0, 3010.0 }, { 570.0,  840.0, 2410.0 },
-            { 300.0,  870.0, 2240.0 }
-        };
     }
 
     // ------------------------------------------------------------------------
@@ -425,6 +400,9 @@ namespace Sintes
     //  reparto y otra semilla de ruido. Cuesta el doble de tiempo de sintesis y
     //  esa era la decision; lo que no cuesta es una sola multiplicacion en el
     //  hilo de audio, porque `Voice` ya sabia leer dos canales.
+    //  Hasta donde puede desviarse la pila de FM, en Hz. Ver `indiceFm`.
+    static constexpr double kDesvioFm = 26000.0;
+
     static void rindeCrudo (float* d, int len, const Familia& F, const Preset& P,
                             double hz, int capa, int semilla, float congelaEn,
                             double fs, double lfoHz = -1.0, int canal = 0)
@@ -437,20 +415,13 @@ namespace Sintes
         const bool  anchoOk = ! monoDeVerdad (F.forma);
         RuidoMantenido rnd (semilla, canal, anchoOk, fs);
 
-        //  Y LA PUA DE LA CUERDA TIENE SU PROPIO SORTEO, compartido por los dos
-        //  canales. El estado inicial del retardo de Karplus-Strong no es aire:
-        //  es LA CUERDA. Sorteandolo del mismo `rnd` que el aire, los dos
-        //  canales tendrian cuerdas distintas -o sea dos guitarras- en vez de
-        //  una guitarra con dos micros, que es lo que se busca.
-        Rng pua (semilla ^ 0x7C4B);
-
         //  EL LFO, CUADRADO O CONGELADO. Ver `largoBucle` para el porque.
         //
         //  Quien llama puede pasar la velocidad ya CUADRADA con el largo del
         //  bucle -de modo que el cuerpo sea periodico tambien para el LFO- y un
         //  cero significa CONGELADO. Sin argumento se usa la de la tabla, que es
         //  lo que quieren las siete formas que no sostienen.
-        const double lfoUsa = (lfoHz >= 0.0) ? lfoHz : lfoHzDe (F.forma, P);
+        const double lfoUsa = (lfoHz >= 0.0) ? lfoHz : lfoHzDe (F.forma);
         const double incLfo = lfoUsa / fs;
         Svf f1, f2, f3;
         //  SIN ESTO EL FILTRO CORTA CUATRO VECES MAS ABAJO de lo que se le pide
@@ -489,6 +460,23 @@ namespace Sintes
         //  de mas. Ver Tests/instr.py, que mide las dos cosas a la vez.
         const float capaMix = 0.30f * std::pow (1.0f / 0.30f, cap);
 
+        //  LA PILA DE FM BAJA EL INDICE ARRIBA DEL TECLADO, como todo sinte de FM.
+        //  Con dos moduladores en cadena la frecuencia instantanea se va a
+        //  `I*(p1 + 0.55*I*p3)` veces la nota: en CLANG son 357, y dos octavas
+        //  arriba eso son 373 kHz contra los 192 a los que se rinde. Lo que no
+        //  cabe se dobla: +33 dB de mas en 1,6 kHz, medido contra 16x. El techo
+        //  se cuenta con la tasa del PRODUCTO y no con la de este rendido, que
+        //  si no el patron de la prueba seria otro sonido.
+        const float indiceFm = [&]
+        {
+            const double I = (double) (P.p2 * indice);
+            const double q = 0.55 * I * I * (double) P.p3, l = I * (double) P.p1;
+            const double cabe = kDesvioFm / hz;
+            if (F.forma != fFm || q + l <= cabe) return (float) I;
+            const double k = q > 1.0e-9 ? (std::sqrt (l * l + 4.0 * q * cabe) - l) / (2.0 * q) : cabe / l;
+            return (float) (I * k);
+        }();
+
         const double inc  = hz / fs;
 
         //  El estado del quita-continua. Ver abajo, donde se aplica.
@@ -507,16 +495,6 @@ namespace Sintes
         const double nyq  = Diezmador::bandaHz (kRate);
 
         double ph = 0.0, ph2 = 0.0, ph3 = 0.0, ph4 = 0.0, phm = 0.0, lfo = 0.0;
-        double arm[16] = {};                      // fases de los aditivos
-        for (int k = 0; k < 16; ++k) arm[k] = faseDe (k);
-        std::vector<float> cuerda;                // Karplus-Strong
-        int    ksPos = 0, ksLen = 0;
-        float  ksPrev = 0.0f;
-
-        //  La cuerda: perdida por vuelta, paso bajo del bucle y todo paso que
-        //  afina. Los tres se mueven con la tasa; ver el bloque de `fGuitarra`.
-        float ksPerd = 1.0f, ksLp = 1.0f, ksAp = 0.0f;
-        float ksApX = 0.0f, ksApY = 0.0f;
 
         //  LA MUESTRA ANTERIOR DEL PORTADOR DE FM. De las veinticuatro formas es
         //  la unica que necesita su propia salida de vuelta: un operador que se
@@ -524,90 +502,12 @@ namespace Sintes
         //  hay indice ni filtro que lo imite. Vive aqui y no dentro del `case`
         //  porque el `switch` se ejecuta una vez por muestra.
         float fbFm = 0.0f;
-
-        if (F.forma == fGuitarra)
-        {
-            //  EL PERIODO DEL BUCLE SE REPARTE ENTRE TRES PIEZAS, y hasta ahora
-            //  solo se contaba una.
-            //
-            //  `lround (fs/hz)` cuantizaba el periodo a muestra entera, y encima
-            //  el promediador `0.5*(x + ksPrev)` añadia MEDIA MUESTRA de retardo
-            //  que nadie restaba. En la raiz +24 salian 92 + 0.5 = 92.5 muestras,
-            //  o sea 518.9 Hz contra los 523.25 que tocaban: **-14.4 cents en
-            //  toda la octava alta**. La prueba de octavas no lo veia porque
-            //  compara bandas logaritmicas y catorce cents caben dentro de una.
-            //
-            //  Ahora el periodo se reparte: el retardo entero, mas el retardo de
-            //  grupo del paso bajo -que se CALCULA en vez de suponerse-, mas un
-            //  todo paso de primer orden que se come lo que sobra. Asi la cuerda
-            //  afina a cualquier tasa y a cualquier raiz.
-            const double periodo = fs / juce::jmax (20.0, hz);
-
-            //  EL PASO BAJO DEL BUCLE, CON SU CORTE EN HERCIOS.
-            //
-            //  Era `0.5*(x + ksPrev)`, cuyo -3 dB cae en `fs/4`: a 48 kHz son
-            //  12 kHz, y a 4x se iria a 48, o sea que la cuerda saldria mucho
-            //  mas brillante y con otro decaimiento por armonico solo por
-            //  cambiar la tasa. Se fija en los 12 kHz que el promediador tenia a
-            //  la tasa de salida: el timbre no se mueve y ya no depende de fs.
-            const double a = 1.0 - std::exp (-juce::MathConstants<double>::twoPi * 12000.0 / fs);
-            ksLp = (float) a;
-            const double gdLp = (1.0 - a) / a;      // retardo de grupo en continua
-
-            //  Lo que queda para el todo paso, dejado entre 0.5 y 1.5 muestras,
-            //  que es donde un todo paso de primer orden es exacto y estable.
-            ksLen = juce::jmax (2, (int) std::floor (periodo - gdLp - 0.5));
-            const double frac = juce::jlimit (0.1, 1.9, periodo - gdLp - (double) ksLen);
-            ksAp = (float) ((1.0 - frac) / (1.0 + frac));
-
-            cuerda.assign ((size_t) ksLen, 0.0f);
-
-            //  LA PUA SE GENERA A 48 kHz Y SE SUBE, y esto no es un detalle.
-            //
-            //  `cuerda[i] = rnd()` no es señal muestreada: es el ESTADO INICIAL
-            //  de un retardo. A 4x tendria cuatro veces mas muestras y su
-            //  espectro seria blanco hasta 96 kHz en vez de hasta 24, o sea que
-            //  la cuerda arrancaria con un chasquido que hoy no tiene. Se sortea
-            //  a la tasa de salida y se interpola, que es lo que conserva el
-            //  color de la pua.
-            for (int i = 0; i < ksLen; ++i) cuerda[(size_t) i] = pua();
-            //  El peine que dice DONDE se pulsa. Sin el, todas las pulsaciones
-            //  suenan al mismo sitio. `pos` es una fraccion de la cuerda, asi
-            //  que escala sola con la tasa.
-            const int pos = juce::jlimit (1, ksLen - 1, (int) (P.p2 * (float) ksLen));
-            for (int i = ksLen - 1; i >= pos; --i)
-                cuerda[(size_t) i] -= cuerda[(size_t) (i - pos)];
-
-            //  Y LA PERDIDA, QUE ES POR MUESTRA Y NO POR SEGUNDO.
-            //
-            //  `0.998 - p1*0.05` se aplica una vez por vuelta del retardo, y a
-            //  4x el retardo da cuatro veces mas vueltas en el mismo tiempo: la
-            //  cuerda se apagaria **cuatro veces mas rapido**. No truena, no
-            //  suena mal: solo se queda corta, que es el peor sitio donde puede
-            //  esconderse un fallo. La raiz cuarta lo deja igual en tiempo real:
-            //  0.998 pasa a 0.99950.
-            ksPerd = (float) std::pow ((double) (0.998f - P.p1 * 0.05f), kRate / fs);
-        }
-
-        //  Y EL TUBO TAPADO DE LAS CANAS, QUE NO ES UN FILTRO SINO UN PEINE.
-        //
-        //  Un tubo cerrado por un extremo solo deja vivir los armonicos
-        //  IMPARES: es lo que hace que un clarinete suene hueco y no brillante,
-        //  y es geometria, no timbre. Restar la senal retrasada MEDIO PERIODO
-        //  cancela exactamente los pares y dobla los impares, que es la misma
-        //  cuenta con otro nombre.
-        //
-        //  Hacia delante y sin realimentacion a proposito: un peine realimentado
-        //  es un modelo de guia de ondas -lo que ya es `fGuitarra`- y ahi la
-        //  estabilidad depende de la perdida por vuelta, o sea que un preset mal
-        //  puesto entre los 384 se iria a infinito sin que nadie lo viera hasta
-        //  oirlo. Este no puede: lo que sale es a lo sumo el doble de lo que
-        //  entra, siempre.
-        if (F.forma == fCana)
-        {
-            ksLen = juce::jmax (2, (int) std::lround (fs / juce::jmax (20.0, hz) * 0.5));
-            cuerda.assign ((size_t) ksLen, 0.0f);
-        }
+        //  La vuelta tarda lo mismo a cualquier tasa: una muestra del producto,
+        //  que a 16x son cuatro. Contada en muestras, el patron de la prueba era
+        //  OTRO operador y cuatro decibelios de timbre pasaban por pliegue.
+        const int   fbTarda = juce::jlimit (1, 8, (int) std::lround (fs / kRender));
+        const float fbPolo  = (float) (1.0 - std::pow (0.5, juce::jmin (1.0, kRender / fs)));
+        float fbCola[8] {}; int fbPos = 0;
 
         for (int n = 0; n < len; ++n)
         {
@@ -681,150 +581,6 @@ namespace Sintes
                     break;
                 }
 
-                case fEp:
-                {
-                    //  FM de dos operadores. p1 razon, p2 indice, p3 caida del
-                    //  indice, p4 martillo. El indice cayendo es lo que hace
-                    //  que un Rhodes empiece con campana y acabe con seno.
-                    //  UN SOLO OSCILADOR: el ancho sale de separar la CAIDA
-                    //  DEL INDICE y el martillo un 4% entre los dos lados. Es lo
-                    //  que separa dos microfonos delante de la misma pua, y no
-                    //  un chorus: la nota es la misma nota en los dos canales.
-                    //  Y LA FASE DEL MODULADOR, que es lo que de verdad abre
-                    //  un solo portador. Con el 4% de la caida del indice como
-                    //  unico ancho, los dieciseis PIANO ELEC median **r = 0.999**:
-                    //  un ancho que no existe. Un cuarto de ciclo de modulador
-                    //  cambia la FORMA de onda sin mover ni un cent la
-                    //  afinacion -las bandas laterales estan en las mismas
-                    //  frecuencias, con otra fase- y no es ni un retardo ni un
-                    //  desafine. El portador arranca igual en los dos, asi que
-                    //  el fundamental sigue sumandose en fase en mono.
-                    const float sesgo = (canal == 1) ? 1.04f : 0.96f;
-                    //  0.12 de ciclo, y los dos extremos estan medidos: con
-                    //  0.25 la onda de los dos canales ya no se parecia en nada
-                    //  -r = 0.078 y **-2.68 dB** al sumarse en mono- y con
-                    //  0.0625 se quedaba corta en los presets de indice bajo
-                    //  -MELLOW a r = 0.9902, por encima del liston-.
-                    //  Y ESCALADA CON EL INDICE, que es lo que decide cuantas
-                    //  bandas laterales hay que mover. Con 0.12 fijo, los
-                    //  presets de indice alto -DX7 con 5.6, HARD EP con 7.4- se
-                    //  pasaban al otro lado del intervalo: **-1.64 dB** en mono.
-                    //  0.144/indice deja MELLOW (1.2) en 0.12 y HARD EP en 0.02.
-                    if (n == 0 && canal == 1)
-                        phm = juce::jlimit (0.02, 0.15, 0.144 / (double) juce::jmax (0.2f, P.p2));
-                    phm += inc * (double) P.p1; if (phm >= 1.0) phm -= 1.0;
-                    const float ei = env (te, juce::jmax (0.02f, P.p3 * sesgo));
-                    const double mod = (double) (P.p2 * indice * ei)
-                                     * std::sin (juce::MathConstants<double>::twoPi * phm);
-                    ph += inc; if (ph >= 1.0) ph -= 1.0;
-                    v = (float) std::sin (juce::MathConstants<double>::twoPi * ph + mod);
-                    f1.set (juce::jlimit (200.0, nyq, 3000.0 * (double) brillo), 1.2f);
-                    v += P.p4 * f1.bpf (rnd()) * env (te, 0.006f * sesgo) * 2.4f * fuerza;
-                    break;
-                }
-
-                case fOrgano:
-                {
-                    //  Aditivo de ocho barras. p1 inclinacion (brillo), p2
-                    //  balance impares/pares, p3 percusion del 3er armonico,
-                    //  p4 leslie.
-                    lfo += incLfo; if (lfo >= 1.0) lfo -= 1.0;
-                    //  EL LESLIE GIRA, o sea que los dos lados no lo ven a la
-                    //  vez. 0.15 de vuelta entre canales y no 0.5: media vuelta
-                    //  es CONTRAFASE, y en cuanto alguien escucha en mono el
-                    //  vibrato se cancela solo. 0.15 se oye girar y sobrevive a
-                    //  la suma.
-                    const double gira = lfo + ((canal == 1) ? 0.075 : -0.075);
-                    const double vib = 1.0 + (double) P.p4 * 0.004
-                                             * std::sin (juce::MathConstants<double>::twoPi * gira);
-                    static const int mult[8] = { 1, 2, 3, 4, 6, 8, 12, 16 };
-                    float suma = 0.0f;
-                    for (int k = 0; k < 8; ++k)
-                    {
-                        const double fk = hz * (double) mult[k] * vib;
-                        if (fk >= nyq) continue;
-                        arm[k] += fk / fs; if (arm[k] >= 1.0) arm[k] -= 1.0;
-                        const float par = (mult[k] % 2 == 0) ? (1.0f - P.p2) : P.p2;
-                        //  Y la capa fuerte tira de las barras de arriba, que
-                        //  es lo que hace un organista al empujar: con la
-                        //  inclinacion fija las dos capas median x1.40 de
-                        //  centroide solo por el filtro, y el organo es aditivo.
-                        const float incl = -1.0f + (P.p1 * 0.9f) * (0.45f + 0.55f * capaMix);
-                        const float a = std::pow ((float) (k + 1), incl) * (0.55f + par);
-                        float g = a;
-                        if (k == 2) g *= 1.0f + P.p3 * 6.0f * env (te, 0.09f) * fuerza;
-                        //  Y LAS BARRAS SE REPARTEN 1-3-6-12 contra 2-4-8-16,
-                        //  que es como estan cableadas de verdad las dos mitades
-                        //  de un tirador: no es un reparto inventado, es el que
-                        //  la tabla `mult` ya tenia.
-                        g *= ladoDe (canal, (k % 2 == 0) ? -0.55 : 0.55);
-                        suma += g * (float) std::sin (juce::MathConstants<double>::twoPi * arm[k]);
-                    }
-                    f1.set (juce::jlimit (200.0, nyq, 2200.0 * (double) brillo), 0.7f);
-                    v = limita (0.55f * f1.lp (suma));
-                    break;
-                }
-
-                case fCuerdas:
-                {
-                    //  Siete sierras desafinadas. p1 dispersion en cents, p2
-                    //  vibrato, p3 su velocidad, p4 ruido de arco.
-                    lfo += incLfo; if (lfo >= 1.0) lfo -= 1.0;
-                    const double vib = std::pow (2.0, (double) P.p2 * 0.01
-                                        * std::sin (juce::MathConstants<double>::twoPi * lfo));
-                    float suma = 0.0f;
-                    for (int k = 0; k < 7; ++k)
-                    {
-                        const double det = std::pow (2.0, (double) P.p1 * (double) desigual (k, 7) / 1200.0);
-                        const double ik = inc * det * vib;
-                        arm[k] += ik; if (arm[k] >= 1.0) arm[k] -= 1.0;
-                        //  LOS SIETE ATRILES. Se reparten por `kDesigual`, que es
-                        //  **el mismo vector que ya decide su desafinacion**: el
-                        //  que suena mas arriba se sienta mas a un lado, que es
-                        //  lo que pasa en una cuerda de verdad. Cero osciladores
-                        //  nuevos.
-                        suma += ladoDe (canal, kApertura * (double) kDesigual[k]) * sawBl (arm[k], ik);
-                    }
-                    f1.set (juce::jlimit (200.0, nyq, hz * 9.0 * (double) brillo), 0.6f);
-                    f2.set (juce::jlimit (400.0, nyq, 2600.0), 0.8f);
-                    v = limita (0.22f * f1.lp (suma)
-                                + P.p4 * f2.bpf (rnd()) * (0.15f + 1.10f * capaMix));
-                    break;
-                }
-
-                case fColchon:
-                {
-                    //  Cuatro pulsos con el ancho moviendose. p1 profundidad,
-                    //  p2 velocidad, p3 paso alto, p4 dispersion.
-                    lfo += incLfo; if (lfo >= 1.0) lfo -= 1.0;
-                    //  Y el ancho lo estrecha la capa fuerte: un pulso ancho
-                    //  es casi un seno y uno estrecho tiene todos los armonicos,
-                    //  asi que aqui es donde se oye el toque. Con el ancho fijo
-                    //  las dos capas median x1.03.
-                    //  Y CON SUELO. Un pulso de 0.055 de ancho tiene la
-                    //  quinta parte de la amplitud de uno de 0.27: con la capa
-                    //  fuerte estrechandolo tanto, el propio movimiento del
-                    //  ancho valia 14 dB de la nota. Entre 0.10 y 0.90 el timbre
-                    //  cambia igual y el nivel no se cae.
-                    const double base = 0.5 - 0.22 * (double) capaMix;
-                    const double ancho = juce::jlimit (0.10, 0.90,
-                        base + (double) P.p1 * 0.22 * std::sin (juce::MathConstants<double>::twoPi * lfo));
-                    float suma = 0.0f;
-                    for (int k = 0; k < 4; ++k)
-                    {
-                        const double det = std::pow (2.0, (double) P.p4 * (double) desigual (k, 4) / 1200.0);
-                        const double ik = inc * det;
-                        arm[k] += ik; if (arm[k] >= 1.0) arm[k] -= 1.0;
-                        //  Los cuatro pulsos, repartidos por el mismo vector que
-                        //  los desafina. Ver CUERDAS.
-                        suma += ladoDe (canal, kApertura * (double) kDesigual[k]) * pulsoBl (arm[k], ik, ancho);
-                    }
-                    f1.set (juce::jlimit (200.0, nyq, hz * 7.0 * (double) brillo), 0.5f);
-                    f2.set (juce::jlimit (30.0, 900.0, hz * (double) P.p3 * 2.0 + 40.0), 0.7f);
-                    v = limita (0.26f * f2.hp (f1.lp (suma)));
-                    break;
-                }
-
                 case fPluck:
                 {
                     //  p1 sierra contra cuadrada, p2 caida del filtro, p3
@@ -845,70 +601,6 @@ namespace Sintes
                     const float ef = env (te, juce::jmax (0.01f, P.p2 * ((canal == 1) ? 1.22f : 0.78f)));
                     f1.set (juce::jlimit (60.0, nyq, hz * brillo * (1.0 + 14.0 * (double) ef)), P.p3);
                     v = limita (1.2f * f1.lp (osc));
-                    break;
-                }
-
-                case fCampana:
-                {
-                    //  FM inarmonica mas dos parciales sueltos. p1 razon del
-                    //  modulador, p2 indice, p3 y p4 los dos parciales. Lo que
-                    //  hace campana a una campana es que NADA es multiplo.
-                    phm += inc * (double) P.p1; if (phm >= 1.0) phm -= 1.0;
-                    const double mod = (double) (P.p2 * indice * env (te, P.dec * 0.35f))
-                                     * std::sin (juce::MathConstants<double>::twoPi * phm);
-                    ph  += inc;                    if (ph  >= 1.0) ph  -= 1.0;
-                    ph2 += inc * (double) P.p3;    if (ph2 >= 1.0) ph2 -= 1.0;
-                    ph3 += inc * (double) P.p4;    if (ph3 >= 1.0) ph3 -= 1.0;
-                    v = (float) std::sin (juce::MathConstants<double>::twoPi * ph + mod);
-                    //  Y LOS PARCIALES MANDAN, no acompanan. Una campana no es
-                    //  una nota con adornos: es un monton de parciales que no
-                    //  son multiplos de nada, y el "tono" se lo pone el oido.
-                    //  Con estos al 0.42 y al 0.26 esto era un piano electrico
-                    //  con la caida larga - medido, 2.05 dB contra VINTAGE.
-                    //  El fundamental CENTRADO y los dos parciales a un lado
-                    //  cada uno: una campana suena ancha porque sus parciales
-                    //  salen de sitios distintos del bronce, no porque nadie le
-                    //  meta un retardo.
-                    if (hz * (double) P.p3 < nyq)
-                        v += 0.95f * ladoDe (canal, -0.70) * env (te, P.dec * 0.80f)
-                             * (float) std::sin (juce::MathConstants<double>::twoPi * ph2);
-                    if (hz * (double) P.p4 < nyq)
-                        v += 0.70f * ladoDe (canal, 0.70) * env (te, P.dec * 0.55f)
-                             * (float) std::sin (juce::MathConstants<double>::twoPi * ph3);
-                    //  Y el fundamental se apaga antes que ellos, que es lo que
-                    //  hace que una campana "cante" mas agudo segun decae.
-                    v *= 0.55f + 0.45f * env (te, P.dec * 0.30f);
-                    break;
-                }
-
-                case fMetales:
-                {
-                    //  El filtro SE PASA y vuelve: un metal no abre y se queda,
-                    //  pega un empujon y se asienta. p1 sobrepaso, p2 tiempo,
-                    //  p3 desafinacion, p4 soplo.
-                    const float sub = juce::jmin (1.0f, te / juce::jmax (0.005f, P.p2));
-                    const float over = sub * (1.0f + P.p1 * (1.0f - sub) * 2.4f);
-                    //  PULSO ESTRECHO Y NO UNA PILA DE SIERRAS.
-                    //
-                    //  Con tres sierras esto era CUERDAS con otro filtro, y el
-                    //  banco lo canto: VIOLA contra HORN, 2.35 dB. Un metal es
-                    //  una columna de aire con un labio: pulso estrecho, y el
-                    //  ancho ABRIENDOSE con la envolvente - que es la otra mitad
-                    //  del "empujon" de un metal, ademas del filtro.
-                    const double ancho = juce::jlimit (0.05, 0.48, 0.10 + 0.34 * (double) over);
-                    float suma = 0.0f;
-                    for (int k = 0; k < 3; ++k)
-                    {
-                        const double det = std::pow (2.0, (double) P.p3 * (double) desigual (k, 3) / 1200.0);
-                        const double ik = inc * det;
-                        arm[k] += ik; if (arm[k] >= 1.0) arm[k] -= 1.0;
-                        //  Los tres, repartidos por el vector que los desafina.
-                        suma += ladoDe (canal, kApertura * (double) kDesigual[k]) * pulsoBl (arm[k], ik, ancho);
-                    }
-                    f1.set (juce::jlimit (120.0, nyq, hz * brillo * (1.5 + 7.0 * (double) over)), 1.1f);
-                    f2.set (juce::jlimit (600.0, nyq, 3400.0), 1.0f);
-                    v = limita (0.30f * f1.lp (suma)
-                                + P.p4 * f2.bpf (rnd()) * (0.2f + 1.0f * capaMix));
                     break;
                 }
 
@@ -939,233 +631,6 @@ namespace Sintes
                     break;
                 }
 
-                case fCoro:
-                {
-                    //  Tres formantes sobre un pulso. p1 vocal, p2 aire, p3
-                    //  vibrato, p4 dispersion. Lo que hace voz a una voz no es
-                    //  la forma de onda, son las tres bandas fijas.
-                    lfo += incLfo; if (lfo >= 1.0) lfo -= 1.0;
-                    const double vib = std::pow (2.0, (double) P.p3 * 0.008
-                                        * std::sin (juce::MathConstants<double>::twoPi * lfo));
-                    float suma = 0.0f;
-                    for (int k = 0; k < 3; ++k)
-                    {
-                        const double det = std::pow (2.0, (double) P.p4 * (double) desigual (k, 3) / 1200.0);
-                        const double ik = inc * det * vib;
-                        arm[k] += ik; if (arm[k] >= 1.0) arm[k] -= 1.0;
-                        //  Tres voces, tres sitios. Y el aire ya viene de su
-                        //  propia semilla, que en un coro es la mitad del ancho.
-                        suma += ladoDe (canal, kApertura * (double) kDesigual[k]) * sawBl (arm[k], ik);
-                    }
-                    suma = suma * 0.33f + P.p2 * rnd() * 0.5f * fuerza;
-                    const int vocal = juce::jlimit (0, 4, (int) std::lround ((double) P.p1 * 4.0));
-                    f1.set (juce::jmin (nyq, kVocal[vocal][0] * (double) brillo), 5.0f);
-                    f2.set (juce::jmin (nyq, kVocal[vocal][1] * (double) brillo), 7.0f);
-                    f3.set (juce::jmin (nyq, kVocal[vocal][2] * (double) brillo), 9.0f);
-                    v = limita (1.6f * f1.bpf (suma) + 1.0f * f2.bpf (suma) + 0.55f * f3.bpf (suma));
-                    break;
-                }
-
-                case fGuitarra:
-                {
-                    //  KARPLUS-STRONG: una cuerda de verdad, o sea un retardo
-                    //  realimentado con perdidas. Lo que da el timbre es cuanto
-                    //  se pierde en cada vuelta (p1) y donde se pulso (p2, ya
-                    //  metido en el peine de arriba). p3 cuerpo, p4 ruido.
-                    const float x = cuerda[(size_t) ksPos];
-                    //  Paso bajo del bucle -corte en Hz, ver arriba- y detras el
-                    //  todo paso que afina. El orden importa: el todo paso tiene
-                    //  que ver lo mismo que va a dar la vuelta.
-                    ksPrev += ksLp * (x - ksPrev);
-                    const float apY = ksAp * ksPrev + ksApX - ksAp * ksApY;
-                    ksApX = ksPrev; ksApY = apY;
-                    cuerda[(size_t) ksPos] = apY * ksPerd;
-                    ksPos = (ksPos + 1) % ksLen;
-                    //  UNA SOLA CUERDA, CENTRADA -ver `pua`-, y el CUERPO
-                    //  con su resonancia un 2% distinta a cada lado. Una caja de
-                    //  madera no resuena igual por los dos costados, y eso es
-                    //  ancho de verdad sin tocar la cuerda.
-                    //  Un 12% y no un 2%, y ademas el cuerpo se reparte: con el
-                    //  2% los dieciseis CUERDA PULS median **r = 0.999**. Una
-                    //  caja de madera no resuena igual por los dos costados, y
-                    //  esa es toda la diferencia que hay entre una guitarra con
-                    //  dos micros y una con uno.
-                    f1.set (juce::jlimit (90.0, nyq, (220.0 + 900.0 * (double) P.p3)
-                                                      * ((canal == 1) ? 1.12 : 0.88)), 2.4f);
-                    v = x + P.p3 * ladoDe (canal, -0.5) * f1.bpf (x) * 0.8f;
-                    v += P.p4 * rnd() * env (te, 0.004f) * 0.7f * fuerza;
-                    //  Y EL PASO BAJO DE SALIDA TAMBIEN SE SEPARA, un 10%.
-                    //
-                    //  Con el cuerpo solo -12% y repartido- los dieciseis CUERDA
-                    //  PULS seguian midiendo **r = 0.99**: en la mitad de los
-                    //  presets `p3` vale casi cero, o sea que el cuerpo no pesa y
-                    //  la unica diferencia entre canales se quedaba sin sonar. El
-                    //  filtro de salida lo ve TODO, asi que ahi si se nota.
-                    f2.set (juce::jlimit (400.0, nyq, hz * 12.0 * (double) brillo)
-                              * ((canal == 1) ? 1.18 : 0.82), 0.6f);
-                    v = limita (f2.lp (v) * 1.4f);
-                    break;
-                }
-
-                case fMazo:
-                {
-                    //  Tres parciales inarmonicos con caidas distintas: es lo
-                    //  que separa una marimba de un seno. p1 y p2 las razones,
-                    //  p3 el golpe, p4 el balance.
-                    ph  += inc;                 if (ph  >= 1.0) ph  -= 1.0;
-                    ph2 += inc * (double) P.p1; if (ph2 >= 1.0) ph2 -= 1.0;
-                    ph3 += inc * (double) P.p2; if (ph3 >= 1.0) ph3 -= 1.0;
-                    //  Y LOS DOS INARMONICOS ARRANCAN CON OTRA FASE EN EL
-                    //  CANAL DERECHO, que es lo unico que abre un golpe que es
-                    //  casi un seno.
-                    //
-                    //  El intento anterior fue un TUBO RESONADOR -que una
-                    //  marimba lleva de verdad- y hubo que quitarlo: con el, dos
-                    //  presets de la familia pasaban a ser el mismo sonido -SOFT
-                    //  MAL contra TUNED, **1.12 dB** contra un liston de 1.5-
-                    //  porque un filtro les ponia el mismo color a los dieciseis.
-                    //  La fase no toca el espectro -la distancia entre presets no
-                    //  se mueve ni una centesima- y descorrela igual: en SOFT MAL
-                    //  los inarmonicos valen el 28 % de la amplitud, que es de
-                    //  sobra para bajar de **r = 0.9806** al intervalo.
-                    //
-                    //  Y no es un desafine ni un retardo: las frecuencias son las
-                    //  mismas y el fundamental arranca igual en los dos, asi que
-                    //  la nota sigue sumandose en fase en mono.
-                    if (n == 0 && canal == 1) { ph2 += 0.31; ph3 += 0.62; }
-                    const float fund = (float) std::sin (juce::MathConstants<double>::twoPi * ph);
-                    v = fund;
-                    //  Los dos parciales de arriba los saca la BAQUETA DURA:
-                    //  con ellos fijos las dos capas median centroide x1.00, o
-                    //  sea que el toque solo cambiaba el volumen.
-                    const float par = P.p4 * (0.25f + 1.30f * capaMix);
-                    //  Fundamental centrado, los dos inarmonicos a un lado cada
-                    //  uno. Misma figura que CAMPANAS y por la misma razon.
-                    if (hz * (double) P.p1 < nyq)
-                        v += par * ladoDe (canal, -0.70) * env (te, P.dec * 0.30f)
-                             * (float) std::sin (juce::MathConstants<double>::twoPi * ph2);
-                    if (hz * (double) P.p2 < nyq)
-                        v += par * 0.45f * ladoDe (canal, 0.70) * env (te, P.dec * 0.14f)
-                             * (float) std::sin (juce::MathConstants<double>::twoPi * ph3);
-                    f1.set (juce::jlimit (400.0, nyq, 2800.0 * (double) brillo), 1.4f);
-                    v += P.p3 * ladoDe (canal, 0.80) * f1.bpf (rnd()) * env (te, 0.005f) * 3.0f * (0.2f + 1.1f * capaMix);
-                    break;
-                }
-
-                case fClav:
-                {
-                    //  Pulso MUY estrecho por un paso banda: el clavinet es una
-                    //  cuerda golpeada y captada, o sea casi un impulso con una
-                    //  resonancia encima. p1 ancho, p2 centro, p3 Q, p4 muerte.
-                    ph += inc; if (ph >= 1.0) ph -= 1.0;
-                    const float osc = pulsoBl (ph, inc, juce::jlimit (0.02, 0.45, (double) P.p1));
-                    //  DOS PASTILLAS otra vez, y aqui el numero no es fijo.
-                    //  Y EL SESGO VA DESPUES DEL ACOTADO. Dentro, los dos
-                    //  canales caian en el mismo tope y CLAVES OCT CLV medía
-                    //  **r = 1.0000**: un ancho que el limite se comia.
-                    //  Y EL DESPLAZAMIENTO SE MIDE EN ANCHOS DE BANDA Y NO EN
-                    //  FRECUENCIA, que es la unica forma de que un numero valga
-                    //  para los dieciseis: el ancho de un paso banda es `f/Q`,
-                    //  asi que un 6% fijo mueve medio ancho en CLAV (Q = 2) y
-                    //  siete anchos en RES CLV (Q = 10). Se midio: con el 6%
-                    //  fijo, WAH CLV se caia a **-2.15 dB** en mono y RES CLV a
-                    //  **-3.17**, mientras CLAV seguia corto con el 1.5%.
-                    //  0.20 y no 0.30: con 0.30, RES CLV -Q = 10 sobre un
-                    //  parcial casi puro- se quedaba en **-1.67 dB** en mono.
-                    //  Una resonancia estrecha descorrela con muy poco.
-                    const double sep = juce::jlimit (0.015, 0.08, 0.20 / (double) juce::jmax (0.5f, P.p3));
-                    f1.set (juce::jlimit (150.0, nyq, hz * (double) P.p2 * (double) brillo)
-                              * (1.0 + (canal == 1 ? sep : -sep)), P.p3);
-                    const float ef = env (te, juce::jmax (0.02f, P.dec * 0.5f));
-                    v = limita (1.5f * f1.bpf (osc) * (0.35f + 0.65f * ef));
-                    v += P.p4 * rnd() * env (te, 0.003f) * fuerza;
-                    break;
-                }
-
-                case fFlauta:
-                {
-                    //  Seno con AIRE, que es lo unico que separa una flauta de
-                    //  un seno. p1 cuanto aire, p2 vibrato, p3 cuando entra,
-                    //  p4 segundo armonico.
-                    lfo += incLfo; if (lfo >= 1.0) lfo -= 1.0;
-                    const float entra = juce::jmin (1.0f, juce::jmax (0.0f, te - P.p3) / 0.35f);
-                    const double vib = std::pow (2.0, (double) (P.p2 * entra) * 0.006
-                                        * std::sin (juce::MathConstants<double>::twoPi * lfo));
-                    const double i1 = inc * vib;
-                    ph  += i1;       if (ph  >= 1.0) ph  -= 1.0;
-                    ph2 += i1 * 2.0; if (ph2 >= 1.0) ph2 -= 1.0;
-                    //  EL AIRE ES LA FLAUTA. Con poco, esto es un seno y el
-                    //  banco lo dijo: SUBS DEEP contra PICCOLO, 2.17 dB. Y el
-                    //  soplo fuerte SOBREsopla -sube el segundo armonico- que es
-                    //  lo que hace de verdad un instrumento de viento y lo que
-                    //  separa las dos capas, porque un seno no se filtra.
-                    //  Y EL SOBRESOPLO A UN LADO. El tubo es uno y el
-                    //  fundamental se queda centrado, pero lo que el labio saca
-                    //  de mas no sale del mismo sitio. Sin esto VIENTOS media
-                    //  **r = 0.99** aunque el aire fuera de dos sorteos: el seno
-                    //  se comia la cuenta.
-                    v = (float) std::sin (juce::MathConstants<double>::twoPi * ph)
-                      + (P.p4 + 0.55f * capaMix) * ladoDe (canal, 0.70)
-                            * (float) std::sin (juce::MathConstants<double>::twoPi * ph2);
-                    //  Banda ANCHA y alrededor del tercer armonico: el aire de
-                    //  una flauta no esta en su fundamental, esta arriba.
-                    f1.set (juce::jlimit (300.0, nyq, hz * 3.2 * (double) brillo), 1.1f);
-                    const float soplo = 0.55f + 0.45f * env (te, 0.05f);
-                    v = limita (0.8f * v
-                                + (P.p1 + 0.30f) * f1.bpf (rnd()) * 3.2f * soplo
-                                      * (0.35f + 0.9f * capaMix));
-                    break;
-                }
-
-                case fArpa:
-                {
-                    //  Aditivo pulsado: doce armonicos y cada uno cae MAS
-                    //  rapido que el de abajo, que es lo que hace una cuerda
-                    //  pulsada. p1 la inclinacion de esas caidas, p2 cuantos,
-                    //  p3 inarmonicidad, p4 el ruido del dedo.
-                    //  CUANTOS armonicos, y la capa manda: pulsar fuerte saca
-                    //  parciales que pulsar flojo no saca. Con el numero fijo
-                    //  las dos capas median x1.00.
-                    const int cuantos = juce::jlimit (2, 12,
-                        (int) std::lround ((double) P.p2 * 12.0 * (double) (0.35f + 0.85f * capaMix)));
-                    float suma = 0.0f;
-                    for (int k = 0; k < cuantos; ++k)
-                    {
-                        const double mult = (double) (k + 1)
-                                          * std::sqrt (1.0 + (double) P.p3 * (double) (k * k));
-                        const double fk = hz * mult;
-                        if (fk >= nyq) break;
-                        arm[k] += fk / fs; if (arm[k] >= 1.0) arm[k] -= 1.0;
-                        const float tau = P.dec / (1.0f + P.p1 * (float) k);
-                        //  Y la inclinacion del reparto tambien: pulsar fuerte
-                        //  no solo saca mas parciales, los saca menos apagados.
-                        //  Con 1/k fijo, doce armonicos contra siete median x1.10
-                        //  - los de arriba pesan demasiado poco para notarse.
-                        const float ampK = std::pow ((float) (k + 1), -1.0f + 0.45f * capaMix);
-                        //  EL FUNDAMENTAL CENTRADO Y LOS PARCIALES ABRIENDOSE
-                        //  SEGUN SUBEN, alternando lado. Es lo que hace un arpa
-                        //  de verdad: el tono viene de una cuerda y el brillo de
-                        //  las que vibran por simpatia a los lados.
-                        const double x = (k == 0) ? 0.0
-                            : (((k & 1) != 0) ? 1.0 : -1.0) * juce::jmin (1.0, (double) k / 2.0);
-                        suma += ladoDe (canal, x) * ampK * env (te, tau)
-                                * (float) std::sin (juce::MathConstants<double>::twoPi * arm[k]);
-                    }
-                    f1.set (juce::jlimit (400.0, nyq, 3000.0 * (double) brillo), 1.0f);
-                    v = limita (1.1f * suma + P.p4 * f1.bpf (rnd()) * env (te, 0.004f) * 1.8f * fuerza);
-                    break;
-                }
-
-                // ============================================================
-                //  LAS OCHO NUEVAS. Dos por categoria, y OCHO ALGORITMOS y no
-                //  ocho juegos de numeros: `Sintes.h` ya cuenta que rellenar una
-                //  familia con variantes de un generador que existe es lo que
-                //  paso con los bancos A y B de la fabrica -seis sonidos que
-                //  eran literalmente el mismo- y que la prueba de pares lo caza.
-                //  Cada una de estas ocho hace algo que ninguna de las dieciseis
-                //  de antes hacia, y en el comentario esta escrito QUE.
-                // ============================================================
-
                 case fFm:
                 {
                     //  FM DE TRES OPERADORES EN CADENA, CON REALIMENTACION.
@@ -1180,10 +645,10 @@ namespace Sintes
                     //  realimentacion, que es lo unico que mueve un espectro de
                     //  FM sin tocar el indice.
                     ph4 += inc * (double) P.p3; if (ph4 >= 1.0) ph4 -= 1.0;
-                    const double modB = (double) (P.p2 * indice * 0.55f)
+                    const double modB = (double) indiceFm * 0.55
                                       * std::sin (juce::MathConstants<double>::twoPi * ph4);
                     phm += inc * (double) P.p1; if (phm >= 1.0) phm -= 1.0;
-                    const double modA = (double) (P.p2 * indice)
+                    const double modA = (double) indiceFm
                                       * std::sin (juce::MathConstants<double>::twoPi * phm + modB);
                     ph += inc; if (ph >= 1.0) ph -= 1.0;
                     //  EL ANCHO SALE DE LA PILA Y NO DE UN DESAFINE. Los dos
@@ -1213,13 +678,14 @@ namespace Sintes
                     }
                     const float rea = P.p4 * 0.5f * ((canal == 1) ? 0.94f : 1.0f);
                     const float y = (float) std::sin (juce::MathConstants<double>::twoPi * ph
-                                                      + modA + (double) (rea * fbFm));
+                                                      + modA + (double) (rea * fbCola[(fbPos + 8 - fbTarda) & 7]));
                     //  Y LA REALIMENTACION SE PROMEDIA CON LA ANTERIOR. Sin
                     //  esto, un operador realimentado por encima de ~0.6 entra
                     //  en caos y deja de tener tono; el promedio es el paso bajo
                     //  de un polo que todos los motores de FM le ponen, y lo que
                     //  hace es que el tope de 0.5 sea de verdad un tope.
-                    fbFm = 0.5f * (fbFm + y);
+                    fbFm += fbPolo * (y - fbFm);
+                    fbCola[fbPos] = fbFm; fbPos = (fbPos + 1) & 7;
                     //  Y UN PASO BAJO A LA SALIDA, que no esta por gusto: sin
                     //  el, BRILLO -que es uno de los cuatro mandos comunes a las
                     //  veinticuatro- no tendria nada que mover en esta forma,
@@ -1291,324 +757,12 @@ namespace Sintes
                     break;
                 }
 
-                case fPiano:
-                {
-                    //  PIANO ACUSTICO. p1 inarmonicidad, p2 el desafine de la
-                    //  cuerda gemela en cents, p3 el martillo, p4 la caja.
-                    //
-                    //  POR QUE NO ES ARPAS CON OTROS NUMEROS, que es la pregunta
-                    //  que esta familia tiene que contestar porque las dos son
-                    //  aditivas y pulsadas. Tres cosas, y las tres son del
-                    //  instrumento y no del ajuste:
-                    //   · CADA NOTA SON DOS O TRES CUERDAS, afinadas casi igual.
-                    //     Eso no es un coro: es lo que hace que un piano tenga
-                    //     una caida en dos tiempos y un latido lento encima.
-                    //   · LA CAIDA ES DOBLE. Un parcial de piano se cae rapido
-                    //     y luego se queda -el "aftersound"-, que es exactamente
-                    //     lo que un arpa no hace.
-                    //   · Y LA CAJA, dos resonancias fijas que no se mueven con
-                    //     la nota: un arpa no tiene tabla armonica.
-                    //
-                    //  Los parciales van ESTIRADOS por la rigidez de la cuerda
-                    //  -la misma cuenta que `fArpa`- porque eso si es fisica
-                    //  compartida: una cuerda tensa no da multiplos exactos.
-                    const int cuantos = juce::jlimit (2, 14,
-                        (int) std::lround (11.0 * (double) (0.55f + 0.75f * capaMix)));
-                    //  El desafine de la gemela, EN HERCIOS sobre el fundamental.
-                    const double dHz = hz * (std::pow (2.0, (double) P.p2 / 1200.0) - 1.0);
-                    float suma = 0.0f;
-                    for (int k = 0; k < cuantos; ++k)
-                    {
-                        const double mult = (double) (k + 1)
-                                          * std::sqrt (1.0 + (double) P.p1 * (double) (k * k));
-                        const double fk = hz * mult;
-                        if (fk >= nyq) break;
-                        arm[k] += fk / fs; if (arm[k] >= 1.0) arm[k] -= 1.0;
-                        //  LA GEMELA SIN UN SEGUNDO OSCILADOR, y no es una
-                        //  aproximacion: cos(a) + cos(b) ES 2 cos((a+b)/2)
-                        //  cos((a-b)/2), o sea que multiplicar un parcial por un
-                        //  coseno lento da EXACTAMENTE los dos parciales
-                        //  separados. Doce osciladores mas por nota habrian sido
-                        //  el doble de tiempo de sintesis para escribir la misma
-                        //  igualdad.
-                        const float bat = (float) std::cos (
-                            juce::MathConstants<double>::pi * dHz * mult * (double) te);
-                        //  LA CAIDA DOBLE, que es la firma del piano.
-                        const float tau = P.dec / (1.0f + 0.85f * (float) k);
-                        const float dob = 0.72f * env (te, tau) + 0.28f * env (te, tau * 4.5f);
-                        //  Y el reparto de los parciales lo mueve la capa, como
-                        //  en ARPAS: golpear fuerte saca parciales que golpear
-                        //  flojo no saca.
-                        const float ampK = std::pow ((float) (k + 1), -1.25f + 0.55f * capaMix);
-                        const double x = (k == 0) ? 0.0
-                            : (((k & 1) != 0) ? 1.0 : -1.0) * juce::jmin (1.0, (double) k / 3.0);
-                        suma += ladoDe (canal, x * 0.6) * ampK * dob * bat
-                                * (float) std::sin (juce::MathConstants<double>::twoPi * arm[k]);
-                    }
-                    //  LA TABLA ARMONICA: dos resonancias en HERCIOS FIJOS y no
-                    //  en multiplos de la nota. Una caja de madera resuena donde
-                    //  resuena toque uno lo que toque, y eso es lo que hace que
-                    //  las notas graves y las agudas de un piano suenen al mismo
-                    //  instrumento.
-                    f1.set (juce::jlimit (90.0,  nyq,  190.0 * (double) brillo), 1.6f);
-                    f2.set (juce::jlimit (300.0, nyq, 1350.0 * (double) brillo), 1.1f);
-                    f3.set (juce::jlimit (500.0, nyq, 2600.0 * (double) brillo), 1.3f);
-                    v = limita (1.15f * suma
-                                + P.p4 * (0.9f * f1.bpf (suma) + 0.6f * f2.bpf (suma))
-                                + P.p3 * f3.bpf (rnd()) * env (te, 0.008f) * 2.2f
-                                       * (0.25f + 1.1f * capaMix));
-                    break;
-                }
 
-                case fAcordeon:
-                {
-                    //  LENGUETA LIBRE. p1 el musette en cents, p2 el ancho del
-                    //  pulso, p3 cuanto pega la lengueta, p4 el fuelle.
-                    //
-                    //  Tres lenguetas y no una: un acordeon de verdad lleva dos
-                    //  o tres por nota, deliberadamente desafinadas, y ESE
-                    //  latido es el instrumento. Sin el, esto seria un organo.
-                    //
-                    //  Y LO QUE LO SEPARA DE COLCHONES -que tambien son pulsos
-                    //  desafinados- no es el ajuste: alli el ancho lo mueve un
-                    //  LFO y el sonido es un filtro pasa bajo; aqui el ancho no
-                    //  se mueve y el timbre lo pone un TOPE -la lengueta que
-                    //  choca- mas una resonancia fija. Un tope no es un filtro:
-                    //  crea armonicos en vez de quitarlos, y por eso una
-                    //  lengueta suena aspera con la nota quieta.
-                    const double anchoL = juce::jlimit (0.06, 0.45, (double) P.p2);
-                    float suma = 0.0f;
-                    for (int k = 0; k < 3; ++k)
-                    {
-                        const double det = std::pow (2.0, (double) P.p1 * (double) desigual (k, 3) / 1200.0);
-                        const double ik = inc * det;
-                        arm[k] += ik; if (arm[k] >= 1.0) arm[k] -= 1.0;
-                        //  Las tres, repartidas por el mismo vector que las
-                        //  desafina. Ver CUERDAS: cero osciladores nuevos.
-                        //  DOS QUINTOS DE APERTURA Y NO LA ENTERA. Con la de CUERDAS
-                        //  -que son siete y estas son tres- DRY se caia **-2.35
-                        //  dB** al sumarse en mono: tres piezas repartidas a lo
-                        //  ancho dejan cada lado casi solo con una.
-                        suma += ladoDe (canal, 0.42 * kApertura * (double) kDesigual[k])
-                                * pulsoBl (arm[k], ik, anchoL);
-                    }
-                    //  EL TOPE. Con la capa metida dentro, porque apretar el
-                    //  fuelle es exactamente esto: la lengueta llega mas lejos y
-                    //  choca mas.
-                    const float lengueta = soft (0.45f * suma * (1.0f + P.p3 * 3.2f * (0.4f + 0.9f * capaMix)));
-                    //  Y LA CAJA DE LA LENGUETA, en Hercios fijos como la tabla
-                    //  de un piano y por lo mismo.
-                    //  Y LA CAJA DE LA LENGUETA RESUENA UN 12 % DISTINTA A CADA
-                    //  LADO, que es lo que le faltaba a CLARIN: con el musette a
-                    //  cero las tres lenguetas son la misma onda y el reparto no
-                    //  tiene nada que repartir -**r = 0.9818**-. Una caja de
-                    //  madera no resuena igual por los dos costados; misma figura
-                    //  que el cuerpo de CUERDA PULS.
-                    f1.set (juce::jlimit (300.0, nyq, 1250.0 * (double) brillo
-                                                        * ((canal == 1) ? 1.12 : 0.88)), 1.9f);
-                    f2.set (juce::jlimit (800.0, nyq, 2900.0), 1.2f);
-                    v = limita (0.85f * lengueta + 0.55f * f1.bpf (lengueta)
-                                + P.p4 * f2.bpf (rnd()) * (0.25f + 1.0f * capaMix) * 1.6f);
+                //  Las demas formas son grabaciones y no pasan por aqui: ver `Grabados`.
+                case fEp:     case fOrgano:   case fCuerdas: case fColchon:  case fCampana: case fMetales:
+                case fCoro:   case fGuitarra: case fMazo:    case fClav:     case fFlauta:  case fArpa:
+                case fPiano:  case fAcordeon: case fSitar:   case fCello:    case fCana:    case fTubo:
                     break;
-                }
-
-                case fSitar:
-                {
-                    //  EL PUENTE PLANO. p1 el zumbido, p2 la caida del filtro,
-                    //  p3 las simpaticas, p4 el dron.
-                    //
-                    //  Un sitar no suena asi por el filtro: suena asi porque el
-                    //  puente es ANCHO Y PLANO y la cuerda rebota contra el en
-                    //  cada vuelta. Eso es un PLEGADO -la onda se dobla sobre si
-                    //  misma cuando se pasa- y no hay filtro que lo imite,
-                    //  porque un filtro solo puede quitar armonicos y esto los
-                    //  crea. Es la unica de las veinticuatro con un plegador.
-                    //
-                    //  Y detras van las SIMPATICAS, que en un sitar son once o
-                    //  trece cuerdas que nadie toca y que suenan solas: dos
-                    //  parciales de caida larga en quinta y octava, uno a cada
-                    //  lado, mas el dron una octava abajo. Eso es lo que hace que
-                    //  una sola nota suene a instrumento entero.
-                    ph  += inc;       if (ph  >= 1.0) ph  -= 1.0;
-                    ph2 += inc * 1.5; if (ph2 >= 1.0) ph2 -= 1.0;
-                    ph3 += inc * 2.0; if (ph3 >= 1.0) ph3 -= 1.0;
-                    ph4 += inc * 0.5; if (ph4 >= 1.0) ph4 -= 1.0;
-                    const float ef = env (te, juce::jmax (0.02f, P.p2));
-                    //  El plegado, y su fuerza la manda la capa: pulsar fuerte
-                    //  hace que la cuerda llegue al puente y pulsar flojo no.
-                    //  Y EL PLEGADO PEGA UN 7 % DISTINTO A CADA LADO. Es lo
-                    //  unico que MUTED tiene -sin simpaticas y sin dron media
-                    //  **r = 0.9997**, o sea un solo canal- y ademas es lo que
-                    //  mas rinde: un plegador es no lineal, asi que un 7 % de
-                    //  entrada cambia CUANTOS armonicos salen, no cuanto suenan.
-                    //  Y por eso es 7 y no 10: con el 10, JAWARI y BUZZ S -los
-                    //  dos de mas zumbido- se pasaban al otro lado y se caian
-                    //  **-1.76 dB** en mono. El intervalo es estrecho porque la
-                    //  pieza es no lineal.
-                    const float pega = (1.0f + P.p1 * 5.0f * (0.35f + 0.9f * capaMix))
-                                       * ((canal == 1) ? 1.07f : 0.93f);
-                    const float z = (float) std::sin (juce::MathConstants<double>::halfPi
-                                                      * (double) (pega * sawBl (ph, inc)));
-                    //  Y detras el pasa bajo que se cierra, que es lo que hace
-                    //  que el zumbido dure menos que la nota.
-                    f1.set (juce::jlimit (200.0, nyq, hz * (double) brillo * (2.0 + 16.0 * (double) ef))
-                              * ((canal == 1) ? 1.12 : 0.88), 1.0f);
-                    const float sim = P.p3
-                        * (0.55f * ladoDe (canal, -0.75) * env (te, P.dec * 1.4f)
-                                 * (float) std::sin (juce::MathConstants<double>::twoPi * ph2)
-                         + 0.40f * ladoDe (canal,  0.75) * env (te, P.dec * 1.1f)
-                                 * (float) std::sin (juce::MathConstants<double>::twoPi * ph3));
-                    //  El dron CENTRADO: es lo mas grave que hay aqui y lo grave
-                    //  no se abre. Ver `monoDeVerdad`.
-                    const float dron = P.p4 * 0.45f * env (te, P.dec * 2.0f)
-                                     * (float) std::sin (juce::MathConstants<double>::twoPi * ph4);
-                    v = limita (1.1f * f1.lp (z) + sim + dron);
-                    break;
-                }
-
-                case fCello:
-                {
-                    //  ARCO SOLO. p1 la presion del arco, p2 el cuerpo, p3 el
-                    //  vibrato, p4 la crin.
-                    //
-                    //  CUERDAS son siete atriles desafinados: un conjunto. Esto
-                    //  es UNA cuerda, y lo que la hace sonar a instrumento y no
-                    //  a sierra filtrada son dos resonancias del cajon en
-                    //  Hercios fijos -las de un violonchelo de verdad, sobre los
-                    //  220 y los 600- mas la crin, que en un arco es la mitad
-                    //  del sonido y en un conjunto no se oye porque se promedia.
-                    //
-                    //  Y ese cajon es tambien el ancho: una caja de madera no
-                    //  resuena igual por los dos costados. Es la misma figura que
-                    //  el cuerpo de CUERDA PULS y por la misma razon -un solo
-                    //  oscilador no se puede repartir-.
-                    lfo += incLfo; if (lfo >= 1.0) lfo -= 1.0;
-                    const double vib = std::pow (2.0, (double) P.p3 * 0.009
-                                        * std::sin (juce::MathConstants<double>::twoPi * lfo));
-                    const double i1 = inc * vib;
-                    ph += i1; if (ph >= 1.0) ph -= 1.0;
-                    //  LA PRESION DEL ARCO NO ES VOLUMEN: aprieta la onda contra
-                    //  el tope, o sea que le mete diente. Un arco flojo da casi
-                    //  un seno y uno fuerte raspa, y eso no es un filtro.
-                    const float diente = soft (sawBl (ph, i1) * (0.8f + P.p1 * 2.4f)) * 0.8f;
-                    const double lado = (canal == 1) ? 1.10 : 0.90;
-                    f1.set (juce::jlimit (90.0,  nyq, 220.0 * (double) P.p2 * lado), 2.2f);
-                    //  UNA resonancia de cajon y no dos, y el segundo filtro se
-                    //  gasta en el paso bajo de BRILLO: con los dos formantes,
-                    //  el unico mando comun que quedaba vivo era el ruido del
-                    //  arco, o sea que BRILLO movia el 10 % del sonido.
-                    f2.set (juce::jlimit (300.0, nyq, hz * 7.0 * (double) brillo + 900.0), 0.8f);
-                    f3.set (juce::jlimit (800.0, nyq, hz * 6.0 * (double) brillo + 1800.0), 1.2f);
-                    v = limita (f2.lp (0.55f * diente + 0.95f * f1.bpf (diente))
-                                + P.p4 * f3.bpf (rnd()) * (0.25f + 1.2f * capaMix) * 2.0f);
-                    break;
-                }
-
-                case fCana:
-                {
-                    //  DOBLE LENGUETA Y TUBO TAPADO. p1 el cierre de la caña,
-                    //  p2 el aliento, p3 cuanto tapa el tubo, p4 la lengueta.
-                    //
-                    //  Lo que separa esto de VIENTOS y de METALES no es el
-                    //  ajuste: VIENTOS es un seno con aire -un tubo abierto, sin
-                    //  caña- y METALES es un pulso con el filtro pegando un
-                    //  empujon. Aqui el timbre lo pone la GEOMETRIA: el peine de
-                    //  medio periodo de arriba borra los armonicos pares, que es
-                    //  literalmente lo que hace un tubo cerrado por un extremo, y
-                    //  eso ningun filtro lo puede fingir porque no es una banda:
-                    //  son uno si, uno no, hasta arriba.
-                    ph += inc; if (ph >= 1.0) ph -= 1.0;
-                    //  La caña abre y cierra: cuanto mas cerrada, mas estrecho el
-                    //  pulso y mas armonicos hay que tapar.
-                    float pulso = pulsoBl (ph, inc, juce::jlimit (0.06, 0.45, (double) P.p1));
-                    //  Y la lengueta CHOCA, que es un tope y no un filtro. Con
-                    //  la capa dentro: soplar fuerte la cierra del todo.
-                    pulso = soft (pulso * (1.0f + P.p4 * 3.0f * (0.4f + 0.9f * capaMix)));
-                    const float viejo = cuerda[(size_t) ksPos];
-                    cuerda[(size_t) ksPos] = pulso;
-                    ksPos = (ksPos + 1) % ksLen;
-                    //  UN 6 % DE PROFUNDIDAD DE DIFERENCIA ENTRE CANALES. El
-                    //  peine es la unica pieza que esta forma tiene y no se puede
-                    //  repartir -es una sola columna de aire-, asi que el ancho
-                    //  sale de que tape un poco distinto a cada lado. No es un
-                    //  retardo: las dos senales son la misma en el tiempo.
-                    //  UN 15 % Y NO UN 6 %: con el 6, TIGHT -poco aliento y el
-                    //  peine a medio tapar- media **r = 0.9962**. Lo que el
-                    //  peine tapa es armonicos enteros, asi que para que se note
-                    //  tiene que tapar bastante mas a un lado que al otro.
-                    const float prof = juce::jlimit (0.0f, 0.97f,
-                                            P.p3 * ((canal == 1) ? 1.15f : 0.85f));
-                    const float tubo = pulso - prof * viejo;
-                    //  Y EL PASO BAJO DE SALIDA TAMBIEN SE SEPARA, un 10 %: lo
-                    //  ve TODO, que es lo que ya hizo falta en CUERDA PULS
-                    //  cuando el cuerpo solo no llegaba.
-                    f1.set ((juce::jlimit (200.0, nyq, hz * 4.0 * (double) brillo + 300.0))
-                              * ((canal == 1) ? 1.10 : 0.90), 0.9f);
-                    f2.set (juce::jlimit (600.0, nyq, 2200.0), 1.4f);
-                    //  El aliento entra con el ataque y se queda: una caña sopla
-                    //  todo el rato, no solo al principio.
-                    v = limita (0.75f * f1.lp (tubo)
-                                + P.p2 * f2.bpf (rnd()) * (0.30f + 1.1f * capaMix)
-                                       * (0.70f + 0.30f * env (te, 0.02f)) * 2.4f);
-                    break;
-                }
-
-                case fTubo:
-                {
-                    //  FLAUTADO TAPADO DE ORGANO. p1 la mezcla, p2 el chiff,
-                    //  p3 el viento, p4 la quinta.
-                    //
-                    //  ORGANOS son ocho barras en 1 2 3 4 6 8 12 16, o sea que
-                    //  los PARES mandan, y llevan leslie. Esto es un tubo TAPADO:
-                    //  solo impares -1 3 5 7 9 11-, que es la razon de que un
-                    //  bordon suene hueco y un principal no. Y no lleva leslie
-                    //  sino CHIFF -el golpe de aire del primer instante, que es
-                    //  como se reconoce un organo de tubos de uno electronico- y
-                    //  un viento que tiembla por debajo del hercio.
-                    lfo += incLfo; if (lfo >= 1.0) lfo -= 1.0;
-                    //  El viento no es constante y por eso un organo respira.
-                    //  1.5 por mil: mas seria un vibrato, y un fuelle no vibra.
-                    const double viento = 1.0 + (double) P.p3 * 0.0015
-                                        * std::sin (juce::MathConstants<double>::twoPi * lfo);
-                    //  CUANTOS REGISTROS, y la capa manda: abrir mas registros es
-                    //  literalmente lo que hace un organista para tocar fuerte.
-                    //  Con el numero fijo las tres capas medirian el mismo
-                    //  centroide, que es el fallo que ya cazo la prueba en ARPAS.
-                    //  Y BRILLO ABRE REGISTROS en vez de mover un corte, que es
-                    //  lo que un organista hace de verdad para sonar mas claro.
-                    //  `brillo` ya lleva la capa multiplicada dentro, asi que la
-                    //  capa fuerte saca registros por si sola.
-                    const int ranks = juce::jlimit (2, 6,
-                        (int) std::lround (1.5 + (double) P.p1 * 3.5 * (double) brillo));
-                    float suma = 0.0f;
-                    for (int k = 0; k < ranks; ++k)
-                    {
-                        const double mult = (double) (2 * k + 1);
-                        const double fk = hz * mult * viento;
-                        if (fk >= nyq) break;
-                        arm[k] += fk / fs; if (arm[k] >= 1.0) arm[k] -= 1.0;
-                        const float ampK = std::pow ((float) (2 * k + 1), -1.1f + 0.4f * capaMix);
-                        //  Cada registro sale de un tubo distinto, o sea de un
-                        //  sitio distinto del mueble. El fundamental centrado.
-                        const double x = (k == 0) ? 0.0 : (((k & 1) != 0) ? 0.8 : -0.8);
-                        suma += ladoDe (canal, x) * ampK
-                                * (float) std::sin (juce::MathConstants<double>::twoPi * arm[k]);
-                    }
-                    //  Y EL NAZARDO, que es la quinta de la octava de arriba y el
-                    //  registro que le da a un organo el color que no tiene
-                    //  ningun otro instrumento. Templada -2.9966 y no 3- porque
-                    //  un tubo se afina a mano y contra los demas.
-                    ph2 += inc * 2.9966 * viento; if (ph2 >= 1.0) ph2 -= 1.0;
-                    suma += P.p4 * 0.5f * ladoDe (canal, -0.45)
-                            * (float) std::sin (juce::MathConstants<double>::twoPi * ph2);
-                    f1.set (juce::jlimit (800.0, nyq, hz * 6.0 * (double) brillo + 1500.0), 1.2f);
-                    f2.set (juce::jlimit (400.0, nyq, 1800.0), 0.8f);
-                    v = limita (0.85f * suma
-                                + P.p2 * f1.bpf (rnd()) * env (te, 0.02f) * 3.0f
-                                       * (0.3f + 1.0f * capaMix)
-                                + P.p3 * f2.bpf (rnd()) * 0.5f);
-                    break;
-                }
             }
 
             //  La forma ya trae su propia caida cuando no sostiene (arm/env
@@ -1821,6 +975,9 @@ namespace Sintes
         const auto& F = kTabla[fi];
         const Preset P = acota (fi, receta);
 
+        //  LOS QUE SALEN DE UNA GRABACION SE ACABAN EN OTRO SITIO. Ver Grabados.h.
+        if (Grabados::grabada (fi, pi)) return Grabados::compone (fi, pi, P, g);
+
         //  CUANTO DURA UNA ZONA.
         //
         //  Lo que sostiene se rinde ataque + bucle + una cola que se cruza
@@ -1830,25 +987,11 @@ namespace Sintes
         //  mientras el pad exista.
         const int pre  = F.sostiene ? (int) (kRate * juce::jlimit (0.06f, 0.70f, P.atk + 0.10f)) : 0;
 
-        //  EL FUNDIDO CRUZADO, Y NO ES UNO SOLO.
-        //
-        //  Cuarenta y cinco milisegundos LINEALES siguen siendo lo correcto para
-        //  las cinco familias sin conjunto desafinado: con el cuerpo periodico
-        //  el fundido es solo un seguro, y su material a los dos lados esta
-        //  correlacionado -es la misma muestra-, que es el argumento ya escrito
-        //  en `Sintes.h`.
-        //
-        //  Pero CUERDAS, COLCHONES, METALES y COROS llevan conjuntos de tres a
-        //  siete osciladores desafinados entre si, y a **un segundo** de
-        //  distancia un conjunto desafinado YA NO ESTA CORRELACIONADO consigo
-        //  mismo: el fundido lineal le mete un hoyo en mitad de la costura. Esos
-        //  cuatro llevan **150 ms en raiz-coseno** -potencia constante-, y los
-        //  150 no son redondos: son **4.9 periodos de la raiz mas grave** (32.7
-        //  Hz, 30.6 ms), o sea que hasta el bajo tiene ciclos enteros dentro del
-        //  fundido.
-        const bool conjunto = (F.forma == fCuerdas || F.forma == fColchon
-                            || F.forma == fMetales || F.forma == fCoro);
-        const int cruce = F.sostiene ? (int) (kRate * (conjunto ? 0.150 : 0.045)) : 0;
+        //  EL FUNDIDO CRUZADO. Cuarenta y cinco milisegundos LINEALES: con el
+        //  cuerpo periodico el fundido es solo un seguro, y su material a los
+        //  dos lados esta correlacionado -es la misma muestra-, que es el
+        //  argumento ya escrito en `Sintes.h`.
+        const int cruce = F.sostiene ? (int) (kRate * 0.045) : 0;
 
         //  EL LARGO ES DE CADA RAIZ, no de todas. El bucle mide un numero
         //  entero de ciclos y un ciclo dura lo que dura, asi que la zona de
@@ -1869,7 +1012,7 @@ namespace Sintes
             //  un ritmo y pasa a ser una textura. Cuesta memoria -ver la cuenta
             //  en la cabecera- y esa era la decision a tomar.
             cuerpoDe[r] = F.sostiene
-                ? largoBucle (hz, lfoHzDe (F.forma, P), cuerpoSeg, &lfoDe[r])
+                ? largoBucle (hz, lfoHzDe (F.forma), cuerpoSeg, &lfoDe[r])
                 : (int) (kRate * juce::jlimit (0.25f, 1.80f, P.atk + P.dec * 2.2f + P.rel));
             zonaDe[r] = pre + cuerpoDe[r];
             total += (zonaDe[r] + kGuardas) * kCapas;
@@ -1972,16 +1115,7 @@ namespace Sintes
                         //  Los dos canales con LA MISMA curva: dos curvas
                         //  distintas serian un panoramico moviendose en cada
                         //  vuelta del bucle.
-                        const float x = (float) i / (float) cruce;
-                        //  LINEAL cuando el material de los dos lados esta
-                        //  correlacionado, RAIZ-COSENO cuando no. Ver el porque
-                        //  de `conjunto` arriba: a un segundo de distancia siete
-                        //  sierras desafinadas ya no se parecen a si mismas, y el
-                        //  lineal -que suma amplitudes- les mete un hoyo en mitad
-                        //  de la costura. El de potencia constante suma ENERGIAS,
-                        //  que es lo que hay que sumar cuando no hay fase comun.
-                        const float a = conjunto ? std::sin (0.5f * juce::MathConstants<float>::pi * x) : x;
-                        const float b = conjunto ? std::cos (0.5f * juce::MathConstants<float>::pi * x) : (1.0f - x);
+                        const float a = (float) i / (float) cruce, b = 1.0f - a;
                         tmpL[(size_t) (pre + i)] = tmpL[(size_t) (pre + i)] * a
                                                  + tmpL[(size_t) (zonaLen + i)] * b;
                         if (est)
@@ -2450,15 +1584,14 @@ namespace Sintes
     {
         const int fi = juce::jlimit (0, kFamilias - 1, familia);
         const int ri = juce::jlimit (0, kRaices   - 1, raiz);
-        juce::ignoreUnused (preset);
+        juce::ignoreUnused (preset, receta);
         const auto& F = kTabla[fi];
-        const Preset P = acota (fi, receta);
 
         if (! F.sostiene) { if (lfoHz) *lfoHz = -1.0; if (bucleSeg) *bucleSeg = 0.0; return; }
 
         const double hz = kHzRaiz * std::pow (2.0, (double) kRaiz[ri] / 12.0);
         double lfo = 0.0;
-        const int cuerpo = largoBucle (hz, lfoHzDe (F.forma, P),
+        const int cuerpo = largoBucle (hz, lfoHzDe (F.forma),
                                        juce::jlimit (0.30, 2.00, cuerpoSeg), &lfo);
         if (lfoHz)    *lfoHz = lfo;
         if (bucleSeg) *bucleSeg = (double) cuerpo / kRate;

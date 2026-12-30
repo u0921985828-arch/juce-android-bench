@@ -666,7 +666,7 @@ void AudioEngine::triggerPad (int slot, int extraSemis, float vel, float from01,
                        : -1;
 
         //  `from01` si se ignora: audicionar desde un punto de la onda es de
-        //  una muestra, y la onda de un instrumento son diez zonas pegadas.
+        //  una muestra, y la onda de un instrumento son varias zonas pegadas.
         from01 = -1.0f;
     }
 

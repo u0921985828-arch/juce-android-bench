@@ -162,7 +162,7 @@ namespace
         //  LAS VEINTICUATRO FAMILIAS DE Sintes.h. Son nombres COMUNES -una familia
         //  de instrumentos, no un modelo- asi que se traducen, igual que se
         //  traducen ACUSTICA, MAQUINA, TEXTURA y TONOS. Lo que no se traduce es
-        //  el nombre de cada preset: "RHODES" o "SAW BS" son nombres propios de
+        //  el nombre de cada preset: "TINE" o "SAW BS" son nombres propios de
         //  un sonido, y ademas serian 384 filas.
         { "BAJOS",       "",  "BASSES",     "贝斯",   "باس" },
         { "SUBS",        "",  "SUB BASS",   "超低音", "سب باس" },
@@ -510,10 +510,10 @@ namespace
         //  distinto de «RECORTE», que es como este fichero llama al TROZO que
         //  las asas marcan: la tapa hace, el nombre describe.
         { "RECORTAR",       "",         "CROP",       "裁剪",       "اقتصاص" },
-        { "Un instrumento son diez zonas: no se puede recortar", "",
-          "An instrument is ten zones: it cannot be cropped",
-          "乐器由十个音区组成：无法裁剪",
-          "الآلة عشر مناطق: لا يمكن اقتصاصها" },
+        { "Un instrumento son varias zonas: no se puede recortar", "",
+          "An instrument is several zones: it cannot be cropped",
+          "乐器由多个音区组成：无法裁剪",
+          "الآلة عدة مناطق: لا يمكن اقتصاصها" },
         { "El recorte es la muestra entera: no hay nada que tirar", "",
           "The trim is the whole sample: there is nothing to drop",
           "裁剪范围就是整个样本：没有可丢弃的部分",
@@ -1441,6 +1441,7 @@ namespace
     { "MODULA|ins",          "",           "MOD",          "调制",          "تعديل" },
     { "MUERTE|ins",          "",           "MUTE",         "制音",          "كتم" },
     { "MUSETTE|ins",           "",           "MUSETTE",      "颤音",           "موزيت" },
+    { "OCTAVA|ins",          "",           "OCTAVE",       "八度",          "أوكتاف" },
     { "PARCIAL 1|ins",       "",           "PART 1",       "分音 1",        "جزئي 1" },
     { "PARCIAL 2|ins",       "",           "PART 2",       "分音 2",        "جزئي 2" },
     { "PASO ALTO|ins",       "",           "HI PASS",      "高通",          "تمرير عال" },
@@ -1458,6 +1459,7 @@ namespace
     { "REALIMENTA|ins",        "",           "FEEDBACK",     "反馈",           "تغذية" },
     { "RESO|ins",            "",           "RESO",         "共振",          "رنين" },
     { "RUIDO|ins",           "",           "NOISE",        "噪声",          "ضجيج" },
+    { "SALA|ins",            "",           "ROOM",         "房间",          "غرفة" },
     { "SATURA|ins",          "",           "DRIVE",        "驱动",          "إشباع" },
     { "SENS|ins",            "",           "SENS",         "力度灵敏",        "حساسية" },
     { "SIMPATICAS|ins",        "SIMPÁTICAS",           "SYMPATH",      "共鸣弦",          "متعاطفة" },
@@ -2307,6 +2309,14 @@ namespace
         { "MAQUINA",        "MÁQUINA",         "MACHINE",    "机器",       "آلة" },
         { "TEXTURA",        "",         "TEXTURE",    "质感",       "نسيج" },
         { "TONOS",          "",         "TONES",      "音调",       "نغمات" },
+        { "TRAP",           "",         "TRAP",       "陷阱",       "تراب" },
+        { "HOUSE",          "",         "HOUSE",      "浩室",       "هاوس" },
+        { "TECHNO",         "",         "TECHNO",     "铁克诺",     "تكنو" },
+        { "LOFI",           "LO-FI",    "LO-FI",      "低保真",     "لوفاي" },
+        { "BOOM BAP",       "",         "BOOM BAP",   "东岸嘻哈",   "بوم باب" },
+        { "DRUM AND BASS",  "DRUM & BASS", "DRUM & BASS", "鼓打贝斯", "درام آند بيس" },
+        { "DEMBOW",         "",         "DEMBOW",     "雷鬼顿",     "ديمبو" },
+        { "MUNDO",          "",         "WORLD",      "世界",       "عالمي" },
         { "CARGAR EN PAD %1", "",       "LOAD INTO PAD %1", "载入音垫 %1", "تحميل في باد %1" },
         { "Muestra para el pad %1", "", "Sample for pad %1",
                                         "音垫 %1 的采样",

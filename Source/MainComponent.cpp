@@ -1970,7 +1970,7 @@ void MainComponent::cableaVst()
         //  FAMILIA, y en el constructor no hay pad elegido. Aqui solo se
         //  construyen y se cablean.
         //
-        //  Y SE RE-SINTETIZA AL SOLTAR, no al mover. Un preset son diez zonas
+        //  Y SE RE-SINTETIZA AL SOLTAR, no al mover. Un preset son varias zonas
         //  y cuesta 77 ms medidos - por valor de arrastre serian 77 ms por
         //  fotograma, o sea un mando que no se puede mover. `onValueChange`
         //  escribe el numero, que es gratis, y quien rinde es `onDragEnd`.
@@ -11786,7 +11786,7 @@ void MainComponent::updateControlsFromPad (int index)
     //  NADA EN EL.
     //
     //  Aqui se apagaban CINCO con este argumento: "un instrumento no tiene un
-    //  trozo, tiene diez zonas". Vale para el BUCLE -lo decide la zona, que es
+    //  trozo, tiene varias zonas". Vale para el BUCLE -lo decide la zona, que es
     //  quien sabe donde acaba su ataque-, para el REVES -leer una zona hacia
     //  atras es leer su cola y el ataque al final- y para CINTA/TONO, que
     //  cambian el largo de una muestra que aqui no es una sino diez.
@@ -12092,12 +12092,12 @@ void MainComponent::recortaPad()
 
     //  Un pad de instrumento son DIEZ zonas pegadas y el recorte es una
     //  fraccion de la zona, no una posicion en el buffer: recortar aqui
-    //  dejaria un buffer que ya no son diez zonas y el instrumento se
+    //  dejaria un buffer que ya no son sus zonas y el instrumento se
     //  convertiria en una muestra afinada. Es la misma razon por la que BUCLE,
     //  REVES y CINTA/TONO estan apagados en esos pads.
     if (src->nZonas > 0)
     {
-        status.setText (T ("Un instrumento son diez zonas: no se puede recortar"),
+        status.setText (T ("Un instrumento son varias zonas: no se puede recortar"),
                         juce::dontSendNotification);
         return;
     }
@@ -12267,7 +12267,9 @@ static void rindeFabrica (int primero, int cuantos, SampleBuffer::Ptr* salida,
 void MainComponent::cargaFabricaEnBanco (int origen, int destino)
 {    const Bitacora::Tarea marca ("fabrica/lanzar");
 
-    origen  = juce::jlimit (0, kNumBanks - 1, origen);
+    //  De los doce que trae la casa y no de los cuatro que tiene la maquina: los
+    //  kits por estilos no son de ningun banco, entran en el que tengas delante.
+    origen  = juce::jlimit (0, Kits::kNumBanks - 1, origen);
     destino = juce::jlimit (0, kNumBanks - 1, destino);
 
     //  UNO CADA VEZ, y el resto en cola. Cuatro bancos a la vez serian
@@ -14794,7 +14796,7 @@ juce::ValueTree MainComponent::captureState() const
         p.setProperty ("fuente",  fuente,                 nullptr);
         //  Y SI ES UN INSTRUMENTO, LA RECETA Y NO EL AUDIO.
         //
-        //  Un instrumento son diez zonas -cinco octavas por dos capas- en un
+        //  Un instrumento son varias zonas -raices por capas- en un
         //  buffer de 2 MB. Escribirlo como WAV lo devolveria SONANDO parecido y
         //  sin ser ya un instrumento: un solo trozo, sin zonas, sin capas, sin
         //  las otras cuatro octavas y con 2 MB en disco por pad. Es exactamente
@@ -23249,7 +23251,7 @@ void MainComponent::eligePreset (int pre)
     {
         pushUndo (T ("PRESETS"));
         //  SE SUELTA LO QUE ESTE SONANDO ANTES DE CAMBIAR LA MUESTRA. Debajo
-        //  del pad se cambia el buffer entero y sus diez zonas, asi que una voz
+        //  del pad se cambia el buffer entero y sus zonas, asi que una voz
         //  viva se quedaria leyendo la ventana de la zona ANTERIOR sobre el
         //  sonido nuevo: recortada contra el buffer, o sea sin reventar, pero
         //  sonando lo que no es.

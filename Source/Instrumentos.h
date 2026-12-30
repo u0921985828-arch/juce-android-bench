@@ -52,9 +52,9 @@
 // ----------------------------------------------------------------------------
 //  LA FABRICA ES EL PRIMER PACK, Y NO SE ESCRIBE EN NINGUN SITIO.
 //
-//  Los cuatro bancos de fabrica son cuatro instrumentos de dieciseis presets:
-//  ya lo eran, solo que no habia donde enseñarlos. Se listan desde
-//  kSonidos y no copiando 64 ficheros a ZATI/Instrumentos, que costaria
+//  Los cuatro bancos con los que abre y los ocho kits por estilos son doce
+//  instrumentos de dieciseis presets. Se listan desde
+//  kSonidos y no copiando 192 ficheros a ZATI/Instrumentos, que costaria
 //  megas de instalacion para decir algo que la app ya sabe.
 //
 //  Y hace falta que este: un menu de contenido que abre VACIO -porque nadie ha
@@ -102,7 +102,7 @@ namespace Instrumentos
     {
         juce::String nombre;
         juce::File   carpeta;             // vacia si es de fabrica
-        int          bancoFabrica = -1;   // 0..3 si es de fabrica, -1 si no
+        int          bancoFabrica = -1;   // 0..11 si es de fabrica, -1 si no
         int          presets      = 0;
 
         //  Y LA TERCERA CLASE, que es la que cambia a donde va esto.
@@ -180,7 +180,7 @@ namespace Instrumentos
 
     namespace detalle
     {
-        //  "03 RHODES" -> "RHODES". Las dos cifras son el ORDEN y no el
+        //  "03 TINE" -> "TINE". Las dos cifras son el ORDEN y no el
         //  nombre; enseñarlas seria enseñar el andamio.
         inline juce::String sinNumero (const juce::String& s)
         {
@@ -209,7 +209,7 @@ namespace Instrumentos
         }
     }
 
-    //  EL PACK DE DENTRO. Cuatro instrumentos, uno por banco, leidos de la
+    //  EL PACK DE DENTRO. Doce instrumentos, uno por banco, leidos de la
     //  tabla de fabrica. Cero bytes de instalacion y cero ficheros que mirar.
     inline Pack fabrica()
     {

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # ============================================================================
-#  LOS SESENTA Y CUATRO SONIDOS DE FABRICA.
+#  LOS SESENTA Y CUATRO SONIDOS DE FABRICA, Y LOS OCHO KITS POR ESTILOS.
 #
 #  Van dentro del binario en Ogg (Source/kit), pero no se miran ahi: lo que se
 #  mide es lo que la app deja escrito en su sesion la primera vez que abre. Eso
@@ -26,15 +26,24 @@
 #  entre ellos. Una medida que no llega a donde vive lo que mide no es una
 #  medida.
 #
+#  Los ocho kits no se cargan solos, asi que no salen en la sesion: la app los
+#  deja en una carpeta con ZATI_KITS, por el mismo `Kits::render` con el que
+#  entran en un banco. Se les pide lo mismo que a los de casa -nivel, techo,
+#  bordes- y que dentro de UN kit no haya dos pads que sean el mismo sonido.
+#  Entre kits no se compara: un bombo de TRAP y uno de HOUSE se parecen porque
+#  los dos son un bombo, y nunca estan a la vez en la rejilla.
+#
 #      python3 Tests/kits.py
 # ============================================================================
 import glob, math, os, shutil, struct, subprocess, sys, wave
+from concurrent.futures import ProcessPoolExecutor
 
 ROOT = os.path.dirname (os.path.dirname (os.path.abspath (__file__)))
 APP  = os.path.join (ROOT, "build", "Zati_artefacts", "Release", "Zati")
 TMP  = os.path.join (ROOT, "build", ".kits-test")
 
 EXPECTED = 64
+ESTILOS  = ("TRAP", "HOUSE", "TECHNO", "LOFI", "BOOM BAP", "DRUM AND BASS", "DEMBOW", "MUNDO")
 
 #  SE MIDE LA SONORIDAD, NO EL PICO. Y esta prueba nacio midiendo el pico, que
 #  es exactamente por que no vio el fallo: los sesenta y cuatro salian a 0.890
@@ -284,6 +293,41 @@ def load (path):
     return out
 
 
+def juzga_estilo (ruta):
+    """Un sonido de un kit por estilos: (fichero, pico, sonoridad, descriptor, lo que falla)."""
+    x, f = load (ruta), os.path.basename (ruta)
+    if not x: return f, 0.0, 0.0, None, ["%s vacio" % f]
+    pico, son, mal = max (abs (v) for v in x), loudness (x), []
+    if pico < MIN_PEAK: mal.append ("%s vacio (pico %.3f)" % (f, pico))
+    if son  < MIN_LOUD: mal.append ("%s no suena (sonoridad %.4f)" % (f, son))
+    if pico > MAX_PEAK: mal.append ("%s sin margen (pico %.3f)" % (f, pico))
+    if abs (x[-1]) > MAX_EDGE:  mal.append ("%s acaba en %.3f: CLICK" % (f, abs (x[-1])))
+    if abs (x[0])  > MAX_START: mal.append ("%s empieza en %.3f: CLICK" % (f, abs (x[0])))
+    return f, pico, son, descriptor (x), mal
+
+
+def estilos():
+    """Los ocho kits que no se cargan solos. Devuelve los fallos."""
+    casa = os.path.join (TMP, "estilos")
+    env = dict (os.environ, HOME=TMP, ZATI_AUDIT="1", ZATI_SIZE="412x915", ZATI_KITS=casa)
+    subprocess.run ([APP], env=env, capture_output=True, timeout=180)
+    rutas = [os.path.join (casa, "kit%03d.wav" % i) for i in range (64, 64 + 16 * len (ESTILOS))]
+    faltan = [os.path.basename (r) for r in rutas if not os.path.exists (r)]
+    if faltan: return ["los kits por estilos no salen: faltan %d (%s...)" % (len (faltan), faltan[0])]
+    with ProcessPoolExecutor() as pool: son = list (pool.map (juzga_estilo, rutas))
+    mal = [m for s in son for m in s[4]]
+    print ("%-22s %d kits de 16" % ("por estilos", len (ESTILOS)))
+    for k, nombre in enumerate (ESTILOS):
+        kit = son[16 * k:16 * k + 16]
+        if any (s[3] is None for s in kit): continue
+        baila = 20.0 * math.log10 (max (s[2] for s in kit) / max (1e-9, min (s[2] for s in kit)))
+        d, a, b = min ((distancia (kit[i][3], kit[j][3]), kit[i][0], kit[j][0]) for i in range (16) for j in range (i + 1, 16))
+        print ("  %-20s baila %.1f dB, pico %.3f, el par mas parecido %.2f dB (%s, %s)" % (nombre, baila, max (s[1] for s in kit), d, a, b))
+        if baila > MAX_LOUD_SPREAD_DB: mal.append ("%s: la sonoridad baila %.1f dB" % (nombre, baila))
+        if d < MIN_PAIR_DB: mal.append ("%s: %s y %s son el mismo sonido (%.2f dB)" % (nombre, a, b, d))
+    return mal
+
+
 def main():
     if not os.path.exists (APP):
         sys.exit ("no hay binario: compila primero (cmake --build build)")
@@ -370,12 +414,13 @@ def main():
         for d, a, b in pares[:5]:
             print ("  %-20s %s  %.2f dB" % (a.replace (".wav", ""), b.replace (".wav", ""), d))
 
+    bad += estilos()
     shutil.rmtree (TMP, ignore_errors=True)
     print()
     if bad:
         for b in bad: print ("FALLA  " + b)
         return 1
-    print ("los %d sonidos de fabrica pasan" % len (rows))
+    print ("los %d sonidos de fabrica y los %d kits por estilos pasan" % (len (rows), len (ESTILOS)))
     return 0
 
 

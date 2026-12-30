@@ -10,7 +10,7 @@ prototipo en WebView y hoy es la aplicación entera: pads, secuenciador,
 mezclador, efectos, proyectos y exportación.
 
 **La referencia completa de la máquina está en [`ZATI.md`](ZATI.md)**: qué es,
-la cara y las veintiuna fichas control por control, los gestos, el motor, los 256
+la cara y las veintiuna fichas control por control, los gestos, el motor, los 384
 instrumentos, la fábrica, los formatos de fichero, el aparato, la compilación y
 el banco. Este fichero es la portada; ése es el manual de la máquina.
 
@@ -27,6 +27,11 @@ El repositorio se compila de dos formas y las dos importan:
   posición del dedo y una reserva común de voces —su tamaño lo decide el
   teléfono, ver `DeviceTier`— con robo por antigüedad. La rejilla muestra un
   banco y el resto sigue sonando.
+- **192 sonidos de fábrica**: los 64 con los que abre y ocho kits por estilos
+  —trap, house, techno, lofi, boom bap, drum and bass, dembow y mundo— con el
+  mismo papel en el mismo pad y todo en la misma nota.
+- **384 instrumentos** en veinticuatro familias, multizona: lo que es de madera,
+  metal o viento sale de grabaciones CC0 y lo que es de oscilador se sintetiza.
 - **Motor**: acumulador de fase fraccionario + interpolación Hermite de 4
   puntos, dos modos de tono — CINTA (varispeed) y TONO (mantiene la duración
   con granos solapados) —, recorte, bucle, reverso, choke, paneo y envolvente.

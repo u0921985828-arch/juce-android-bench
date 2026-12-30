@@ -9,29 +9,34 @@ licencia allí donde se redistribuya el tipo.
 |---|---|---|---|
 | JUCE | 8.0.15 | GPLv3 **o** licencia comercial de JUCE — ver abajo | se compila dentro del binario |
 | Oboe (dentro de JUCE) | 1.10.0 | Apache 2.0 | `LICENSES/Oboe-Apache-2.0.txt` |
-| 64 sonidos de fábrica | — | CC0 1.0 y síntesis propia | `LICENSES/CC0-1.0.txt`, y uno a uno en `Tools/fabrica/PROCEDENCIA.md` |
+| 192 sonidos de fábrica | — | CC0 1.0 y síntesis propia | `LICENSES/CC0-1.0.txt`, y uno a uno en `Tools/fabrica/PROCEDENCIA.md` |
+| 70 tonos de los instrumentos | — | CC0 1.0 y síntesis propia | `LICENSES/CC0-1.0.txt`, y uno a uno en `Tools/instrumentos/PROCEDENCIA.md` |
 | Oswald (Bold, Medium), con cifras del mismo ancho y dos flechas añadidas por `Tools/letra.py` | Google Fonts | SIL OFL 1.1 | `LICENSES/Oswald-OFL.txt` |
 
 ## Audio de fábrica — grabaciones CC0 y síntesis propia
 
-Los 64 sonidos de fábrica van dentro del APK, en `Source/kit/`, como Ogg Vorbis:
-**2 112 911 bytes**. Salen de dos sitios y de ninguno más:
+Los 192 sonidos de fábrica van dentro del APK, en `Source/kit/`, como Ogg Vorbis:
+**4 822 599 bytes**. Y los 70 tonos de los instrumentos, en `Source/inst/`:
+**15 695 369 bytes**. Salen de dos sitios y de ninguno más:
 
 - **grabaciones en dominio público (CC0 1.0)**: la batería, el bajo, las
   guitarras, las cuerdas, los metales, el piano y los efectos. La CC0 no pide
   nada, ni siquiera citar; aun así cada fichero está nombrado con su autor y el
-  sitio de donde se bajó en **`Tools/fabrica/PROCEDENCIA.md`**, sonido a sonido;
+  sitio de donde se bajó en **`Tools/fabrica/PROCEDENCIA.md`** y en
+  **`Tools/instrumentos/PROCEDENCIA.md`**, sonido a sonido;
 - **síntesis propia**: casi todo el banco B, los colchones, los bajos de
-  oscilador, el piano eléctrico y la sala que llevan todos.
+  oscilador, el piano eléctrico, buena parte de TECHNO, quince de los setenta
+  tonos —acordeón, sitar, clave, voces— y la sala que llevan todos.
 
 El texto de la licencia está en `LICENSES/CC0-1.0.txt`. Las recetas que los
-mezclan y acaban están en `Tools/fabrica/`, y `procede.py` escribe la tabla de
+mezclan y acaban están en `Tools/fabrica/` y `Tools/instrumentos/`, y el `procede.py` de cada una escribe la tabla de
 procedencia **mirando qué fichero abre cada receta**: no se rellena a mano, así
 que no puede decir una cosa y sonar otra.
 
 **Qué no entra, aunque sea libre**: nada con licencia que pida citar al autor
 (CC-BY), compartir igual (CC-BY-SA) o acompañar un texto (MIT). Se probó un banco
-MIT y se descartó: la regla 5 de `Tests/marcas.md` dice original o CC0.
+MIT y se descartó: la regla 5 de `Tests/marcas.md` dice original o CC0. Y un
+sonido suelto sin ficha propia en su colección se cambió por otro que sí la tiene.
 
 **Dos veces fue de otra manera, y conviene que conste.** Primero la app llevó 31
 grabaciones de máquinas reales —916 250 bytes— **sin una sola línea de licencia

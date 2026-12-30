@@ -44,8 +44,8 @@ Cada pad guarda una muestra —tuya, de fábrica, grabada por el micro o
 remuestreada de la propia máquina— con su recorte, su afinación, su envolvente,
 su filtro, su pan, su ancho estéreo y **a qué canal de la mesa entra**, que es
 lo que decide por qué efectos pasa. Un pad también puede
-llevar un **instrumento**: dieciséis familias sintetizadas de dieciséis presets
-cada una, multizona, que se tocan con el dedo como una tecla.
+llevar un **instrumento**: veinticuatro familias de dieciséis presets cada una,
+grabadas o sintetizadas según lo que el instrumento sea, multizona, que se tocan con el dedo como una tecla.
 
 Encima de eso hay un secuenciador de ocho patrones con cadena y una canción de
 cuatro carriles por sesenta y cuatro compases, veintitrés efectos en seis ranuras
@@ -328,7 +328,7 @@ con N recortes distintos: eso es lo que los hace un troceado y no N sonidos.
 ### INSTRUMENTOS
 
 El catálogo. Los packs se pasan con `PACK −/+`. Para los instrumentos
-sintetizados son **dos rejillas**, porque son dos preguntas: la de arriba son
+de la casa son **dos rejillas**, porque son dos preguntas: la de arriba son
 los dieciséis pads del banco y dice **dónde**; la de abajo son los dieciséis
 instrumentos, con su nombre y su dibujo, y dice **cuál**. Los packs de disco y
 la fábrica van a un banco entero y se quedan en lista, que es donde un nombre se
@@ -337,7 +337,7 @@ lee. Un pack de pago sin licencia sale con candado y lo dice al tocarlo.
 ### La ficha del instrumento
 
 Con forma de aparato y no de menú: el dibujo grande de la familia, sus dos
-nombres, el preset leído **sobre cristal** entre dos flechas, las cinco raíces
+nombres, el preset leído **sobre cristal** entre dos flechas, las raíces
 con la que va a sonar encendida, y **un teclado de una octava que se toca**.
 Elegir un preset no suena: quien suena es el teclado, que está justo encima y
 además deja elegir la nota.
@@ -417,7 +417,7 @@ distinto y cada uno está medido contra su fila.
 | 2 | **Remuestrear** lo que la máquina está tocando a un pad vacío | EL PAD → EL PAD → `REMUESTREAR` |
 | 3 | **Trocear** un pad en 2, 4, 8 o 16, por aritmética o por golpes | EL PAD → EL PAD → `AUTO CHOP` |
 | 4 | **Kits**: repartir una carpeta de sonidos por el banco de delante, y guardar el banco que has montado con la misma forma | navegador → `CARGAR KIT` · nombre del proyecto, arriba → PROYECTOS → `GUARDAR KIT` |
-| 5 | **Instrumentos**: poner un sintetizador multizona en un pad y elegir entre sus dieciséis presets | `INSTRUMENTOS` · EL PAD → `PRESETS` |
+| 5 | **Instrumentos**: poner un instrumento multizona en un pad y elegir entre sus dieciséis presets | `INSTRUMENTOS` · EL PAD → `PRESETS` |
 | 6 | **16 niveles**: los dieciséis pads tocan el mismo sonido a dieciséis fuerzas. El pad se captura **al encender el modo**, no al disparar | EL PAD → EL PAD → `16 NIVELES` |
 | 7 | **Humanizar**: escribe un empujón de hasta doce centésimas de paso y una fuerza distinta por golpe. Se **escribe**, no se sortea: así se puede deshacer, guardar y volver a oír igual | SEC → PATRÓN → `HUMANIZAR` |
 | 8 | **Euclides**: reparte N golpes lo más uniformemente posible en la fila del pad | SEC → PATRÓN → `EUCLIDES` |
@@ -569,64 +569,83 @@ demás:
 
 ## 8. Los instrumentos
 
-`Source/Sintes.h` / `.cpp` / `SintesTabla.inc`.
+`Source/Sintes.h` / `.cpp` / `SintesTabla.inc`, y `Source/Grabados.h` / `.cpp` /
+`GrabadosTabla.inc` con los setenta tonos de `Source/inst/`.
 
-**Dieciséis familias de dieciséis presets**, 256 sonidos. Un pad con un
+**Veinticuatro familias de dieciséis presets**, 384 sonidos. Un pad con un
 instrumento deja de ser un golpe y pasa a ser una nota: sostiene mientras el
 dedo esté puesto, y el piano roll —que es de un pad y lleva el tono en el eje
 vertical— escribe sobre eso.
 
-| | familia | sostiene |
-|---|---|---|
-| 1 | BAJOS | sí |
-| 2 | SUBS | sí |
-| 3 | PIANO ELEC | no |
-| 4 | ORGANOS | sí |
-| 5 | CUERDAS | sí |
-| 6 | COLCHONES | sí |
-| 7 | PLUCKS | no |
-| 8 | CAMPANAS | no |
-| 9 | METALES | sí |
-| 10 | LEADS | sí |
-| 11 | COROS | sí |
-| 12 | CUERDA PULS | no |
-| 13 | MAZOS | no |
-| 14 | CLAVES | no |
-| 15 | VIENTOS | sí |
-| 16 | ARPAS | no |
+| | familia | sostiene | de qué está hecha |
+|---|---|---|---|
+| 1 | BAJOS | sí | síntesis, y tres presets de bajo eléctrico y contrabajo grabados |
+| 2 | SUBS | sí | síntesis |
+| 3 | PIANO ELEC | no | dos grabados y dos modelados |
+| 4 | ORGANOS | sí | grabado |
+| 5 | CUERDAS | sí | grabado |
+| 6 | COLCHONES | sí | grabado |
+| 7 | PLUCKS | no | síntesis |
+| 8 | CAMPANAS | no | grabado, y un vibráfono modelado |
+| 9 | METALES | sí | grabado |
+| 10 | LEADS | sí | síntesis |
+| 11 | COROS | sí | tres voces modeladas y un coro grabado |
+| 12 | CUERDA PULS | no | nailon, bajo, ukelele y púa grabados; acero y eléctrica modeladas |
+| 13 | MAZOS | no | grabado, y un vibráfono modelado |
+| 14 | CLAVES | no | modelado |
+| 15 | VIENTOS | sí | grabado |
+| 16 | ARPAS | no | grabado |
+| 17 | FM | sí | síntesis |
+| 18 | SYNC | sí | síntesis |
+| 19 | PIANOS | no | grabado |
+| 20 | ACORDEON | sí | modelado |
+| 21 | SITAR | no | modelado |
+| 22 | CELLOS | sí | grabado |
+| 23 | CANAS | sí | grabado |
+| 24 | TUBOS | sí | grabado |
 
-Cada familia es un **algoritmo distinto** y no un oscilador con los números
-movidos — eso es exactamente lo que le pasó a los bancos A y B de la fábrica en
-su día, y por eso se mide por pares y no de uno en uno.
+**Grabado lo que es de madera y sintetizado lo que es de oscilador.** Un sub, un
+barrido de sincronía o una FM *son* una fórmula, y ahí se sintetiza en el aparato,
+a cuatro veces la tasa. Un piano, un chelo o un saxo de fórmula es una imitación
+y sonaba a juguete: salen de **setenta tonos** en Ogg Vorbis, 55 grabados en
+dominio público (CC0) y 15 modelados fuera de la app, donde hay tiempo de sobra.
+De dónde sale cada uno, en `Tools/instrumentos/PROCEDENCIA.md`; cómo se hace, en
+las recetas de al lado.
 
-**Multizona**, que es lo que separa «una muestra afinada» de un instrumento:
-cinco raíces (−24, −12, 0, +12, +24) por dos capas de fuerza, **diez zonas en un
-solo buffer**. Cinco raíces porque el motor acota en ±24 semitonos y con esas
-cinco el rango queda embaldosado sin huecos ni sobras; al tocar se elige la más
-cercana, así que se estira como mucho seis semitonos en vez de veinticuatro. La
-capa fuerte no es la suave más alta: abre el filtro **y** escala el contenido.
+**Un preset no es un tono.** Es un tono más una cadena de acabado que corre en el
+aparato —golpe, caja, conjunto, soplo, sala— y los cuatro mandos de la familia
+mueven esa cadena. Así dieciséis presets salen de tres o cuatro grabaciones y
+siguen siendo dieciséis sonidos, que se miden **por pares** y no de uno en uno.
+
+**Multizona**, que es lo que separa «una muestra afinada» de un instrumento. Lo
+grabado lleva **nueve raíces** —una cada seis semitonos, de −24 a +24— por dos
+capas de fuerza: se estira tres semitonos como mucho. Lo sintetizado lleva cinco
+raíces por tres capas. La capa fuerte no es la suave más alta: tiene otro timbre,
+y la prueba mide las dos cosas.
+
+**El mismo instrumento de una punta a otra del teclado.** Cada toma se grabó un
+día, y en la guitarra la de +12 traía 2.7 veces más agudos que la de +6: al subir
+una escala se oía cambiar de guitarra. El brillo de las nueve raíces se ajusta a
+una curva suave y cada una se inclina hacia ella; el nivel se iguala por sonoridad.
 
 El bucle vuelve a un punto **interior** —un instrumento tiene un ataque que suena
-una vez y un régimen que se repite— con un fundido cruzado sobre el principio, y
-las envolventes se **congelan** en el punto de bucle, para que de ahí en adelante
-el sonido sea estacionario. Los LFO siguen con el tiempo de verdad.
+una vez y un régimen que se repite—, con fundido, y todo lo que se mueve (vibrato,
+conjunto, viento) da un número **entero** de vueltas en él: la costura no se oye
+porque no hay nada que saltar.
 
-**Las cifras que gobiernan el diseño**: diez zonas de tres segundos serían 5.7 MB
-por pad, así que las zonas se acotan; sueltos por los sesenta y cuatro pads el
-peor caso serían **147 MB** y dieciséis son **29.5 MB**. El instrumento número
-*n* iba clavado al pad *n* del **banco D**, y eso acotaba la memoria *y* hacía
-imposible tener dos CUERDAS o dejar un pad de percusión en medio del banco
-melódico: **el destino se elige** en la rejilla de arriba de INSTRUMENTOS, y la
-ficha abre en el pad del que vienes. Así que el techo ya no lo pone el banco
-—llenar los sesenta y cuatro es el peor caso otra vez— sino que nadie carga
-sesenta y cuatro instrumentos a mano. Llenar dieciséis cuesta **1238 ms**, o sea
-77 ms por pad, y por eso los instrumentos **no vienen puestos de fábrica**: el
-proyecto se restaura sintetizando, así que venir puestos costaría ese segundo en
-cada arranque y no sólo el primero.
+**Se carga al ponerlo en un pad**, en el hilo del cargador y jamás en el de audio,
+y por eso los instrumentos **no vienen puestos de fábrica**. En la gama baja van en
+mono, que son la mitad de memoria. El destino se elige en la rejilla de arriba de
+INSTRUMENTOS, y la ficha abre en el pad del que vienes.
 
-Un proyecto guarda la **receta** —familia y preset— y no el audio. Escribir el
-WAV devolvería un pad que suena parecido y que ha dejado de ser un instrumento:
-una zona en vez de diez, sin capas y sin las otras cuatro octavas.
+Un proyecto guarda la **receta** —familia, preset y mandos— y no el audio. Escribir
+el WAV devolvería un pad que suena parecido y que ha dejado de ser un instrumento:
+una zona en vez de dieciocho, sin capas y sin las otras cuatro octavas. Por eso un
+proyecto hecho cuando todo se sintetizaba abre con la misma música y otro timbre.
+
+La receta lleva al final su **edición** (`m2`). Dieciocho familias cambiaron sus
+cuatro mandos propios al pasar a grabación, así que una receta sin esa marca trae de
+la tabla esos cuatro y del fichero los ocho comunes (`recetaDeTexto`).
 
 ---
 
@@ -634,7 +653,9 @@ una zona en vez de diez, sin capas y sin las otras cuatro octavas.
 
 `Source/Kits.h`.
 
-Cuatro bancos de dieciséis, uno por máquina:
+Doce bancos de dieciséis. Los cuatro primeros son los que la app trae puestos, uno
+por papel; los otros ocho son **kits por estilos**, que esperan en EXTRAS → ZATI y
+entran en el banco que tengas delante.
 
 | banco | nombre | qué es | los dieciséis |
 |---|---|---|---|
@@ -643,8 +664,23 @@ Cuatro bancos de dieciséis, uno por máquina:
 | **C** | TEXTURA | lo que no es un golpe | VINYL, HISS, RISER, FALL, IMPACT, CLICK, STATIC, WIND, THUMP, GLITCH, SCRAPE, BOOM, TICK, SWELL, CRACKL, DRONE |
 | **D** | TONOS | lo melódico | BASS, SAW BS, SUB BS, STAB, CHORD, MINOR, PAD, BELL, PLUCK, KEY, ORGAN, BRASS, STRING, FIFTH, LEAD, ARP |
 
+| kit | los dieciséis |
+|---|---|
+| **TRAP** | KICK, SNARE, HAT, OPEN, SNAP, LONG BD, SNARE 2, BELL PRC, CLAP, CRASH, SHAKER, TOM, GLIDE BS, DARK KEY, FLUTE, CHOIR |
+| **HOUSE** | KICK, SNARE, HAT, OPEN, RIM, DEEP BD, RIM CLAP, CONGA, CLAP, RIDE, SHAKER, TAMB, ORGAN BS, PIANO CH, STAB, VOX |
+| **TECHNO** | KICK, SNARE, HAT, OPEN, RIM, RUMBLE, NOISE SD, LOW TOM, CLAP, RIDE, SHAKER, METAL, ACID, DUB CH, RAVE, SWEEP |
+| **LOFI** | KICK, SNARE, HAT, OPEN, RIM, SOFT BD, BRUSH, WOOD, SNAPS, RIDE, SHAKER, VINYL, UP BASS, EP CHORD, NYLON, KALIMBA |
+| **BOOM BAP** | KICK, SNARE, HAT, OPEN, RIM, DUST BD, CRACK SD, BONGO, CLAP, CRASH, TAMB, SCRATCH, FAT BASS, PIANO, HORNS, STRINGS |
+| **DRUM AND BASS** | KICK, SNARE, HAT, OPEN, GHOST, SUB BD, ROOM SD, HI TOM, CLAP, RIDE, SHAKER, GLITCH, REESE, AIR PAD, STAB, RISE |
+| **DEMBOW** | KICK, SNARE, HAT, OPEN, RIM, LOW BD, TIMBAL, TUMBA, CLAP, CRASH, GUIRA, BONGO, BASS, PLUCK, MARIMBA, SIREN |
+| **MUNDO** | CAJON, CAJON SD, MARACA, EGG, CLAVES, DUM, TAK, PA, PALMAS, GONG, EGG SOFT, CASTANET, TUMBA, CONGA, BONGO HI, BONGO LO |
+
+**El mismo papel en el mismo pad** en los siete primeros —bombo, caja, charles,
+abierto, aro… y abajo bajo, acorde, melodía y efecto— y todo lo que tiene nota,
+en LA menor: se cambia de kit y el patrón sigue tocando lo mismo y afinado.
+
 **Son grabaciones en dominio público (CC0) y síntesis propia**, en Ogg Vorbis
-dentro del binario: 2 112 911 bytes en `Source/kit/`. El banco A es una batería
+dentro del binario: 4 822 599 bytes en `Source/kit/`. El banco A es una batería
 grabada; el B, osciladores nuestros casi entero; el C, efectos grabados y ruido
 propio; el D, bajo, guitarras, cuerdas, metales y piano grabados, y colchones,
 bajos de oscilador y piano eléctrico nuestros. De dónde sale cada uno está escrito
@@ -666,7 +702,7 @@ Con las grabaciones se fueron sus dos pruebas: `Tools/fabrica.py`, que era el
 único sitio donde constaba la procedencia, y `Tests/clon.py`, que medía cuánto
 se parecía cada receta a la suya. Sin grabaciones no hay ni una cosa ni la otra,
 y una prueba cuyo sujeto ya no existe es peor que ninguna. `Tests/analiza.py` se
-queda y describe las 64.
+queda y describe las 192.
 
 ---
 
@@ -1011,7 +1047,7 @@ leer** · `fuentes` que
 las dos listas de ficheros, los módulos y los atributos del `.jucer` digan lo
 mismo · `icono` el icono del lanzador · `iconos` que no haya dos dibujos iguales
 · `informe`, que dibuja, y `maquetas`, que dibuja una pantalla
-PROPUESTA y **contrasta su aritmética contra la de la app** · `instr` los 256 instrumentos y sus
+PROPUESTA y **contrasta su aritmética contra la de la app** · `instr` los 384 instrumentos y sus
 32 640 pares · `kit` guardar un kit, juzgado leyendo de vuelta del **disco** ·
 `kits` los 64 de fábrica por **sonoridad y no por pico** · `lang` la tabla de
 idiomas · `marcas` que no haya una marca ajena en lo que se publica · `modos`
@@ -1049,7 +1085,7 @@ medida las cierra, que es lo que no se puede deducir leyendo el código de hoy.
 que «no se distribuye ni un solo sample, loop, preset ni sonido de fábrica»
 mientras `Source/kits/` llevaba **31 ficheros FLAC, 916 250 bytes**, empotrados
 en el binario y sin una línea de licencia. **Resuelto quitándolas**, y
-desde entonces nada entra sin su licencia escrita: los 64 de hoy son CC0 y
+desde entonces nada entra sin su licencia escrita: los 192 de hoy son CC0 y
 síntesis propia, con la procedencia de cada uno en `Tools/fabrica/`. Ver §9.
 
 **2 · Había marcas ajenas en `Source/`, y el documento que lo prohíbe afirmaba
@@ -1128,8 +1164,9 @@ de las correcciones de arriba movió un píxel.
 | `Voice.h` | una voz |
 | `Fdn.h` | la reverb |
 | `CommandFifo.h` | las colas hacia el hilo de audio |
-| `Sintes.h` / `.cpp` / `SintesTabla.inc` | los 256 instrumentos |
-| `Kits.h` | la fábrica |
+| `Sintes.h` / `.cpp` / `SintesTabla.inc` | los 384 presets, y la síntesis de los que son de oscilador |
+| `Grabados.h` / `.cpp` / `GrabadosTabla.inc` | los instrumentos grabados: de qué tono sale cada preset y con qué cadena |
+| `Kits.h` / `Fabrica.h` | la fábrica, y los ocho kits por estilos |
 | `Instrumentos.h` | el catálogo de packs y el candado |
 | `ProjectStore.h` | el árbol, los nombres y la escritura segura |
 | `SessionKeeper.h` / `.cpp` | la sesión |

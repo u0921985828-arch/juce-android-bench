@@ -63,7 +63,7 @@
 #
 #      python3 Tests/instr.py
 # ============================================================================
-import json, math, os, re, shutil, subprocess, sys, tempfile
+import json, math, operator, os, re, shutil, subprocess, sys, tempfile
 import concurrent.futures as cf
 
 #  Lo que puede pasar el hilo de mensajes soltando un mando: el de pedir una
@@ -107,11 +107,28 @@ from kits import (APP, ROOT, BANDS, ENVBINS, FLOOR, NFFT, MAX_LOUD_SPREAD_DB,
 #  se miraba era la costura INTERNA del bucle (`SALTO_MAX`), que es otra cosa —
 #  esa es la vuelta, y estos son los dos extremos.
 
-RAICES   = [-24, -12, 0, 12, 24]
-#  TRES CAPAS. Ver `Sintes::kCapas`: con dos, el motor cambiaba de capa a mitad
-#  del recorrido de fuerza y el salto era de 2.0 dB de golpe.
-CAPAS    = 3
-ZONAS    = len (RAICES) * CAPAS
+#  DOS CLASES DE INSTRUMENTO Y DOS MAPAS. Lo que se sintetiza (Sintes.h) trae
+#  cinco raices y tres capas; lo que sale de una grabacion (Grabados.h), nueve
+#  raices -una cada seis semitonos, la mitad de estiramiento- y dos capas. El
+#  binario dice de que clase es cada preset y aqui se le pide lo suyo.
+RAICES   = {0: [-24, -12, 0, 12, 24], 1: list (range (-24, 25, 6))}
+CAPAS    = {0: 3, 1: 2}
+#  LO GRABADO SE JUZGA CON LO SUYO, Y NO CON MENOS. Tres reglas de las de abajo
+#  comprueban propiedades de la SINTESIS -que el bucle mide un numero entero de
+#  ciclos, que el parcial cae en su multiplo, que los tres escalones se
+#  reparten- y a una grabacion no se le pueden pedir: su bucle se cose por donde
+#  la onda se parece a si misma, y un arco vibra. En su sitio van:
+#    ALTURA_CENTS  las NUEVE raices en su nota, por autocorrelacion y mediana de
+#                  tramas, que un vibrato o un coro no enganan.
+#    BACHE_DB      lo que el trozo cosido puede hundirse contra lo peor del
+#                  resto de la vuelta: es la averia de los 13.8 dB que la regla
+#                  de los ciclos cazaba, medida en el sonido.
+#    CAPA_HZ       igual, salvo en lo que es casi un seno: donde no hay nada por
+#                  encima del fundamental no hay brillo que repartir.
+ALTURA_CENTS = 15.0
+BACHE_DB     = 3.0
+CASI_SENO    = 1.25
+GRABADOS_MIN = 270     # por debajo de esto es que las grabaciones no se abrieron
 RAIZ_HZ  = 130.8127827      # DO3, la raiz central. Ver Sintes.h
 SR       = 48000.0
 
@@ -436,6 +453,67 @@ def afina (x, esperada, n=4096):
     return pico (largo, pico (corto, esperada, 80)[0], 20)
 
 
+def grave (x, hz):
+    """Paso bajo de dos polos, el de siempre."""
+    w  = 2.0 * math.pi * hz / SR
+    al = math.sin (w) / 1.4142
+    c  = math.cos (w)
+    a0 = 1.0 + al
+    b0, b1, a1, a2 = (1.0 - c) / 2.0 / a0, (1.0 - c) / a0, -2.0 * c / a0, (1.0 - al) / a0
+    y, x1, x2, y1, y2 = [], 0.0, 0.0, 0.0, 0.0
+    for v in x:
+        o = b0 * (v + x2) + b1 * x1 - a1 * y1 - a2 * y2
+        x2, x1, y2, y1 = x1, v, y1, o
+        y.append (o)
+    return y
+
+
+def altura (x, f0, tramas=7):
+    """Cents respecto de `f0`, por autocorrelacion y mediana de tramas.
+
+    `afina` puntua tres parciales en una trama larga, que es exacto con lo
+    sintetizado y se equivoca con lo tocado: medido en un violonchelo con
+    vibrato, -17 cents donde la mediana de tramas da 0. Se afina primero en dos
+    vueltas y luego en cuatro, que es mas fino.
+
+    EN DOS Y NO EN UNA. Un organo lleva tiradores de dieciseis y de cinco y un
+    tercio, que son media y una vez y media la nota: a UNA vuelta estan justo en
+    contra, alli hay un valle y no un pico, y el maximo se iba al borde de la
+    ventana. Salian +42 y +57 cents clavados en treinta presets que estaban en
+    su sitio.
+
+    Y CON SUS CUATRO PRIMEROS PARCIALES, que son los que dicen la nota: una
+    cuerda gorda de piano o de clavinet es rigida y sus armonicos altos van
+    veinte o treinta cents arriba, como en el instrumento."""
+    if 4.5 * f0 < 0.45 * SR:
+        for _ in range (2): x = grave (x, 4.5 * f0)
+    per = SR / f0
+    n   = int (max (2048, 6 * per))
+    if len (x) < 2 * n: return 0.0
+    sal = []
+    for q in range (tramas):
+        a = (len (x) - 2 * n) * q // max (1, tramas - 1)
+        s = x[a:a + n]
+        if sum (map (operator.mul, s, s)) < 1e-6 * n: continue
+        p = per
+        for m, ancho_ in ((2, 0.025), (4, 0.008)):
+            c = p * m
+            i0, i1 = int (c * (1.0 - ancho_)) - 1, int (c * (1.0 + ancho_)) + 3
+            if i1 >= n: break
+            r = []
+            for l in range (max (1, i0), i1):
+                y = x[a + l:a + l + n]
+                e = math.sqrt (sum (map (operator.mul, y, y))) + 1e-12
+                r.append (sum (map (operator.mul, s, y)) / e)
+            j = max (range (1, len (r) - 1), key=lambda k: r[k])
+            den = r[j - 1] - 2.0 * r[j] + r[j + 1]
+            d = 0.5 * (r[j - 1] - r[j + 1]) / den if abs (den) > 1e-15 else 0.0
+            p = (max (1, i0) + j + (d if abs (d) < 1.0 else 0.0)) / m
+        sal.append (1200.0 * math.log (per / p, 2.0))
+    sal.sort()
+    return sal[len (sal) // 2] if sal else 0.0
+
+
 def cents (a, b):
     if a <= 0.0 or b <= 0.0: return 0.0
     return 1200.0 * math.log (a / b, 2.0)
@@ -491,7 +569,7 @@ def espectro (x, n):
     return [re[k] * re[k] + im[k] * im[k] for k in range (n // 2)]
 
 
-def impares (izq, der, z, n=32768):
+def impares (izq, der, z, base=RAIZ_HZ, n=32768):
     """Energia de los armonicos impares de DO3 contra los pares, en dB, 1..16 y
     a +-45 cents, con los dos canales. Ver la regla de las octavas."""
     e = [1e-20, 1e-20]
@@ -499,8 +577,8 @@ def impares (izq, der, z, n=32768):
         c = y[z[2]:z[3]]
         p = espectro (c[len (c) // 4:], n)
         for k in range (1, 17):
-            a = int (k * RAIZ_HZ * 2.0 ** (-45.0 / 1200.0) * n / SR)
-            b = int (k * RAIZ_HZ * 2.0 ** (45.0 / 1200.0) * n / SR) + 1
+            a = int (k * base * 2.0 ** (-45.0 / 1200.0) * n / SR)
+            b = int (k * base * 2.0 ** (45.0 / 1200.0) * n / SR) + 1
             e[k % 2] += sum (p[a:b])
     return 10.0 * math.log10 (e[1] / e[0])
 
@@ -737,11 +815,14 @@ def estructura (dirtemp, fam, inarmMedida):
             fallos.append ("%s: no escribio el preset entero" % etiq); continue
         juzgados += 1
         mapa = d["mapa"]
+        grab  = d.get ("grabado", 0)
+        CAPAS_ = CAPAS[grab]
+        nota  = RAIZ_HZ * 2.0 ** d.get ("octava", 0)      # la que suena en la raiz 0
 
         #  LAS DOS CAPAS DE LA RAIZ CENTRAL, en dos numeros.
         zs = [z for z in mapa if z[0] == 0]
         suave = [z for z in zs if z[1] == 0][0]
-        duro  = [z for z in zs if z[1] == CAPAS - 1][0]
+        duro  = [z for z in zs if z[1] == CAPAS_ - 1][0]
         la = loudness2 (izq[suave[2]:suave[3]], der[suave[2]:suave[3]])
         lb = loudness2 (izq[duro[2]:duro[3]],  der[duro[2]:duro[3]])
         ca = agudos2   (izq[suave[2]:suave[3]], der[suave[2]:suave[3]])
@@ -752,7 +833,8 @@ def estructura (dirtemp, fam, inarmMedida):
                % (etiq, db, raz, ca, cb))
         if db < CAPA_DB:
             fallos.append ("%s: la capa fuerte solo sube %.1f dB" % (etiq, db))
-        if raz < CAPA_HZ:
+        seno = 2.0 * math.sin (math.pi * nota / SR)
+        if raz < CAPA_HZ and not (grab and ca < CASI_SENO * seno):
             fallos.append ("%s: las dos capas suenan igual de brillantes (x%.2f): "
                            "es un fader, no una capa" % (etiq, raz))
 
@@ -769,10 +851,25 @@ def estructura (dirtemp, fam, inarmMedida):
         #  fundamental: en CAMPANAS, MAZOS y ARPAS el parcial que mas suena
         #  no es la nota a proposito, y exigirselo seria inventarse una regla
         #  que la tabla no dice.
-        zc = [z for z in mapa if z[1] == CAPAS - 1]
+        zc = [z for z in mapa if z[1] == CAPAS_ - 1]
         z0  = [z for z in zc if z[0] == 0]
         z12 = [z for z in zc if z[0] == 12]
-        if z0 and z12:
+        if grab:
+            #  Las nueve raices, en su nota. Lo que no tiene fundamental -una
+            #  campana, un vaso- se perdona por MEDIDA y preset a preset.
+            z = z0[0]
+            ia = inarmonico (x[z[2]:z[3]], nota)
+            if d["familia"] not in inarmMedida and ia <= INARM_CENTS / 2.0:
+                alt = []
+                for z in zc:
+                    a, b = (z[4], z[5]) if d["sostiene"] else (z[2] + int (0.12 * SR), min (z[3], z[2] + int (0.9 * SR)))
+                    alt.append (altura ([0.5 * (l + r) for l, r in zip (izq[a:b], der[a:b])], nota * 2.0 ** (z[0] / 12.0)))
+                peorA = max (alt, key=abs)
+                di ("%-22s altura: %s cents" % (etiq, " ".join ("%+.0f" % v for v in alt)))
+                if abs (peorA) > ALTURA_CENTS:
+                    fallos.append ("%s: la raiz %+d suena a %+.0f cents de su nota (tope %.0f)"
+                                   % (etiq, zc[alt.index (peorA)][0], peorA, ALTURA_CENTS))
+        elif z0 and z12:
             #  LOS DOS CANALES. Con el izquierdo solo salian cinco falsos: el
             #  ancho de CUERDAS y COLCHONES es un desafine en ESPEJO -COLCHONES
             #  DRIFT, -9 a un lado y +9 al otro- y medir un lado es medir el
@@ -1053,7 +1150,7 @@ def estructura (dirtemp, fam, inarmMedida):
         #  con dos capas que con tres: lo que la tercera capa arregla no es
         #  cuanto se abre el instrumento, es que no se abra de golpe.
         sons = []
-        for c in range (CAPAS):
+        for c in range (CAPAS_):
             zc = [z for z in zs if z[1] == c]
             if not zc: continue
             sons.append (loudness2 (izq[zc[0][2]:zc[0][3]], der[zc[0][2]:zc[0][3]]))
@@ -1061,7 +1158,7 @@ def estructura (dirtemp, fam, inarmMedida):
         for i in range (1, len (sons)):
             if sons[i - 1] > 1e-9 and sons[i] > 1e-9:
                 pasos.append (20.0 * math.log10 (sons[i] / sons[i - 1]))
-        if pasos:
+        if len (pasos) > 1:
             total = sum (pasos)
             peor  = max (abs (v) for v in pasos)
             cuota = (peor / total) if total > 1e-6 else 1.0
@@ -1089,7 +1186,7 @@ def estructura (dirtemp, fam, inarmMedida):
         #  familia con mucho recorrido de timbre -que es lo que se quiere-
         #  con una que da un salto. Lo que se mide es el REPARTO.
         brillos = []
-        for c in range (CAPAS):
+        for c in range (CAPAS_):
             zc2 = [z for z in zs if z[1] == c]
             if not zc2: continue
             brillos.append (agudos2 (izq[zc2[0][2]:zc2[0][3]], der[zc2[0][2]:zc2[0][3]]))
@@ -1097,7 +1194,7 @@ def estructura (dirtemp, fam, inarmMedida):
         for i in range (1, len (brillos)):
             if brillos[i - 1] > 1e-6 and brillos[i] > 1e-6:
                 pasosHz.append (20.0 * math.log10 (brillos[i] / brillos[i - 1]))
-        if pasosHz:
+        if len (pasosHz) > 1:
             totalHz = sum (pasosHz)
             peorHz  = max (abs (v) for v in pasosHz)
             cuotaHz = (peorHz / totalHz) if abs (totalHz) > 1e-6 else 1.0
@@ -1139,7 +1236,7 @@ def estructura (dirtemp, fam, inarmMedida):
         #  una capa que nadie habia igualado: medidas las de arriba, las cinco
         #  raices caen dentro de 1.4 dB. Que el escalon de una capa a otra sea
         #  parejo ya lo mira `CAPA_REPARTO`, que es su sitio.
-        for z in [q for q in mapa if q[1] == CAPAS - 1]:
+        for z in [q for q in mapa if q[1] == CAPAS_ - 1]:
             porOctava.append ((z[0], loudness2 (izq[z[2]:z[3]], der[z[2]:z[3]])))
         vivos = [v for _, v in porOctava if v > 1e-9]
         if len (vivos) == len (porOctava) and vivos:
@@ -1169,7 +1266,8 @@ def estructura (dirtemp, fam, inarmMedida):
         #  voz de ser una voz. La octava de arriba no tiene los armonicos
         #  impares de la de abajo: caen 19 dB en WHISPER y mas de 28 en las
         #  otras cuatro; la misma zona contra si misma, cero.
-        if movido >= recto and (impares (izq, der, z0) - impares (izq, der, z1)) < PEINE_DB:
+        if (movido >= recto and not (grab and d["familia"] in inarmMedida)
+            and (impares (izq, der, z0, nota) - impares (izq, der, z1, nota)) < PEINE_DB):
             fallos.append ("%s: la octava de arriba no es la de abajo desplazada "
                            "(desplazada %.0f, sin desplazar %.0f)" % (etiq, movido, recto))
 
@@ -1183,6 +1281,17 @@ def estructura (dirtemp, fam, inarmMedida):
                     fallos.append ("%s: la vuelta del bucle de la raiz %+d capa %d salta "
                                    "%.4f contra %.4f de al lado: CLICK"
                                    % (etiq, z[0], z[1], salto, cerca))
+                    break
+        if d["sostiene"] and grab:
+            v = int (0.030 * SR)
+            for z in zc:
+                e = [sum (map (operator.mul, izq[a:a + v], izq[a:a + v])) + sum (map (operator.mul, der[a:a + v], der[a:a + v]))
+                     for a in range (z[4], z[5] - v + 1, v // 2)]
+                k = int (0.110 * SR) // (v // 2)
+                hondo = 10.0 * math.log10 ((min (e[-k:]) + 1e-20) / (min (e[:-k]) + 1e-20))
+                if hondo < -BACHE_DB:
+                    fallos.append ("%s: el bucle de la raiz %+d se hunde %.1f dB donde esta cosido "
+                                   "(tope %.0f)" % (etiq, z[0], -hondo, BACHE_DB))
                     break
     return {"di": dichos, "fallos": fallos, "juzgados": juzgados}
 
@@ -1206,13 +1315,15 @@ def main():
         # ---- EL MAPA -----------------------------------------------------
         for d in filas:
             etiq = "%s %s" % (d["familia"], d["nombre"])
-            if d["zonas"] != ZONAS:
-                fallos.append ("%s: %d zonas y son %d" % (etiq, d["zonas"], ZONAS)); continue
+            grab = d.get ("grabado", 0)
+            son_ = len (RAICES[grab]) * CAPAS[grab]
+            if d["zonas"] != son_:
+                fallos.append ("%s: %d zonas y son %d" % (etiq, d["zonas"], son_)); continue
             mapa = d["mapa"]
             raices = sorted (set (z[0] for z in mapa))
-            if raices != RAICES:
-                fallos.append ("%s: las raices son %s y tenian que ser %s" % (etiq, raices, RAICES))
-            if sorted (set (z[1] for z in mapa)) != list (range (CAPAS)):
+            if raices != RAICES[grab]:
+                fallos.append ("%s: las raices son %s y tenian que ser %s" % (etiq, raices, RAICES[grab]))
+            if sorted (set (z[1] for z in mapa)) != list (range (CAPAS[grab])):
                 fallos.append ("%s: las capas son %s" % (etiq, sorted (set (z[1] for z in mapa))))
             #  Ventanas seguidas, sin solapes y dentro del buffer: un mapa que
             #  se sale no suena mal, suena a la zona de al lado.
@@ -1249,7 +1360,7 @@ def main():
                 #  de 32.7 Hz daba 13.735 ciclos, o sea 265 grados, y el
                 #  fundamental se cancelaba. Medido: 13.8 dB de bache 21 ms
                 #  despues de cada vuelta.
-                if d["sostiene"]:
+                if d["sostiene"] and not grab:
                     hz = 130.8127827 * (2.0 ** (z[0] / 12.0))
                     ciclos = (z[5] - z[4]) * hz / SR
                     sobra = abs (ciclos - round (ciclos))
@@ -1283,6 +1394,12 @@ def main():
                 prev = z[3] + GUARDAS
 
         # ---- LOS 384, UNO A UNO ------------------------------------------
+        grabados = sum (1 for d in filas if d.get ("grabado", 0))
+        print ("grabados: %d de %d   (minimo %d)" % (grabados, len (filas), GRABADOS_MIN))
+        if grabados < GRABADOS_MIN:
+            fallos.append ("solo %d presets salen de una grabacion y son %d como poco: "
+                           "o la tabla se rompio, o los ogg no estan" % (grabados, GRABADOS_MIN))
+
         descs = []
         peorDC = (-999.0, "")
         peorArr, peorFilo = (0.0, ""), (0.0, "")
@@ -1306,7 +1423,7 @@ def main():
             #  bucle: el ataque de una campana tiene un desplazamiento legitimo
             #  mientras el filtro se asienta, y medirlo entero seria acusar a la
             #  fisica. Ver DC_DBFS.
-            zref = [z for z in d["mapa"] if z[1] == CAPAS - 1 and z[0] == 0]
+            zref = [z for z in d["mapa"] if z[1] == CAPAS[d.get ("grabado", 0)] - 1 and z[0] == 0]
             ini  = (zref[0][4] - zref[0][2]) if (zref and d["sostiene"]) else 0
             cuerpo = x[ini:] if ini < len (x) - 16 else x
             media = sum (cuerpo) / float (len (cuerpo))
@@ -1359,7 +1476,8 @@ def main():
             #  `Tests/` — la misma figura que `cuerpoLetra` en la tanda 33. Se
             #  lee aqui porque es lo que permite ver de un vistazo si la que se
             #  sale es una TECNICA entera y no un preset suelto.
-            ia = inarmonico (x, afina (x, RAIZ_HZ)[0])
+            nota = RAIZ_HZ * 2.0 ** d.get ("octava", 0)
+            ia = inarmonico (x, nota if d.get ("grabado", 0) else afina (x, nota)[0])
             inarms.setdefault (d["familia"], []).append ((ia, d.get ("forma", -1)))
 
         print ("continua: la peor %.1f dBFS (%s)" % (peorDC[0], peorDC[1]))
@@ -1559,7 +1677,7 @@ def main():
                                % (v["receta"], esperado))
             if v["fam"] != 3 or v["pre"] != 5:
                 fallos.append ("volvio como familia %d preset %d y era 3/5" % (v["fam"], v["pre"]))
-            if v["zonas"] != ZONAS:
+            if v["zonas"] not in [len (RAICES[g]) * CAPAS[g] for g in (0, 1)]:
                 fallos.append ("volvio con %d zonas: ya no es un instrumento" % v["zonas"])
             if v["escribeWav"]:
                 fallos.append ("el pad escribiria su audio a disco: son 2 MB por pad "

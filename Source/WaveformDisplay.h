@@ -36,7 +36,7 @@ public:
 
     //  LO QUE SE ENSEÑA NO ES SIEMPRE EL BUFFER ENTERO.
     //
-    //  Un pad de instrumento no lleva UNA muestra: lleva diez zonas pegadas
+    //  Un pad de instrumento no lleva UNA muestra: lleva varias zonas pegadas
     //  -cinco octavas por dos capas de fuerza- y la que suena es una. Dibujar
     //  el buffer entero enseñaba diez ataques seguidos y ponia las asas de
     //  recorte sobre la tira completa, asi que arrastrar el inicio "a la mitad"

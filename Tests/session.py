@@ -660,6 +660,12 @@ def main():
     #      escrito, que es lo que un proyecto guardado trae. Sea cual sea el
     #      defecto de hoy, un proyecto de ayer tiene que volver sonando a 180.
     #
+    #   4. LOS MANDOS QUE CAMBIARON DE SENTIDO NO SE LEEN. Los pianos pasaron a
+    #      grabacion y sus cuatro mandos propios son otros: el 1.0 que era CAJA
+    #      cae hoy en SALA, y el pad volvia con la sala al maximo. Un fichero
+    #      sin marca de edicion trae de fabrica los cuatro primeros y suyos los
+    #      comunes; el pad 3 es LEADS, que no ha cambiado, y vuelve entero.
+    #
     #  Y el pad 2 es la otra mitad: SIN receta, o sea que los DOCE tienen que
     #  ser la fila de tabla. Sin el, un lector que arrancara de `Preset{}` en
     #  vez de la fila -la rotura a proposito de esta regla- pasaria la primera
@@ -672,7 +678,10 @@ def main():
     #  prueba en rojo con la app perfecta.
     MOVIDA = [0.000480, 2.600000, 0.120000, 1.000000,
               0.003000, 3.600000, 0.560000, 1.080000]
-    ESPERADO = {1: (288, 1, MOVIDA), 2: (291, 0, None)}
+    LEAD = [0.160000, 0.020000, 4.000000, 0.100000,
+            0.001000, 0.100000, 0.050000, 4.500000]
+    #  inst, movida, los ocho del fichero y desde cual se leen.
+    ESPERADO = {1: (288, 1, MOVIDA, 4), 2: (291, 0, None, 0), 3: (144, 1, LEAD, 0)}
     inst = [d for d in (vj or {}).get ("@inst", []) if d["instviejo"].startswith ("08")]
     inst_ok = len (inst) == len (ESPERADO)
     print()
@@ -683,10 +692,10 @@ def main():
             inst_ok = False
             print ("  pad %d no tendria que traer instrumento" % d["pad"])
             continue
-        k, movida, ocho = quiere
+        k, movida, ocho, desde = quiere
         #  Los que el fichero traia: los ocho escritos, o la fila de tabla si
         #  el pad no movio nada.
-        delfichero = ocho if ocho is not None else tab[:8]
+        delfichero = tab[:desde] + ocho[desde:] if ocho is not None else tab[:8]
         bien = (d["inst"] == k
                 and d["movida"] == movida
                 and abs (d["release"] - 180.0) < 0.01

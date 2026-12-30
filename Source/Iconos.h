@@ -2030,7 +2030,7 @@ namespace Iconos
             //  mismas negras. A 24 px la prueba de pares los daba por
             //  distintos -0.3676- y a los TRECE a los que se dibujan de verdad
             //  se juntan en 0.1987, o sea el mismo dibujo. Lo que separa un
-            //  Rhodes de un piano no es una tecla: es el diapason que el
+            //  piano electrico de un piano no es una tecla: es el diapason que el
             //  martillo golpea, y eso no se parece a nada de la tabla.
             //
             //  Y CON CUERPO: de trazo daba 0.160 de tinta y a 17 px el
@@ -2279,7 +2279,7 @@ namespace Iconos
                 break;
 
             //  CLAVES: un peine de pulsos muy estrechos. La otra excepcion: un
-            //  clavinet es casi un impulso con una resonancia encima.
+            //  clave electrica es casi un impulso con una resonancia encima.
             case Id::insClav:
                 linea (L, 2.0f, 21.0f, 22.0f, 21.0f);
                 linea (L, 3.5f,  21.0f, 3.5f,  3.5f);

@@ -31,6 +31,7 @@
 #include "../Source/Kits.h"
 #include "../Source/Onsets.h"
 #include "../Source/Sintes.h"
+#include "../Source/Grabados.h"
 #include "../Source/Diezmador.h"
 #include "../Source/Exporter.h"
 #include "../Source/Eq5.h"
@@ -2041,21 +2042,23 @@ int main()
 
         //  LAS DIEZ ZONAS DURAS, y duras por una razon escrita en cada una: son
         //  las que llevan FM sin limite de banda o saturacion fuerte, en la raiz
-        //  +24, que es donde el modulador se va mas arriba. Diez y no 2560
+        //  +24, que es donde el modulador se va mas arriba. Y todas de las que se
+        //  SINTETIZAN: lo grabado (ver Grabados.h) no pasa por este generador, y
+        //  medirlo aqui seria medir codigo que nadie oye. Diez y no 2560
         //  porque 2560 FFT no mejoran el liston y si tardan trece minutos.
         struct Zona { int fam, pre; const char* por; };
         const Zona duras[] =
         {
-            { 2,  4, "FM razon 28, el modulador en 14.65 kHz" },   // PIANO ELEC GLASS
-            { 2,  9, "FM, indice alto" },                          // PIANO ELEC
-            { 7,  3, "FM inarmonica" },                            // CAMPANAS
-            { 7, 11, "FM inarmonica" },                            // CAMPANAS
             { 0, 12, "sierra saturada, brillo 4.50" },              // BAJOS HARD
-            { 0,  9, "FM de bajo" },                               // BAJOS FM BS
-            { 9,  5, "pulso + quinta, saturado" },                 // LEADS
-            { 13, 2, "pulso muy estrecho por un paso banda" },     // CLAVES
-            { 6,  7, "pluck saturado" },                           // PLUCKS
-            { 15, 9, "aditivo pulsado de doce armonicos" },        // ARPAS
+            { 0,  6, "sierra con ataque de pua, brillo 3.90" },    // BAJOS PICK BS
+            { 9,  6, "pulso estrecho, brillo 4.50" },              // LEADS HARD LD
+            { 9, 10, "pulso al 25%, sin filtro" },                 // LEADS CHIP
+            { 6,  7, "pluck saturado" },                           // PLUCKS SHORT
+            { 6,  8, "FM de pluck, indice 4.4" },                  // PLUCKS GLASS PL
+            { 16, 7, "FM razon 11, indice 7.4" },                  // FM CLANG
+            { 16, 9, "FM razon 5, indice 8" },                     // FM HARSH
+            { 17, 6, "sincronia a 12, brillo 2.60" },              // SYNC SCREAM
+            { 17, 10, "sincronia a 9, sin suavizar" },             // SYNC ZAP
         };
 
         juce::dsp::FFT fft (15);
@@ -5424,9 +5427,14 @@ int main()
             SampleBuffer::Ptr sb = Sintes::sintetiza (f, 0);
             if (sb == nullptr) continue;
 
-            const double c5  = brilloDe (sb,  5);
-            const double c7  = brilloDe (sb,  7);
-            const double cm5 = brilloDe (sb, -5);
+            //  LO GRABADO TIENE UNA ZONA CADA SEIS SEMITONOS y no cada doce, asi
+            //  que +5 y +7 caen en LA MISMA y no cruzan nada. Su costura esta
+            //  entre la 0 y la +6: +2 contra +4, y el testigo -que no cruza-
+            //  con esos mismos cuatro semitonos, -2 y +2.
+            const bool   gra = Grabados::grabada (f, 0);
+            const double c5  = brilloDe (sb, gra ?  2 :  5);
+            const double c7  = brilloDe (sb, gra ?  4 :  7);
+            const double cm5 = brilloDe (sb, gra ? -2 : -5);
             ++cosJuzgadas;
 
             if (c5 < 1.0e-9 || c7 < 1.0e-9 || cm5 < 1.0e-9)

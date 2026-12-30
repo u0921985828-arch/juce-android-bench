@@ -116,6 +116,204 @@ juce_add_binary_data(ZatiData SOURCES
     Source/kit/kit_61_fifth.ogg
     Source/kit/kit_62_lead.ogg
     Source/kit/kit_63_arp.ogg
+    Source/kit/kit_64_kick.ogg
+    Source/kit/kit_65_snare.ogg
+    Source/kit/kit_66_hat.ogg
+    Source/kit/kit_67_open.ogg
+    Source/kit/kit_68_snap.ogg
+    Source/kit/kit_69_long_bd.ogg
+    Source/kit/kit_70_snare_2.ogg
+    Source/kit/kit_71_bell_prc.ogg
+    Source/kit/kit_72_clap.ogg
+    Source/kit/kit_73_crash.ogg
+    Source/kit/kit_74_shaker.ogg
+    Source/kit/kit_75_tom.ogg
+    Source/kit/kit_76_glide_bs.ogg
+    Source/kit/kit_77_dark_key.ogg
+    Source/kit/kit_78_flute.ogg
+    Source/kit/kit_79_choir.ogg
+    Source/kit/kit_80_kick.ogg
+    Source/kit/kit_81_snare.ogg
+    Source/kit/kit_82_hat.ogg
+    Source/kit/kit_83_open.ogg
+    Source/kit/kit_84_rim.ogg
+    Source/kit/kit_85_deep_bd.ogg
+    Source/kit/kit_86_rim_clap.ogg
+    Source/kit/kit_87_conga.ogg
+    Source/kit/kit_88_clap.ogg
+    Source/kit/kit_89_ride.ogg
+    Source/kit/kit_90_shaker.ogg
+    Source/kit/kit_91_tamb.ogg
+    Source/kit/kit_92_organ_bs.ogg
+    Source/kit/kit_93_piano_ch.ogg
+    Source/kit/kit_94_stab.ogg
+    Source/kit/kit_95_vox.ogg
+    Source/kit/kit_96_kick.ogg
+    Source/kit/kit_97_snare.ogg
+    Source/kit/kit_98_hat.ogg
+    Source/kit/kit_99_open.ogg
+    Source/kit/kit_100_rim.ogg
+    Source/kit/kit_101_rumble.ogg
+    Source/kit/kit_102_noise_sd.ogg
+    Source/kit/kit_103_low_tom.ogg
+    Source/kit/kit_104_clap.ogg
+    Source/kit/kit_105_ride.ogg
+    Source/kit/kit_106_shaker.ogg
+    Source/kit/kit_107_metal.ogg
+    Source/kit/kit_108_acid.ogg
+    Source/kit/kit_109_dub_ch.ogg
+    Source/kit/kit_110_rave.ogg
+    Source/kit/kit_111_sweep.ogg
+    Source/kit/kit_112_kick.ogg
+    Source/kit/kit_113_snare.ogg
+    Source/kit/kit_114_hat.ogg
+    Source/kit/kit_115_open.ogg
+    Source/kit/kit_116_rim.ogg
+    Source/kit/kit_117_soft_bd.ogg
+    Source/kit/kit_118_brush.ogg
+    Source/kit/kit_119_wood.ogg
+    Source/kit/kit_120_snaps.ogg
+    Source/kit/kit_121_ride.ogg
+    Source/kit/kit_122_shaker.ogg
+    Source/kit/kit_123_vinyl.ogg
+    Source/kit/kit_124_up_bass.ogg
+    Source/kit/kit_125_ep_chord.ogg
+    Source/kit/kit_126_nylon.ogg
+    Source/kit/kit_127_kalimba.ogg
+    Source/kit/kit_128_kick.ogg
+    Source/kit/kit_129_snare.ogg
+    Source/kit/kit_130_hat.ogg
+    Source/kit/kit_131_open.ogg
+    Source/kit/kit_132_rim.ogg
+    Source/kit/kit_133_dust_bd.ogg
+    Source/kit/kit_134_crack_sd.ogg
+    Source/kit/kit_135_bongo.ogg
+    Source/kit/kit_136_clap.ogg
+    Source/kit/kit_137_crash.ogg
+    Source/kit/kit_138_tamb.ogg
+    Source/kit/kit_139_scratch.ogg
+    Source/kit/kit_140_fat_bass.ogg
+    Source/kit/kit_141_piano.ogg
+    Source/kit/kit_142_horns.ogg
+    Source/kit/kit_143_strings.ogg
+    Source/kit/kit_144_kick.ogg
+    Source/kit/kit_145_snare.ogg
+    Source/kit/kit_146_hat.ogg
+    Source/kit/kit_147_open.ogg
+    Source/kit/kit_148_ghost.ogg
+    Source/kit/kit_149_sub_bd.ogg
+    Source/kit/kit_150_room_sd.ogg
+    Source/kit/kit_151_hi_tom.ogg
+    Source/kit/kit_152_clap.ogg
+    Source/kit/kit_153_ride.ogg
+    Source/kit/kit_154_shaker.ogg
+    Source/kit/kit_155_glitch.ogg
+    Source/kit/kit_156_reese.ogg
+    Source/kit/kit_157_air_pad.ogg
+    Source/kit/kit_158_stab.ogg
+    Source/kit/kit_159_rise.ogg
+    Source/kit/kit_160_kick.ogg
+    Source/kit/kit_161_snare.ogg
+    Source/kit/kit_162_hat.ogg
+    Source/kit/kit_163_open.ogg
+    Source/kit/kit_164_rim.ogg
+    Source/kit/kit_165_low_bd.ogg
+    Source/kit/kit_166_timbal.ogg
+    Source/kit/kit_167_tumba.ogg
+    Source/kit/kit_168_clap.ogg
+    Source/kit/kit_169_crash.ogg
+    Source/kit/kit_170_guira.ogg
+    Source/kit/kit_171_bongo.ogg
+    Source/kit/kit_172_bass.ogg
+    Source/kit/kit_173_pluck.ogg
+    Source/kit/kit_174_marimba.ogg
+    Source/kit/kit_175_siren.ogg
+    Source/kit/kit_176_cajon.ogg
+    Source/kit/kit_177_cajon_sd.ogg
+    Source/kit/kit_178_maraca.ogg
+    Source/kit/kit_179_egg.ogg
+    Source/kit/kit_180_claves.ogg
+    Source/kit/kit_181_dum.ogg
+    Source/kit/kit_182_tak.ogg
+    Source/kit/kit_183_pa.ogg
+    Source/kit/kit_184_palmas.ogg
+    Source/kit/kit_185_gong.ogg
+    Source/kit/kit_186_egg_soft.ogg
+    Source/kit/kit_187_castanet.ogg
+    Source/kit/kit_188_tumba.ogg
+    Source/kit/kit_189_conga.ogg
+    Source/kit/kit_190_bongo_hi.ogg
+    Source/kit/kit_191_bongo_lo.ogg
+    Source/inst/ins_bsin.ogg
+    Source/inst/ins_late.ogg
+    Source/inst/ins_bfme.ogg
+    Source/inst/ins_lami.ogg
+    Source/inst/ins_leng.ogg
+    Source/inst/ins_fmel.ogg
+    Source/inst/ins_fmbr.ogg
+    Source/inst/ins_draw.ogg
+    Source/inst/ins_perc.ogg
+    Source/inst/ins_rock.ogg
+    Source/inst/ins_tubo.ogg
+    Source/inst/ins_orqu.ogg
+    Source/inst/ins_viol.ogg
+    Source/inst/ins_vila.ogg
+    Source/inst/ins_chel.ogg
+    Source/inst/ins_sint.ogg
+    Source/inst/ins_barr.ogg
+    Source/inst/ins_frot.ogg
+    Source/inst/ins_cine.ogg
+    Source/inst/ins_corp.ogg
+    Source/inst/ins_nuev.ogg
+    Source/inst/ins_tubu.ogg
+    Source/inst/ins_gloc.ogg
+    Source/inst/ins_hang.ogg
+    Source/inst/ins_cris.ogg
+    Source/inst/ins_vaso.ogg
+    Source/inst/ins_vibr.ogg
+    Source/inst/ins_secc.ogg
+    Source/inst/ins_trom.ogg
+    Source/inst/ins_hoor.ogg
+    Source/inst/ins_mets.ogg
+    Source/inst/ins_tbon.ogg
+    Source/inst/ins_voca.ogg
+    Source/inst/ins_vocu.ogg
+    Source/inst/ins_voce.ogg
+    Source/inst/ins_nylo.ogg
+    Source/inst/ins_acer.ogg
+    Source/inst/ins_elec.ogg
+    Source/inst/ins_bajo.ogg
+    Source/inst/ins_ukel.ogg
+    Source/inst/ins_puab.ogg
+    Source/inst/ins_mari.ogg
+    Source/inst/ins_xilo.ogg
+    Source/inst/ins_kali.ogg
+    Source/inst/ins_khim.ogg
+    Source/inst/ins_clav.ogg
+    Source/inst/ins_clvc.ogg
+    Source/inst/ins_flau.ogg
+    Source/inst/ins_cali.ogg
+    Source/inst/ins_reco.ogg
+    Source/inst/ins_ocar.ogg
+    Source/inst/ins_beix.ogg
+    Source/inst/ins_clar.ogg
+    Source/inst/ins_oboe.ogg
+    Source/inst/ins_arpa.ogg
+    Source/inst/ins_koto.ogg
+    Source/inst/ins_cita.ogg
+    Source/inst/ins_pizz.ogg
+    Source/inst/ins_gran.ogg
+    Source/inst/ins_vert.ogg
+    Source/inst/ins_honk.ogg
+    Source/inst/ins_acor.ogg
+    Source/inst/ins_arin.ogg
+    Source/inst/ins_band.ogg
+    Source/inst/ins_sita.ogg
+    Source/inst/ins_tamp.ogg
+    Source/inst/ins_cont.ogg
+    Source/inst/ins_fago.ogg
+    Source/inst/ins_saxo.ogg
+    Source/inst/ins_gait.ogg
 )
 
 target_sources(Zati PRIVATE
@@ -136,6 +334,7 @@ target_sources(Zati PRIVATE
     Source/SalidaPrevia.cpp
     Source/MediaStore.cpp
     Source/Sintes.cpp
+    Source/Grabados.cpp
 )
 
 # --- Compile definitions ----------------------------------------------------
@@ -218,7 +417,7 @@ if(ZATI_BENCH)
     #  guarda del monitor directo -lo unico que impide que el microfono salga
     #  por un altavoz y vuelva-, y una guarda que el banco no puede mirar es una
     #  guarda que un dia deja de guardar.
-    target_sources(StressTest PRIVATE Tests/StressTest.cpp Source/AudioEngine.cpp Source/Sintes.cpp
+    target_sources(StressTest PRIVATE Tests/StressTest.cpp Source/AudioEngine.cpp Source/Sintes.cpp Source/Grabados.cpp
                                       Source/AudioFocus.cpp)
     target_compile_definitions(StressTest PRIVATE
         JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STRICT_REFCOUNTEDPOINTER=1)
@@ -239,7 +438,7 @@ if(ZATI_BENCH)
     #  Lo que entra del disco: ficheros hostiles por los dos lectores. Ver Tests/muestras.py.
     juce_add_console_app(Carga PRODUCT_NAME "Carga")
     juce_generate_juce_header(Carga)
-    target_sources(Carga PRIVATE Tests/Carga.cpp Source/AudioEngine.cpp Source/Sintes.cpp
+    target_sources(Carga PRIVATE Tests/Carga.cpp Source/AudioEngine.cpp Source/Sintes.cpp Source/Grabados.cpp
         Source/SampleLoader.cpp Source/DeviceTier.cpp Source/Lang.cpp Source/AppStorage.cpp)
     target_compile_definitions(Carga PRIVATE
         JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STRICT_REFCOUNTEDPOINTER=1
@@ -252,7 +451,7 @@ if(ZATI_BENCH)
     #  de acciones. Ver Tests/Soak.cpp.
     juce_add_console_app(Soak PRODUCT_NAME "Soak")
     juce_generate_juce_header(Soak)
-    target_sources(Soak PRIVATE Tests/Soak.cpp Source/AudioEngine.cpp Source/Sintes.cpp)
+    target_sources(Soak PRIVATE Tests/Soak.cpp Source/AudioEngine.cpp Source/Sintes.cpp Source/Grabados.cpp)
     target_compile_definitions(Soak PRIVATE
         JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STRICT_REFCOUNTEDPOINTER=1)
     target_link_libraries(Soak PRIVATE
@@ -272,7 +471,7 @@ if(ZATI_BENCH)
     #  tabla es elegir a ojo cual de veinte bucles es el caro.
     juce_add_console_app(Cpu PRODUCT_NAME "Cpu")
     juce_generate_juce_header(Cpu)
-    target_sources(Cpu PRIVATE Tests/Cpu.cpp Source/AudioEngine.cpp Source/Sintes.cpp)
+    target_sources(Cpu PRIVATE Tests/Cpu.cpp Source/AudioEngine.cpp Source/Sintes.cpp Source/Grabados.cpp)
     target_compile_definitions(Cpu PRIVATE
         JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STRICT_REFCOUNTEDPOINTER=1)
     target_link_libraries(Cpu PRIVATE
@@ -285,7 +484,7 @@ if(ZATI_BENCH)
     #  Y el de COMO SUENA CADA EFECTO, las mismas cinco preguntas para los treinta. Ver Tests/Efectos.cpp.
     juce_add_console_app(Efectos PRODUCT_NAME "Efectos")
     juce_generate_juce_header(Efectos)
-    target_sources(Efectos PRIVATE Tests/Efectos.cpp Source/AudioEngine.cpp Source/Sintes.cpp)
+    target_sources(Efectos PRIVATE Tests/Efectos.cpp Source/AudioEngine.cpp Source/Sintes.cpp Source/Grabados.cpp)
     target_compile_definitions(Efectos PRIVATE
         JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STRICT_REFCOUNTEDPOINTER=1)
     target_link_libraries(Efectos PRIVATE

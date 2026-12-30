@@ -18,7 +18,8 @@ Lo que **no puede volver a entrar**, ni en código, ni en comentarios, ni en la
 ficha, ni en capturas:
 
 1. **Nombres de modelo ajenos.** SP-404, SP-303, SP-555, TR-808, TB-303, MPC,
-   y las marcas Roland, BOSS, AIRA, Akai. Tampoco "estilo SP-404" ni
+   y las marcas Roland, BOSS, AIRA, Akai, Moog, MOOG, Rhodes, RHODES, WURLI,
+   DX7, FARFISA, Oberheim, Hammond, HAMMOND, Yamaha, Korg, KORG. Tampoco "estilo SP-404" ni
    "inspirado en": aunque el uso nominativo sea defendible en algunos países,
    el formulario de Play no distingue y retira primero.
 2. **Números de modelo cercanos.** El proyecto se llamaba FX-404 y ese era el
@@ -51,9 +52,9 @@ ficha, ni en capturas:
    Esta regla **se incumplió** durante varias tandas: el binario llevó 31
    grabaciones de máquinas reales, 916 250 bytes, sin una línea de licencia,
    mientras `THIRD-PARTY.md` afirmaba lo contrario. Se resolvió quitándolas, y
-   con ellas se fueron los dos ficheros que nombraban los aparatos. Los 64 de
-   ahora son CC0 y síntesis propia, sonido a sonido en
-   `Tools/fabrica/PROCEDENCIA.md`. Hoy `Tests/marcas.py` corre **sin una sola
+   con ellas se fueron los dos ficheros que nombraban los aparatos. Los 192 de
+   ahora, y los 70 tonos de los instrumentos, son CC0 y síntesis propia, sonido
+   a sonido en `Tools/fabrica/PROCEDENCIA.md` y `Tools/instrumentos/PROCEDENCIA.md`. Hoy `Tests/marcas.py` corre **sin una sola
    excepción**: ver `THIRD-PARTY.md`.
 
 ## Lo que sí es libre

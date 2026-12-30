@@ -1,4 +1,6 @@
+#include <set>
 #include "MainComponentInterno.h"
+#include "Grabados.h"
 #include <map>
 
 // ==========================================================================
@@ -2224,7 +2226,12 @@ void MainComponent::auditInstr()
             //  LA ZONA DE REFERENCIA SALE CON SUS DOS CANALES, que es lo unico
             //  que permite medir el ancho: con la mezcla ya hecha, `r` valdria
             //  1.000 siempre y la regla del ancho mediria su propia suma.
-            const auto& Z = sb->zonas[(size_t) Sintes::kZonaRef];
+            //  Lo grabado trae nueve raices y dos capas; lo sintetizado, cinco
+            //  y tres. La de referencia es la misma nota en los dos: DO central,
+            //  capa fuerte.
+            const bool grab = Grabados::grabada (f, pr);
+            const auto& Z = sb->zonas[(size_t) (grab ? (Grabados::kRaices / 2) * Grabados::kCapas + Grabados::kCapas - 1
+                                                     : Sintes::kZonaRef)];
             const int nCh = sb->buffer.getNumChannels();
             if (soloFam < 0)
             {
@@ -2248,6 +2255,8 @@ void MainComponent::auditInstr()
                       << ",\"muestras\":" << sb->buffer.getNumSamples()
                       << ",\"canales\":" << nCh
                       << ",\"forma\":" << (int) F.forma
+                      << ",\"grabado\":" << (grab ? 1 : 0)
+                      << ",\"octava\":" << Grabados::octavaDe (f, pr)
                       << ",\"ms\":" << juce::String (ms, 1)
                       << ",\"mapa\":[";
             for (int z = 0; z < sb->nZonas; ++z)
@@ -2257,7 +2266,8 @@ void MainComponent::auditInstr()
                 //  del audio sin volver a estimarla -y estimarla es otra regla,
                 //  con su propio error-. Ver `Sintes::lfoDeZona`.
                 double lfoHz = -1.0, bucleSeg = 0.0;
-                Sintes::lfoDeZona (f, pr, F.p[pr], (q.raiz + 24) / 12, 1.00, &lfoHz, &bucleSeg);
+                if (grab) Grabados::lfoDeZona (f, pr, (q.raiz + 24) / 6, &lfoHz, &bucleSeg);
+                else      Sintes::lfoDeZona (f, pr, F.p[pr], (q.raiz + 24) / 12, 1.00, &lfoHz, &bucleSeg);
                 std::cout << (z ? "," : "") << "[" << q.raiz << "," << q.capa << ","
                           << q.ini << "," << q.fin << "," << q.bucleIni << "," << q.bucleFin
                           << "," << juce::String (lfoHz, 6)
@@ -5957,7 +5967,21 @@ void MainComponent::muestraDePrueba (const juce::String& ficha)
     loadProject (kProyectoDemo);
     acaba();
     //  El piano, con la melodia del estribillo; lo demas, con el bombo. Y el canal melodico a la vista, que es el que lleva eco.
-    if (ficha == "piano") { patternSlider.setValue (6.0, juce::sendNotificationSync); selectPad (62); }
+    //  El pad se busca y no se nombra: con `62` escrito, el dia que el DEMO llevo
+    //  la melodia a otro pad la foto de la tienda salio con el piano vacio.
+    if (ficha == "piano")
+    {
+        patternSlider.setValue (6.0, juce::sendNotificationSync);
+        int mejor = 48, notas = 0;
+        for (int p = 0; p < kNumPads; ++p)
+        {
+            std::set<int> alturas;
+            for (int st = 0; st < 16; ++st)
+                if (pattern[6][(size_t) st][(size_t) p]) alturas.insert (engine.getStepNote (6, st, p));
+            if ((int) alturas.size() > notas) { notas = (int) alturas.size(); mejor = p; }
+        }
+        selectPad (mejor);
+    }
     else selectPad (0);
     ponCanalActual (1);
     refrescaRanuras();

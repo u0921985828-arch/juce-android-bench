@@ -79,7 +79,7 @@ public:
         float fuerza = 1.0f;
     };
 
-    static constexpr int kMaxZonas = 16;
+    static constexpr int kMaxZonas = 18;   // nueve raices por dos capas: ver Grabados.h
     std::array<Zona, kMaxZonas> zonas {};
     int                         nZonas = 0;
 

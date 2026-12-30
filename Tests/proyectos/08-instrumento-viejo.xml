@@ -44,6 +44,12 @@
     <PAD i="1" name="GRAND" inst="288" release="180.0"
          receta="0.000480 2.600000 0.120000 1.000000 0.003000 3.600000 0.560000 1.080000"/>
     <PAD i="2" name="MELLOW" inst="291" release="180.0"/>
+    <!--  El pad 3 es LEADS SQR LEAD -inst 9*16+0- con los ocho numeros de HARD
+          LD: una familia que se sigue sintetizando y cuyos cuatro mandos
+          propios no han cambiado, asi que aqui vuelven los OCHO. El pad 1 es
+          de las que pasaron a grabacion y solo vuelven los comunes.  -->
+    <PAD i="3" name="SQR" inst="144" release="180.0"
+         receta="0.160000 0.020000 4.000000 0.100000 0.001000 0.100000 0.050000 4.500000"/>
   </PADS>
   <FX/>
 </ZATI>

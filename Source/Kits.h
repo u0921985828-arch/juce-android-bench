@@ -9,7 +9,8 @@
 #include <vector>
 
 // ============================================================================
-//  Kits — los sesenta y cuatro sonidos con los que la app abre.
+//  Kits — los sesenta y cuatro sonidos con los que la app abre, y los ocho kits
+//  por estilos que se cargan encima.
 //
 //  ABRIR UNA CAJA DE RITMOS VACIA NO ES ABRIR UNA CAJA DE RITMOS. Lo primero
 //  que hace cualquiera al abrir un sampler es GOLPEAR, y si el primer golpe no
@@ -21,6 +22,12 @@
 //    B  MAQUINA   la caja de ritmos de los ochenta.
 //    C  TEXTURA   lo que no es un golpe: siseos, subidas, impactos, viento.
 //    D  TONOS     bajos, acordes, pinchazos y colchones.
+//
+//  Y DETRAS OCHO KITS POR ESTILOS, que no se cargan solos: salen en el catalogo,
+//  en el pack de la casa, y cada uno entra en el banco que tengas delante. Los
+//  ocho reparten IGUAL -bombo en el primer pad, caja en el segundo, bajo en el
+//  trece- asi que un patron hecho con uno se oye entero con cualquiera de los
+//  otros siete.
 //
 //  SON GRABACIONES, y todas en dominio publico: ver `Fabrica.h` y THIRD-PARTY.md.
 //  Aqui queda lo comun con los instrumentos: EL NIVEL.
@@ -34,9 +41,9 @@
 // ============================================================================
 namespace Kits
 {
-    static constexpr int kNumBanks    = 4;
+    static constexpr int kNumBanks    = 12;                         // 4 de casa + 8 por estilos
     static constexpr int kPadsPerBank = 16;
-    static constexpr int kNumSounds   = kNumBanks * kPadsPerBank;   // 64
+    static constexpr int kNumSounds   = kNumBanks * kPadsPerBank;   // 192
     static constexpr double kRate     = 48000.0;
 
     //  A CUARENTA Y OCHO Y NO A CUARENTA Y CUATRO. El aparato abre a 48 kHz en
@@ -50,7 +57,10 @@ namespace Kits
 
     inline const char* bankName (int bank)
     {
-        static const char* n[kNumBanks] = { "ACUSTICA", "MAQUINA", "TEXTURA", "TONOS" };
+        static const char* n[kNumBanks] = { "ACUSTICA", "MAQUINA", "TEXTURA", "TONOS",
+                                             "TRAP", "HOUSE", "TECHNO", "LOFI",
+                                             "BOOM BAP", "DRUM AND BASS", "DEMBOW", "MUNDO" };
+        static_assert (kNumSounds == Fabrica::kCuantos, "la tabla de Fabrica.h y los bancos no cuadran");
         return n[juce::jlimit (0, kNumBanks - 1, bank)];
     }
 
@@ -377,7 +387,7 @@ namespace Kits
     //
     //  `rampas` es false cuando esto son varias zonas pegadas: la rampa de
     //  entrada y la de salida son de los BORDES del sonido, y en un buffer de
-    //  diez zonas los bordes de las ocho de en medio no son bordes de nada.
+    //  varias zonas los bordes de las de en medio no son bordes de nada.
     inline void aplicaGanancia (float* d, int len, float g, bool rampas = true)
     {
         if (d == nullptr || len <= 0) return;

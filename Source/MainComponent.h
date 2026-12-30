@@ -3681,7 +3681,7 @@ private:
     //  Y CON SU RECETA, que es lo que hace que abrir un proyecto no cueste dos
     //  sintesis: nulo es «la de la tabla», que es como nace un preset recien
     //  elegido. Escribir la receta a mano y re-sintetizar despues rendiria los
-    //  diez zonas dos veces para dejar el pad como se queria a la primera.
+    //  varias zonas dos veces para dejar el pad como se queria a la primera.
     void ponInstrumentoEnPad (int pad, int familia, int preset,
                               const Sintes::Preset* receta = nullptr, bool movida = false);
     //  LA MISMA, PERO ESPERANDO A QUE ESTE. Existe para el banco: la de arriba

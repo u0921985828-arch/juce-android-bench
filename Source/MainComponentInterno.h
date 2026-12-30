@@ -1040,12 +1040,16 @@ inline juce::Rectangle<int> bandAbove (const juce::Component& c, int bandH,
 //  esta, y sin la propiedad vale la de la TABLA -que es exactamente como sonaba
 //  el dia que se guardo un proyecto anterior a que esto existiera-, que es la
 //  misma decision que ya tomaron el acorde, el empujon y los clips.
+static constexpr const char* kEdicionMandos = "m2";
+
 inline juce::String recetaATexto (const Sintes::Preset& r)
 {
     juce::String out;
     for (int i = 0; i < Sintes::kMandos; ++i)
         out << (i ? " " : "") << juce::String (Sintes::valor (r, i), 6);
-    return out;
+    //  LA EDICION DE LOS MANDOS, al final: una version anterior de la app lee
+    //  doce numeros y no llega hasta aqui. Ver `Sintes::mandosRehechos`.
+    return out + " " + kEdicionMandos;
 }
 
 //  De vuelta: se parte de la fila de la TABLA y se sobreescribe lo que venga.
@@ -1060,7 +1064,15 @@ inline Sintes::Preset recetaDeTexto (int familia, int preset, const juce::String
     Sintes::Preset r = Sintes::tabla()[f].p[p];
     auto toks = juce::StringArray::fromTokens (txt, " ", "");
     toks.removeEmptyStrings();
-    for (int i = 0; i < juce::jmin (toks.size(), Sintes::kMandos); ++i)
+
+    //  LOS CUATRO PRIMEROS SON DE LA FAMILIA, Y EN DIECIOCHO YA NO SON LOS
+    //  MISMOS. Un piano guardado antes de las grabaciones trae INARMONICO,
+    //  GEMELA, MARTILLO y CAJA, y esos sitios hoy son MARTILLO, CAJA, GEMELA y
+    //  SALA: leidos tal cual, el pad volvia con la sala al maximo porque ahi
+    //  ponia 1.0 de otra cosa. Sin la marca de edicion se quedan en la fila de
+    //  la tabla y los ocho comunes -que no han cambiado- si se leen.
+    const bool vieja = ! toks.contains (kEdicionMandos) && Sintes::mandosRehechos (f);
+    for (int i = vieja ? 4 : 0; i < juce::jmin (toks.size(), Sintes::kMandos); ++i)
         Sintes::ponValor (r, i, toks[i].getFloatValue());
     return Sintes::acota (f, r);
 }

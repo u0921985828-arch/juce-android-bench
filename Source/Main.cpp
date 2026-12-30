@@ -773,6 +773,23 @@ public:
                     {
                         c2->auditInstr();
                     }
+                    //  LOS OCHO KITS POR ESTILOS, que no se cargan solos al abrir
+                    //  y por eso no salen en la sesion. Ver Tests/kits.py. Lleva
+                    //  la carpeta donde dejarlos, igual que la de arriba.
+                    else if (UiAudit::env ("ZATI_KITS").isNotEmpty())
+                    {
+                        const auto kd = juce::File (UiAudit::env ("ZATI_KITS"));
+                        kd.createDirectory();
+                        for (int k = 64; k < Kits::kNumSounds; ++k)
+                            if (auto sb = Kits::render (k))
+                            {
+                                auto kf = kd.getChildFile ("kit" + juce::String (k).paddedLeft ('0', 3) + ".wav");
+                                juce::WavAudioFormat wf;
+                                std::unique_ptr<juce::AudioFormatWriter> kw (wf.createWriterFor (new juce::FileOutputStream (kf), Kits::kRate,
+                                                                             (unsigned int) sb->buffer.getNumChannels(), 24, {}, 0));
+                                if (kw != nullptr) kw->writeFromAudioSampleBuffer (sb->buffer, 0, sb->buffer.getNumSamples());
+                            }
+                    }
                     //  EL JUEGO DE ICONOS. Ver Tests/iconos.py: los tres
                     //  numeros de un dibujo -que quepa, que tenga tinta y que
                     //  no sea otro- y no una captura de pantalla.
