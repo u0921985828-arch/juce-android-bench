@@ -4237,11 +4237,12 @@ void MainComponent::auditOpen (const juce::String& pedido)
         auto acaba = [this]
         {
             const auto tope = juce::Time::getMillisecondCounter() + 60000u;
-            while ((padSaveJob != nullptr || padJob != nullptr || fabricaJob != nullptr) && juce::Time::getMillisecondCounter() < tope)
+            while ((padSaveJob != nullptr || padJob != nullptr || fabricaJob != nullptr || demoFaltan > 0) && juce::Time::getMillisecondCounter() < tope)
             {
                 if (padSaveJob != nullptr) stepPadSaveJob();
                 if (padJob != nullptr)     stepPadJob();
                 if (fabricaJob != nullptr) stepFabricaJob();
+                drenaInstrumentos();
                 juce::Thread::sleep (1);
             }
         };
@@ -5956,10 +5957,11 @@ void MainComponent::muestraDePrueba (const juce::String& ficha)
     auto acaba = [this]
     {
         const auto tope = juce::Time::getMillisecondCounter() + 60000u;
-        while ((padJob != nullptr || fabricaJob != nullptr) && juce::Time::getMillisecondCounter() < tope)
+        while ((padJob != nullptr || fabricaJob != nullptr || demoFaltan > 0) && juce::Time::getMillisecondCounter() < tope)
         {
             if (padJob != nullptr)     stepPadJob();
             if (fabricaJob != nullptr) stepFabricaJob();
+            drenaInstrumentos();
             juce::Thread::sleep (1);
         }
     };

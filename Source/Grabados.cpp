@@ -2,6 +2,7 @@
 #include "Kits.h"
 #include <atomic>
 #include <cmath>
+#include <memory>
 #include <thread>
 
 namespace Grabados
@@ -408,7 +409,7 @@ namespace Grabados
             porCanal (Z, [&] (float* d, int)
             {
                 for (int i = 0; i < rampa; ++i) d[Z.pre - rampa + i] *= (float) (1.0 + (g0 - 1.0) * i / rampa);
-                for (int i = 0; i < Z.vuelta; ++i) d[Z.pre + i] *= (float) g (i);
+                for (int i = 0; i < Z.n - Z.pre; ++i) d[Z.pre + i] *= (float) g (i % Z.vuelta);
             });
         }
 
@@ -452,15 +453,56 @@ namespace Grabados
             return T.zonas[(fuerte || T.capas < 2 ? 0 : kRaices) + raiz];
         }
 
-        double agudos (const float* const* d, int ch, int ini, int fin, float k, float polo)
+        //  LOS AGUDOS DE UNA ZONA PARA CUALQUIER INCLINACION, DE UNA PASADA. La
+        //  inclinacion es `g + k (x - g)`, con `g` lo grave: las dos energias son
+        //  parabolas en k y se despejan de seis sumas. Buscar la inclinacion
+        //  pasando el sonido entero por el filtro en cada tanteo eran trescientas
+        //  pasadas por preset, dos tercios de lo que tardaba en cargar.
+        struct Agudos
         {
-            double alta = 0, todo = 0;
-            for (int c = 0; c < ch; ++c)
+            double alta[3] {}, todo[3] {};
+
+            Agudos (const float* const* d, int ch, int ini, int fin, float polo)
             {
-                float lp = 0, prev = 0;
-                for (int i = ini; i < fin; ++i) { lp += polo * (d[c][i] - lp); const float y = lp + k * (d[c][i] - lp); const double e = (double) y - prev; alta += e * e; todo += (double) y * y; prev = y; }
+                for (int c = 0; c < ch; ++c)
+                {
+                    float lp = 0, gAntes = 0, xAntes = 0;
+                    for (int i = ini; i < fin; ++i)
+                    {
+                        const float x = d[c][i]; lp += polo * (x - lp);
+                        const double g = lp, v = x, dg = lp - gAntes, dv = x - xAntes;
+                        todo[0] += g * g;   todo[1] += g * v;   todo[2] += v * v;
+                        alta[0] += dg * dg; alta[1] += dg * dv; alta[2] += dv * dv;
+                        gAntes = lp; xAntes = x;
+                    }
+                }
             }
-            return todo > 1.0e-12 ? std::sqrt (alta / todo) : 0.0;
+
+            double con (double k = 1.0) const
+            {
+                const double j = 1.0 - k, a = j * j * alta[0] + 2.0 * j * k * alta[1] + k * k * alta[2],
+                             t = j * j * todo[0] + 2.0 * j * k * todo[1] + k * k * todo[2];
+                return t > 1.0e-12 ? std::sqrt (juce::jmax (0.0, a) / t) : 0.0;
+            }
+
+            //  La inclinacion que da `meta`, entre dos octavas del mando.
+            float busca (double meta, double lo, double hi) const
+            {
+                for (int it = 0; it < 20; ++it) { const double m = 0.5 * (lo + hi); (con (std::pow (2.0, m)) < meta ? lo : hi) = m; }
+                return (float) std::pow (2.0, 0.5 * (lo + hi));
+            }
+        };
+
+        //  Repartir `n` faenas entre los nucleos del aparato, cuatro como mucho.
+        template <typename Fn> void enParalelo (int n, Fn&& fn)
+        {
+            const int hilos = juce::jlimit (1, 4, juce::jmin (n, juce::SystemStats::getNumCpus()));
+            std::atomic<int> siguiente { 0 };
+            const auto faena = [&] { for (int k = siguiente++; k < n; k = siguiente++) fn (k); };
+            std::vector<std::thread> hebras;
+            for (int h = 1; h < hilos; ++h) hebras.emplace_back (faena);
+            faena();
+            for (auto& h : hebras) h.join();
         }
     }
 
@@ -477,6 +519,24 @@ namespace Grabados
         Zona2 Z; Z.vuelta = zonaOgg (kTonos[t], juce::jlimit (0, kRaices - 1, raiz), true).vuelta;
         if (lfoHz) *lfoHz = cuadra (Z, 5.4);
         if (bucleSeg) *bucleSeg = Z.vuelta / kSR;
+    }
+
+    void acaba (int forma, float* l, float* r, int n, int pre, int vuelta, double hz, int semilla)
+    {
+        struct Fin { float satura, coro; double cents; float sala; };
+        const Fin A = forma == Sintes::fBajo  ? Fin { 0.22f, 0.00f,  0.0, 0.00f }
+                    : forma == Sintes::fLead  ? Fin { 0.12f, 0.75f, 13.0, 0.24f }
+                    : forma == Sintes::fPluck ? Fin { 0.10f, 0.45f,  9.0, 0.32f }
+                    : forma == Sintes::fFm    ? Fin { 0.00f, 0.40f,  7.0, 0.28f }
+                    : forma == Sintes::fSync  ? Fin { 0.10f, 0.55f, 11.0, 0.24f }
+                                              : Fin { 0.00f, 0.00f,  0.0, 0.00f };
+        if (A.satura + A.coro + A.sala <= 0.0f) return;
+        Zona2 Z; Z.n = n; Z.pre = pre; Z.vuelta = vuelta; Z.ch = r != nullptr ? 2 : 1; Z.hz = hz; Z.semilla = semilla;
+        float* c[2] { l, r };
+        for (int k = 0; k < Z.ch; ++k) Z.c[k].assign (c[k], c[k] + n);
+        satura (Z, A.satura);
+        if (Z.ch == 2) { conjunto (Z, A.coro, A.cents); sala (Z, A.sala); centra (Z); if (vuelta > 0) nivela (Z); }
+        for (int k = 0; k < Z.ch; ++k) std::copy (Z.c[k].begin(), Z.c[k].end(), c[k]);
     }
 
     SampleBuffer::Ptr compone (int fi, int pi, const Preset& P, Sintes::Gama g)
@@ -751,51 +811,48 @@ namespace Grabados
         //  siete decibelios arriba y once abajo. Las dos capas con la misma inclinacion.
         {
             double y[kRaices], s0 = 0, s1 = 0, s2 = 0; bool vale = true;
+            std::vector<std::unique_ptr<Agudos>> H ((size_t) kRaices);
+            enParalelo (kRaices, [&] (int r) { const auto& Z = sb->zonas[(size_t) (r * kCapas + 1)]; H[(size_t) r] = std::make_unique<Agudos> (dst, ch, Z.ini, Z.fin, poloDe (r)); });
             for (int r = 0; r < kRaices; ++r)
             {
-                const auto& H = sb->zonas[(size_t) (r * kCapas + 1)];
-                const double a = agudos (dst, ch, H.ini, H.fin, 1.0f, poloDe (r));
+                const double a = H[(size_t) r]->con();
                 vale = vale && a > 1.0e-6; y[r] = std::log2 (juce::jmax (1.0e-6, a));
                 const double u = r - 4.0; s0 += y[r]; s1 += u * y[r]; s2 += u * u * y[r];
             }
             //  Minimos cuadrados en -4..4: sumas 9, 60 y 708.
             const double c2 = (9.0 * s2 - 60.0 * s0) / (9.0 * 708.0 - 3600.0), c1 = s1 / 60.0, c0 = (s0 - 60.0 * c2) / 9.0;
-            for (int r = 0; r < kRaices && vale; ++r)
+            if (vale) enParalelo (kRaices, [&] (int r)
             {
                 const double u = r - 4.0, meta = std::pow (2.0, c0 + c1 * u + c2 * u * u);
-                if (std::abs (std::log2 (meta) - y[r]) < 0.08) continue;
-                const auto& H = sb->zonas[(size_t) (r * kCapas + 1)];
-                double lo = -1.8, hi = 1.2;
-                for (int it = 0; it < 9; ++it) { const double m = 0.5 * (lo + hi); (agudos (dst, ch, H.ini, H.fin, (float) std::pow (2.0, m), poloDe (r)) < meta ? lo : hi) = m; }
-                for (int c = 0; c < kCapas; ++c) inclina (sb->zonas[(size_t) (r * kCapas + c)], poloDe (r), (float) std::pow (2.0, 0.5 * (lo + hi)));
-            }
+                if (std::abs (std::log2 (meta) - y[r]) < 0.08) return;
+                const float k = H[(size_t) r]->busca (meta, -1.8, 1.2);
+                for (int c = 0; c < kCapas; ++c) inclina (sb->zonas[(size_t) (r * kCapas + c)], poloDe (r), k);
+            });
         }
-        for (int r = 0; r < kRaices; ++r)
+        enParalelo (kRaices, [&] (int r)
         {
             const float polo = poloDe (r);
             const auto& S = sb->zonas[(size_t) (r * kCapas)]; const auto& H = sb->zonas[(size_t) (r * kCapas + 1)];
-            const double a = agudos (dst, ch, S.ini, S.fin, 1.0f, polo), b = agudos (dst, ch, H.ini, H.fin, 1.0f, polo), obj = T.capas > 1 ? 1.22 : 1.32;
-            if (a < 1.0e-9 || b >= a * obj) continue;
-            double lo = -6, hi = 0;
-            for (int it = 0; it < 12; ++it) { const double m = 0.5 * (lo + hi); (agudos (dst, ch, S.ini, S.fin, (float) std::pow (2.0, m), polo) < b / obj ? lo : hi) = m; }
-            inclina (S, polo, (float) std::pow (2.0, 0.5 * (lo + hi)));
+            const Agudos aS (dst, ch, S.ini, S.fin, polo), aH (dst, ch, H.ini, H.fin, polo);
+            const double a = aS.con(), b = aH.con(), obj = T.capas > 1 ? 1.22 : 1.32;
+            if (a < 1.0e-9 || b >= a * obj) return;
+            const float k = aS.busca (b / obj, -6.0, 0.0);
+            inclina (S, polo, k);
 
             //  Y LO QUE LA SUAVE NO PUEDE DAR LO PONE LA FUERTE. Un arpa o un
             //  bajo son casi un seno: quitados todos los armonicos de la suave
             //  la distancia se queda en un diez por ciento, que es un fader. Lo
             //  que falta se abre en la fuerte, y nunca mas del triple.
-            const double a2 = agudos (dst, ch, S.ini, S.fin, 1.0f, polo);
-            if (b >= a2 * 1.25) continue;
-            lo = 0; hi = 1.6;
-            for (int it = 0; it < 10; ++it) { const double m = 0.5 * (lo + hi); (agudos (dst, ch, H.ini, H.fin, (float) std::pow (2.0, m), polo) < a2 * 1.25 ? lo : hi) = m; }
-            inclina (H, polo, (float) std::pow (2.0, 0.5 * (lo + hi)));
-        }
+            const double a2 = aS.con (k);
+            if (b >= a2 * 1.25) return;
+            inclina (H, polo, aH.busca (a2 * 1.25, 0.0, 1.6));
+        });
 
         //  Y EL NIVEL: las nueve raices a la misma sonoridad, y entre las dos
         //  capas lo que pida SENS. El motor deshace ese escalon al disparar
         //  (`Zona::fuerza`), que el volumen lo pone la velocidad.
         const float razon = (float) std::pow (10.0, -(3.0 + 6.0 * P.sens) / 20.0);
-        for (int z = 0; z < kZonas; ++z)
+        enParalelo (kZonas, [&] (int z)
         {
             auto& Z = sb->zonas[(size_t) z]; const int n = Z.fin - Z.ini;
             //  LOS LADOS NO SE LLEVAN MAS DE UN DECIBELIO Y TERCIO al sumarse en el
@@ -812,23 +869,21 @@ namespace Grabados
                 }
             }
             if (! T.sostiene) domaPico (dst, ch, Z.ini, n);
-        }
+        });
 
         //  DOMAR EL PICO SE COME PARTE DE LO QUE SEPARA LAS CAPAS: en un crotalo
         //  la distancia bajaba del tercio pedido al nueve por ciento. Se vuelve a
         //  mirar con el pico ya domado y lo que falte lo cede la suave.
-        for (int r = 0; r < kRaices && ! T.sostiene; ++r)
+        if (! T.sostiene) enParalelo (kRaices, [&] (int r)
         {
             const float polo = poloDe (r);
             const auto& S = sb->zonas[(size_t) (r * kCapas)]; const auto& H = sb->zonas[(size_t) (r * kCapas + 1)];
-            const double meta = agudos (dst, ch, H.ini, H.fin, 1.0f, polo) / 1.22;
-            if (agudos (dst, ch, S.ini, S.fin, 1.0f, polo) <= meta) continue;
-            double lo = -3, hi = 0;
-            for (int it = 0; it < 9; ++it) { const double m = 0.5 * (lo + hi); (agudos (dst, ch, S.ini, S.fin, (float) std::pow (2.0, m), polo) < meta ? lo : hi) = m; }
-            inclina (S, polo, (float) std::pow (2.0, 0.5 * (lo + hi)));
-        }
+            const Agudos aS (dst, ch, S.ini, S.fin, polo);
+            const double meta = Agudos (dst, ch, H.ini, H.fin, polo).con() / 1.22;
+            if (aS.con() > meta) inclina (S, polo, aS.busca (meta, -3.0, 0.0));
+        });
 
-        for (int z = 0; z < kZonas; ++z)
+        enParalelo (kZonas, [&] (int z)
         {
             auto& Z = sb->zonas[(size_t) z]; const int n = Z.fin - Z.ini;
             const float gan = ch == 2 ? Kits::gananciaSonoridad (dst[0] + Z.ini, dst[1] + Z.ini, n) : Kits::gananciaSonoridad (dst[0] + Z.ini, n);
@@ -839,7 +894,7 @@ namespace Grabados
                 Kits::aplicaGanancia (dst[k] + Z.ini, n, gan * peso, false);
                 if (T.sostiene) std::memcpy (dst[k] + Z.fin, dst[k] + Z.bucleIni, sizeof (float) * (size_t) Sintes::kGuardas);
             }
-        }
+        });
         return SampleBuffer::Ptr (sb);
     }
 }

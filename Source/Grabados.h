@@ -46,6 +46,12 @@ namespace Grabados
     //  y entonces quien llama sintetiza: un instrumento peor, nunca un pad mudo.
     SampleBuffer::Ptr compone (int familia, int preset, const Sintes::Preset& receta, Sintes::Gama g);
 
+    //  Y EL ACABADO DE LO QUE SIGUE SIENDO SINTESIS. Un oscilador seco suena a
+    //  oscilador: lo que separa un lead de un pitido es lo que va detras. `n`
+    //  muestras de una zona recien rendida, con la vuelta en [pre, pre+vuelta) y
+    //  `r` nulo en mono. Vuelta 0 es lo que se apaga solo.
+    void acaba (int forma, float* l, float* r, int n, int pre, int vuelta, double hz, int semilla);
+
     //  PARA EL BANCO: el vaiven de esa zona, ya cuadrado con su bucle, y lo que
     //  dura el bucle. Mismo contrato que `Sintes::lfoDeZona`.
     void lfoDeZona (int familia, int preset, int raiz, double* lfoHz, double* bucleSeg);

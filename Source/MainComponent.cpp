@@ -12367,7 +12367,7 @@ void MainComponent::stepFabricaJob()
         return;
     }
 
-    if (mezclaDemoPendiente) mezclaDemo();
+    if (mezclaDemoPendiente) traeInterpretesDemo();
     if (fabricaBarra) { fabricaBarra = false; endBusy(); }
 }
 
@@ -12391,6 +12391,7 @@ void MainComponent::esperaFabrica()
         stepFabricaJob();
         if (fabricaJob != nullptr) juce::Thread::sleep (2);
     }
+    if (demoFaltan > 0) esperaInstrumentos();
 }
 
 void MainComponent::loadFactoryKits (int onlyBank)
@@ -16693,12 +16694,30 @@ void MainComponent::patronDemo()
 //  demo#cancion: EL PROYECTO DEMO, una cancion entera de casi tres minutos. Ocho patrones con su oficio
 //  -tres de bateria; bajo, acordes, guitarra de estrofa, estribillo y puente- y un arreglo de sesenta y
 //  cuatro compases en cuatro carriles: bateria, bajo, acordes y melodia. La menor, 90, con el arrastre a mano.
-//  Todo son pads de la fabrica; el cero de cada uno es la nota de `hz` en Fabrica.h.
+//  La bateria y los efectos son pads de la fabrica; lo que canta son instrumentos, cada nota con su toma.
+//  Un solo sonido estirado una octava a cada lado es lo que hacia que el DEMO sonara a juguete.
+struct InterpreteDemo { int pad, familia, preset; float tono; };
+static constexpr int kDoInstrumento = 48;                  // la nota midi del cero de un instrumento
+static constexpr InterpreteDemo kInterpretesDemo[] = {
+    { 48, 11,  6,  0.0f },      // bajo       BASS GT
+    { 57,  2,  1,  0.0f },      // piano      TREM EP
+    { 54,  5,  7,  0.0f },      // colchon    SOFT PAD
+    { 60,  4,  6,  0.0f },      // cuerdas    LUSH
+    { 51,  8, 10,  0.0f },      // metales    BIG BAND
+    { 56, 11,  4, 12.0f },      // guitarra   JAZZ GT, que canta por encima del Do 5
+    { 55, 12,  1, 12.0f },      // vibrafono  VIBES
+    { 63, 15,  0, 12.0f } };    // arpegio    HARP
+
 void MainComponent::cancionDemo()
 {
     bpmSlider.setValue (90.0, juce::sendNotificationSync);
     const int pc = engine.pasosPorCompas();
     auto largo = [this] (int banco, int pasos) { engine.setPatternLength (banco, pasos); };
+    const auto cero = [] (int pad)       // la nota midi que suena en el cero de ese pad
+    {
+        for (const auto& q : kInterpretesDemo) if (q.pad == pad) return kDoInstrumento + (int) q.tono;
+        return kDoInstrumento;
+    };
     enum { kick = 0, snare, hat, open, rim, tomLo, tomMi, tomHi, clap, ride, crash, shake, conga, cowbell, tamb,
            vinilo = 32, riser = 34, impacto = 36, subidaPlato = 45,
            bajo = 48, metales = 51, final_ = 52, colchon = 54, campana = 55, puls = 56, tecla = 57, cuerda = 60, arpegio = 63 };
@@ -16716,7 +16735,8 @@ void MainComponent::cancionDemo()
         if (t != 0) engine.setStepNudge (banco, paso, pad, t);
         //  LA FUERZA TAMBIEN ES TIMBRE: un parche, una cuerda o una lamina tocados flojo suenan mas oscuros, y no
         //  solo mas bajo. Es el filtro del paso, abierto del todo en los golpes fuertes.
-        if (pad == snare || pad == hat || pad == shake || pad == bajo || pad == puls || pad == tecla)
+        //  Los instrumentos no lo necesitan: ya traen una toma floja y una fuerte.
+        if (pad == snare || pad == hat || pad == shake)
             engine.setStepLock (banco, paso, pad, juce::jlimit (72, 100, 100 - (100 - vel) * 2 / 5));
     };
     //  Un renglon de caja de ritmos: cada caracter es un paso, y la fuerza va del 1 al 9.
@@ -16767,14 +16787,14 @@ void MainComponent::cancionDemo()
     ritmo (2, tomLo, "..............79");
     ritmo (2, hat,   "7.4.7.4.........", 0, 2);
 
-    //  P4 BAJO: con el bombo, la octava floja y la ultima nota llevando al acorde que viene. BASS es un La 1.
+    //  P4 BAJO: con el bombo, la octava floja y la ultima nota llevando al acorde que viene.
     static constexpr Nota linea[] = {
         {  0, 29, 6, 104 }, {  7, 29, 2, 70 }, { 10, 36, 3, 92 }, { 13, 33, 2, 78 }, { 15, 27, 1, 70 },
         { 16, 28, 6, 104 }, { 23, 28, 2, 70 }, { 26, 35, 2, 90 }, { 29, 28, 2, 82 }, { 31, 32, 1, 74 },
         { 32, 33, 6, 104 }, { 39, 33, 2, 72 }, { 42, 40, 3, 92 }, { 45, 38, 1, 70 }, { 46, 36, 2, 82 },
         { 48, 31, 5, 102 }, { 53, 31, 2, 70 }, { 55, 34, 1, 72 }, { 56, 36, 5, 100 }, { 61, 36, 1, 72 }, { 62, 34, 1, 80 }, { 63, 31, 1, 74 } };
     largo (3, 4 * pc);
-    for (const auto& n : linea) pon (3, bajo, n.paso, n.midi - 33, n.vel, n.pasos * 4 - 1, 2);
+    for (const auto& n : linea) pon (3, bajo, n.paso, n.midi - cero (bajo), n.vel, n.pasos * 4 - 1, 2);
 
     //  P5 ACORDES: Fa con novena, Mi con la novena alta, La menor y el Sol menor que vuelve a Fa por Do. El piano
     //  electrico los toca movidos y el colchon los sostiene por debajo.
@@ -16787,10 +16807,10 @@ void MainComponent::cancionDemo()
         {  0, 16, 88, { 57, 60, 64, 0 } }, { 16, 16, 88, { 56, 59, 62, 0 } }, { 32, 16, 88, { 55, 60, 64, 0 } },
         { 48,  8, 88, { 58, 62, 65, 0 } }, { 56,  8, 88, { 58, 60, 64, 0 } } };
     largo (4, 4 * pc);
-    for (const auto& a : piano)  acorde (4, tecla, 64, a, 3);
-    for (const auto& a : sosten) acorde (4, colchon, 57, a);
+    for (const auto& a : piano)  acorde (4, tecla, cero (tecla), a, 3);
+    for (const auto& a : sosten) acorde (4, colchon, cero (colchon), a);
 
-    //  P6 GUITARRA DE ESTROFA, en PLUCK (La 4), con el vibrafono (Mi 5) contestando donde ella respira.
+    //  P6 GUITARRA DE ESTROFA, con el vibrafono contestando donde ella respira.
     static constexpr Nota estrofa[] = {
         {  2, 72, 2,  84 }, {  4, 71, 2, 76 }, {  6, 72, 1, 80 }, {  7, 75, 1, 50 }, {  8, 76, 5, 104 }, { 14, 74, 2, 78 },
         { 16, 71, 4,  96 }, { 20, 68, 3, 82 }, { 24, 74, 3, 98 }, { 27, 72, 1, 70 }, { 28, 71, 4, 86 },
@@ -16798,8 +16818,8 @@ void MainComponent::cancionDemo()
         { 48, 77, 3,  98 }, { 51, 74, 3, 82 }, { 54, 70, 2, 78 }, { 56, 69, 5, 94 }, { 62, 67, 1, 66 }, { 63, 69, 1, 72 } };
     static constexpr Nota respuesta[] = { { 12, 79, 4, 62 }, { 30, 80, 2, 54 }, { 31, 83, 4, 64 }, { 58, 81, 2, 60 }, { 60, 76, 4, 56 } };
     largo (5, 4 * pc);
-    for (const auto& n : estrofa)   pon (5, puls,    n.paso, n.midi - 69, n.vel, n.pasos * 4 - 1, n.vel < 60 ? 28 : 4);   // las flojas son adornos: pegadas a la que viene
-    for (const auto& n : respuesta) pon (5, campana, n.paso, n.midi - 76, n.vel, n.pasos * 4 + 6);
+    for (const auto& n : estrofa)   pon (5, puls,    n.paso, n.midi - cero (puls), n.vel, n.pasos * 4 - 1, n.vel < 60 ? 28 : 4);   // las flojas son adornos: pegadas a la que viene
+    for (const auto& n : respuesta) pon (5, campana, n.paso, n.midi - cero (campana), n.vel, n.pasos * 4 + 6);
 
     //  P7 ESTRIBILLO: la misma guitarra en octavas y el vibrafono con ella, las cuerdas abiertas y los metales a golpes.
     static constexpr Nota estribillo[] = {
@@ -16816,12 +16836,12 @@ void MainComponent::cancionDemo()
     largo (6, 4 * pc);
     for (const auto& n : estribillo)
     {
-        pon (6, puls, n.paso, n.midi - 69, n.vel, n.pasos * 4 - 1, 3);
-        engine.setStepExtra (6, n.paso, puls, 0, n.midi - 69 - 12, true);
-        pon (6, campana, n.paso, n.midi - 76, n.vel * 3 / 4, n.pasos * 4 + 6, 3);
+        pon (6, puls, n.paso, n.midi - cero (puls), n.vel, n.pasos * 4 - 1, 3);
+        engine.setStepExtra (6, n.paso, puls, 0, n.midi - cero (puls) - 12, true);
+        pon (6, campana, n.paso, n.midi - cero (campana), n.vel * 3 / 4, n.pasos * 4 + 6, 3);
     }
-    for (const auto& a : cuerdas)     acorde (6, cuerda, 60, a);
-    for (const auto& a : golpesMetal) acorde (6, metales, 57, a, 2);
+    for (const auto& a : cuerdas)     acorde (6, cuerda, cero (cuerda), a);
+    for (const auto& a : golpesMetal) acorde (6, metales, cero (metales), a, 2);
 
     //  P8 PUENTE, con su propia armonia: Re menor, Mi menor, Fa y el Mi que devuelve al estribillo. El arpegio abre
     //  el filtro a lo largo de los cuatro compases, el bajo solo pisa y el colchon crece.
@@ -16831,16 +16851,16 @@ void MainComponent::cancionDemo()
     static constexpr int raices[4] = { 38, 40, 29, 28 };
     static constexpr int dibujo[8] = { 0, 1, 2, 3, 2, 1, 3, 2 };
     largo (7, 4 * pc);
-    for (const auto& a : puente) { acorde (7, tecla, 64, a, 3); acorde (7, colchon, 57, { a.paso, a.pasos, 92, { a.notas[0], a.notas[1], a.notas[2], 0 } }); }
+    for (const auto& a : puente) { acorde (7, tecla, cero (tecla), a, 3); acorde (7, colchon, cero (colchon), { a.paso, a.pasos, 92, { a.notas[0], a.notas[1], a.notas[2], 0 } }); }
     for (int c = 0; c < 4; ++c)
     {
-        pon (7, bajo, c * pc, raices[c] - 33, 98, 50);
-        pon (7, bajo, c * pc + 14, raices[c] - 33 + (c == 3 ? 0 : 7), 72, 6);
+        pon (7, bajo, c * pc, raices[c] - cero (bajo), 98, 50);
+        pon (7, bajo, c * pc + 14, raices[c] - cero (bajo) + (c == 3 ? 0 : 7), 72, 6);
         const auto& a = puente[c == 3 ? 4 : c];
         for (int k = 0; k < 16; ++k)
         {
             const int paso = c * pc + k;
-            pon (7, arpegio, paso, a.notas[(size_t) dibujo[k & 7]] + (k & 8 ? 12 : 0) - 67 + (k & 8 ? 0 : 12), (k % 4) == 0 ? 92 : (k & 1) ? 54 : 72, 5);
+            pon (7, arpegio, paso, a.notas[(size_t) dibujo[k & 7]] + 12 - cero (arpegio), (k % 4) == 0 ? 92 : (k & 1) ? 54 : 72, 5);
             engine.setStepLock (7, paso, arpegio, 60 + 40 * paso / (4 * pc - 1));
         }
     }
@@ -16897,8 +16917,23 @@ void MainComponent::cancionDemo()
     mezclaDemoPendiente = true;       // el kit llega despues y cada pad vuelve entonces a su defecto
 }
 
-//  LA MEZCLA DEL DEMO, con el kit ya puesto: cada familia a su canal con lo que le hace falta. Los 64 sonidos salen
-//  igualados de sonoridad, asi que aqui la ganancia es el plano de cada instrumento y nada mas.
+//  LOS INSTRUMENTOS DEL DEMO, encima del kit y por el camino de siempre: se rinden en la hebra de sintesis con la
+//  barra puesta. Mientras quede alguno los pads estan ocupados -ver `padsBusy`- y el ultimo en llegar mezcla.
+void MainComponent::traeInterpretesDemo()
+{
+    demoFaltan = (int) std::size (kInterpretesDemo);
+    for (const auto& q : kInterpretesDemo) ponInstrumentoEnPad (q.pad, q.familia, q.preset);
+}
+
+void MainComponent::llegaInterpreteDemo()
+{
+    if (demoFaltan <= 0 || --demoFaltan > 0 || ! mezclaDemoPendiente) return;
+    for (const auto& q : kInterpretesDemo) { padPitch[(size_t) q.pad] = q.tono; engine.setPadPitch (q.pad, q.tono); }
+    mezclaDemo();
+}
+
+//  LA MEZCLA DEL DEMO, con el kit y los ocho instrumentos ya puestos: cada familia a su canal con lo que le hace
+//  falta. Todos salen igualados de sonoridad, asi que aqui la ganancia es el plano de cada uno y nada mas.
 void MainComponent::mezclaDemo()
 {
     mezclaDemoPendiente = false;
@@ -16914,11 +16949,11 @@ void MainComponent::mezclaDemo()
         {  2, cPlatos,  0.80f,  0.18f,   5.0f, true  }, {  3, cPlatos,  0.64f,  0.18f,   5.0f, true  },     // HAT, OPEN
         {  9, cPlatos,  0.40f, -0.30f,   5.0f, false }, { 10, cPlatos,  0.90f, -0.20f,   5.0f, true  },     // RIDE, CRASH
         { 11, cPlatos,  0.40f, -0.35f,   5.0f, true  }, { 14, cPlatos,  0.40f,  0.40f,   5.0f, true  },     // SHAKE, TAMB
-        { 48, cBajo,    1.50f,  0.00f,  45.0f, true  },                                                     // BASS
-        { 57, cPiano,   0.62f,  0.00f, 220.0f, true  },                                                     // KEY
-        { 54, cFondo,   0.36f,  0.00f, 450.0f, true  }, { 60, cFondo,   0.60f,  0.00f, 450.0f, true  },     // PAD, STRING
-        { 51, cFondo,   0.52f,  0.20f,  60.0f, true  }, { 63, cFondo,   0.40f, -0.15f, 180.0f, false },     // STAB, ARP
-        { 55, cMelodia, 0.47f, -0.25f, 600.0f, false }, { 56, cMelodia, 0.78f,  0.08f, 140.0f, true  },     // BELL, PLUCK
+        { 48, cBajo,    1.50f,  0.00f,  45.0f, true  },                                                     // BASS GT
+        { 57, cPiano,   0.76f,  0.00f, 220.0f, true  },                                                     // TREM EP
+        { 54, cFondo,   0.50f,  0.00f, 600.0f, true  }, { 60, cFondo,   0.78f,  0.00f, 450.0f, true  },     // SOFT PAD, LUSH
+        { 51, cFondo,   1.80f,  0.20f, 180.0f, true  }, { 63, cFondo,   0.72f, -0.15f, 500.0f, false },     // BIG BAND, HARP
+        { 55, cMelodia, 0.70f, -0.25f, 600.0f, false }, { 56, cMelodia, 0.82f,  0.08f, 200.0f, true  },     // VIBES, JAZZ GT
         { 32, cEfectos, 0.14f,  0.00f,  40.0f, true  }, { 34, cEfectos, 0.32f,  0.00f,   5.0f, true  },     // VINYL, RISER
         { 36, cEfectos, 0.55f,  0.00f,   5.0f, true  }, { 45, cEfectos, 0.42f,  0.00f,   5.0f, true  },     // IMPACT, SWELL
         { 52, cPiano,   0.80f,  0.00f, 300.0f, true  } };                                                   // CHORD
@@ -16933,20 +16968,21 @@ void MainComponent::mezclaDemo()
     }
     for (int p : { 2, 3 }) { padChokeUI[(size_t) p] = 1; engine.setPadChoke (p, 1); }     // el charles cerrado calla al abierto
 
-    //  Cuanto empuja cada canal contra su limitador. En el estribillo, medido pista a pista (LUFS): bombo -21, caja -24,
-    //  bajo -23, piano -23, guitarra -22, cuerdas y vibrafono -24; el total, a -13 antes del limitador de la escucha.
-    static constexpr float faders[] = { 2.50f, 2.90f, 1.60f, 4.00f, 2.25f, 1.95f, 2.75f, 1.50f };
+    //  Cuanto empuja cada canal contra su limitador. En el estribillo, medido pista a pista (LUFS): bombo -20, caja -23,
+    //  platos -23, bajo -22, piano -22, guitarra -21, cuerdas y vibrafono -22, metales -27; el total, a -14 con -1 de pico.
+    static constexpr float faders[] = { 4.00f, 3.60f, 1.85f, 4.00f, 2.70f, 2.40f, 3.30f, 1.50f };
     for (int c = cBombo; c <= cEfectos; ++c) engine.setCanalGain (c, faders[c]);
 
     //  p3, p4 y p5 a cero se quedan en su defecto.
     struct Puesto { int canal, ranura, fx; float p0, p1, mix, p3, p4, p5; };
     static constexpr Puesto cadena[] = {
-        { cBombo,   0, AudioEngine::kFxPre,   0.15f,   0.45f, 1.00f, 0.0f, 0.0f, 0.0f },
-        { cBombo,   1, AudioEngine::kFxLim,  -7.0f,   30.0f,  1.00f, 0.0f, 0.0f, 0.0f },
+        { cBombo,   0, AudioEngine::kFxHpf,  44.0f,    0.707f, 1.0f, 0.0f, 0.0f, 0.0f },
+        { cBombo,   1, AudioEngine::kFxPre,   0.18f,   0.50f, 1.00f, 0.0f, 0.0f, 0.0f },
+        { cBombo,   2, AudioEngine::kFxLim,  -8.0f,   30.0f,  1.00f, 0.0f, 0.0f, 0.0f },
         { cCaja,    0, AudioEngine::kFxGeq,   0.0f,    1.0f,  1.00f, 0.0f, 0.0f, 0.0f },
         { cCaja,    1, AudioEngine::kFxCmp, -24.0f,    3.0f,  1.00f, 0.0f, 12.0f, 90.0f },
         { cCaja,    2, AudioEngine::kFxRev,   0.35f,   0.50f, 0.12f, 0.0f, 0.0f, 0.0f },
-        { cCaja,    3, AudioEngine::kFxLim,  -4.5f,   40.0f,  1.00f, 0.0f, 0.0f, 0.0f },
+        { cCaja,    3, AudioEngine::kFxLim,  -9.0f,   40.0f,  1.00f, 0.0f, 0.0f, 0.0f },
         { cPlatos,  0, AudioEngine::kFxHpf, 280.0f,    0.707f, 1.0f, 0.0f, 0.0f, 0.0f },
         { cPlatos,  1, AudioEngine::kFxRev,   0.30f,   0.50f, 0.07f, 0.0f, 0.0f, 0.0f },
         { cBajo,    0, AudioEngine::kFxGeq,   0.0f,    1.0f,  1.00f, 0.0f, 0.0f, 0.0f },
@@ -16982,8 +17018,8 @@ void MainComponent::mezclaDemo()
     static constexpr Curva curvas[] = {
         { cCaja,    {  0.0f,  1.5f, -2.5f, -1.0f,  0.5f, 2.5f,  0.5f } },
         { cBajo,    {  0.0f, -2.0f, -1.5f,  2.5f,  2.0f, 0.0f,  0.0f } },
-        { cPiano,   {  0.0f, -1.0f, -2.5f, -1.5f,  1.0f, 4.0f,  4.0f } },
-        { cMelodia, {  0.0f, -2.0f, -3.0f, -1.5f,  1.5f, 4.5f,  4.5f } } };
+        { cPiano,   {  0.0f, -1.0f, -2.5f, -1.5f,  1.0f, 5.0f,  6.0f } },
+        { cMelodia, {  0.0f, -2.0f, -3.0f, -1.5f,  1.5f, 5.5f,  6.0f } } };
     for (const auto& q : curvas)
         for (int b = 0; b < 7; ++b) engine.setGeqBanda (q.canal, b, q.dB[b]);
     ponCanalActual (antes);
@@ -17025,6 +17061,7 @@ void MainComponent::padPorDefecto (int i)
 
     padName[k]    = {};
     padDeFabrica[k] = false;
+    ++sintesMarca[k];                       // y un instrumento a medio cargar ya no es de este pad
     padPitch[k]   = 0.0f;
     padCents[k]   = 0.0f;
     padKeepLen[k] = false;
@@ -23310,9 +23347,9 @@ void MainComponent::ponInstrumentoEnPad (int pad, int familia, int preset,
 
     //  Y SE RINDE EN OTRO HILO, con la barra de trabajo puesta.
     //
-    //  Cuesta **473 ms de mediana y 1.6 s el peor** medidos en `Tests/instr.py`
-    //  -quince zonas rendidas a cuatro veces la tasa y diezmadas-, y hasta esta
-    //  tanda corria aqui mismo: elegir un instrumento congelaba la interfaz ese
+    //  Cuesta **un decimo de segundo de mediana y un cuarto el peor** en cuatro
+    //  nucleos de ordenador -y varias veces eso en un telefono modesto-, y al
+    //  principio corria aqui mismo: elegir un instrumento congelaba la interfaz ese
     //  tiempo entero. Poner un `beginBusy` delante no arreglaba nada, y esa fue
     //  la primera version: `beginBusy` PIDE un repintado, y el repintado lo
     //  atiende el hilo de mensajes, que es justo el que iba a quedarse
@@ -23363,6 +23400,8 @@ void MainComponent::drenaInstrumentos()
             continue;
         }
         endBusy();
+        //  Al salir de la vuelta, llegue a montarse o no: la cuenta no puede quedarse a medias.
+        const juce::ScopeGuard cuentaDemo { [this] { llegaInterpreteDemo(); } };
         //  La marca dice quien pidio esto. Si el pad cambio de instrumento
         //  mientras se rendia -dos toques seguidos en la lista- lo que ha
         //  llegado es del penultimo elegido y pisarlo seria poner el que la
@@ -23434,7 +23473,7 @@ void MainComponent::montaInstrumentoRendido (int pad, SampleBuffer::Ptr sb,
 //  exactamente el fallo que esto viene a no tener.
 void MainComponent::esperaInstrumentos()
 {
-    //  Diez segundos de tope: el peor medido es 1.6 s por instrumento. Un tope
+    //  Diez segundos de tope: el peor medido es un cuarto de segundo por instrumento. Un tope
     //  y no un bucle abierto porque una medida que se cuelga no dice nada, y
     //  una que sale por el tope deja el pad vacio y hace fallar a quien lo lea.
     const double topeMs = 10000.0;
@@ -23484,7 +23523,7 @@ void MainComponent::resintetizaInstrumento (int pad)
 
     //  EN LA HEBRA DE SINTESIS, como elegir el instrumento. Esto rendia aqui
     //  mismo: soltar un mando de la ficha paraba la interfaz lo que cuesta
-    //  rendir -473 ms de mediana y 1610 el peor en `Tests/instr.py`- (Tribunal
+    //  rendir (Tribunal
     //  2026-09, 4.2). La marca es la misma que la de elegir: si mientras rinde
     //  se suelta otro mando o se elige otro instrumento, lo que llega es viejo
     //  y se tira.
@@ -24293,7 +24332,7 @@ bool MainComponent::padsBusy()
     //  abrir un proyecto mientras las hebras siguen colocando sonidos dejaria
     //  el banco mezclado, que es el mismo fallo que esta funcion ya evitaba
     //  entre abrir y guardar.
-    if (padJob == nullptr && padSaveJob == nullptr && fabricaJob == nullptr) return false;
+    if (padJob == nullptr && padSaveJob == nullptr && fabricaJob == nullptr && demoFaltan == 0) return false;
     status.setText (T ("Espera a que termine %1", busyWhat.toLowerCase()),
                     juce::dontSendNotification);
     return true;

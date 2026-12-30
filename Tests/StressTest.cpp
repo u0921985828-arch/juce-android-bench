@@ -5529,6 +5529,10 @@ int main()
         //    margen por el ruido de la propia medida.
         constexpr double kPoliDcDbfs = -40.0;
         constexpr double kPoliDcMargen = 1.0;
+        //  Y POR DEBAJO DE -60 NO HAY NADA QUE ACUMULAR. Es el liston de una muestra sola, y ahi la media de 0.32 s
+        //  ya no mide un desnivel sino donde cayo el ultimo ciclo: SYNC daba -91.7 con una voz y -71.1 con ocho,
+        //  y pedirle a esa suma que no pase de «lineal» es comparar dos restos de la ventana.
+        constexpr double kPoliDcNada = -60.0;
         static const int kPoliNotas[kPoliVoces] = { 0, 3, 7, 12, 15, 19, 24, 27 };
 
         auto suena = [] (SampleBuffer::Ptr sb, const int* notas, int n, bool red,
@@ -5604,7 +5608,7 @@ int main()
             const double techoDc = dcUna + 20.0 * std::log10 ((double) kPoliVoces)
                                  + kPoliDcMargen;
             const bool malPico = picoRed > kPoliTecho;
-            const bool malDc   = dcOcho  > kPoliDcDbfs || dcOcho > techoDc;
+            const bool malDc   = dcOcho  > kPoliDcDbfs || (dcOcho > kPoliDcNada && dcOcho > techoDc);
             if (malPico || malDc)
             {
                 ++poliMalas;

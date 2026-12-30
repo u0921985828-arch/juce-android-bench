@@ -1560,6 +1560,9 @@ private:
     void cancionDemo();  // demo#cancion
     void mezclaDemo();
     bool mezclaDemoPendiente = false;
+    int  demoFaltan = 0;                    // instrumentos del DEMO que aun se estan rindiendo
+    void traeInterpretesDemo();
+    void llegaInterpreteDemo();
     static constexpr const char* kProyectoDemo = "DEMO";   // producto#1: de solo lectura
     static bool esDemo (const juce::String& name);
     void songPorDefecto();

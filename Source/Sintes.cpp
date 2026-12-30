@@ -496,6 +496,11 @@ namespace Sintes
 
         double ph = 0.0, ph2 = 0.0, ph3 = 0.0, ph4 = 0.0, phm = 0.0, lfo = 0.0;
 
+        //  LA SEGUNDA VOZ DE UN LEAD: la octava, y la quinta solo en FIFTHS. Una quinta puesta en los dieciseis
+        //  convertia cualquier melodia en organo de feria. El preset se lee de la semilla, que es su identidad.
+        const double voz3 = (F.forma == fLead && (semilla - 1) / 91 % 97 == 4) ? 1.498307 : 2.0;
+        double phU[2] { 0.37, 0.71 };                                       // y las dos sierras de al lado de un pluck
+
         //  LA MUESTRA ANTERIOR DEL PORTADOR DE FM. De las veinticuatro formas es
         //  la unica que necesita su propia salida de vuelta: un operador que se
         //  modula a si mismo pasa de seno a sierra de forma continua, y eso no
@@ -552,7 +557,8 @@ namespace Sintes
                     const float mezcla = 0.5f * (sawBl (ph, inc) + sawBl (ph2, i2))
                                        + P.p4 * (float) std::sin (juce::MathConstants<double>::twoPi * ph3);
                     const float ef = env (te, juce::jmax (0.02f, P.dec));
-                    f1.set (juce::jlimit (40.0, nyq, hz * brillo * (1.0 + (double) (P.p2 * ef))), P.p3);
+                    //  Y UN SUELO FIJO, que es lo que se oye del bajo en un telefono: sin el, 2 kHz quedaba a -26 dB y 4 a -59.
+                    f1.set (juce::jlimit (40.0, nyq, (hz + 230.0) * brillo * (1.0 + (double) (P.p2 * ef))), P.p3);
                     v = limita (1.3f * f1.lp (mezcla));
                     break;
                 }
@@ -587,10 +593,16 @@ namespace Sintes
                     //  resonancia, p4 cuerpo una octava abajo.
                     ph  += inc;       if (ph  >= 1.0) ph  -= 1.0;
                     ph2 += inc * 0.5; if (ph2 >= 1.0) ph2 -= 1.0;
-                    //  El cuerpo de una octava abajo a un lado: es lo unico
-                    //  plural que un pluck tiene.
-                    const float osc = (1.0f - P.p1) * sawBl (ph, inc) + P.p1 * sqrBl (ph, inc)
-                                    + P.p4 * ladoDe (canal, -0.75) * sawBl (ph2, inc * 0.5) * 0.6f;
+                    float osc = (1.0f - P.p1) * sawBl (ph, inc) + P.p1 * sqrBl (ph, inc);
+                    //  TRES Y NO UNO: dos mas a siete y nueve cents, una a cada lado. Es lo que hace que un golpe corto
+                    //  suene a sintetizador y no a timbre de reloj.
+                    for (int u = 0; u < 2; ++u)
+                    {
+                        const double iu = inc * (u == 0 ? 0.995965 : 1.005212);
+                        phU[u] += iu; if (phU[u] >= 1.0) phU[u] -= 1.0;
+                        osc += 0.55f * ladoDe (canal, u == 0 ? -0.8 : 0.8) * ((1.0f - P.p1) * sawBl (phU[u], iu) + P.p1 * sqrBl (phU[u], iu));
+                    }
+                    osc = 0.66f * osc + P.p4 * sawBl (ph2, inc * 0.5) * 0.6f;
                     //  DOS PASTILLAS: la envolvente del filtro cae un 3%
                     //  distinta en cada lado. Un solo oscilador no se puede
                     //  repartir, asi que el ancho sale de lo unico que se mueve.
@@ -599,7 +611,7 @@ namespace Sintes
                     //  quedaban en 0.984, justo por encima del liston. Dos
                     //  pastillas de verdad no se parecen tanto.
                     const float ef = env (te, juce::jmax (0.01f, P.p2 * ((canal == 1) ? 1.22f : 0.78f)));
-                    f1.set (juce::jlimit (60.0, nyq, hz * brillo * (1.0 + 14.0 * (double) ef)), P.p3);
+                    f1.set (juce::jlimit (60.0, nyq, hz * brillo * (1.0 + 14.0 * (double) ef) + 420.0 * brillo * (0.3 + 3.0 * (double) ef)), P.p3);
                     v = limita (1.2f * f1.lp (osc));
                     break;
                 }
@@ -616,7 +628,7 @@ namespace Sintes
                     //  contra FAT LEAD, 2.62 dB- y lo que hace que un lead
                     //  corte por encima de una mezcla es que no es una sola
                     //  nota. La quinta es consonante con cualquier acorde.
-                    const double i3 = inc * 1.498307;
+                    const double i3 = inc * voz3;
                     ph  += inc;       if (ph  >= 1.0) ph  -= 1.0;
                     ph2 += inc * 0.5; if (ph2 >= 1.0) ph2 -= 1.0;
                     ph3 += i3;        if (ph3 >= 1.0) ph3 -= 1.0;
@@ -626,7 +638,9 @@ namespace Sintes
                     const float osc = pulsoBl (ph, inc, ancho)
                                     + 0.42f * ladoDe (canal, -0.60) * pulsoBl (ph3, i3, ancho * 0.7)
                                     + P.p4 * sqrBl (ph2, inc * 0.5) * 0.5f;
-                    f1.set (juce::jlimit (120.0, nyq, hz * brillo * 3.0), P.p3);
+                    //  EL FILTRO SIGUE AL TECLADO A MEDIAS. Siguiendolo entero, en DO3 un lead cortaba a 700 Hz y cuatro
+                    //  octavas de brillo se quedaban dentro: medido, 4 kHz a -52 dB de la nota. Eso es un lead debajo de una manta.
+                    f1.set (juce::jlimit (120.0, nyq, hz * brillo * 2.0 + 1800.0 * brillo), P.p3);
                     v = limita (0.62f * f1.lp (osc));
                     break;
                 }
@@ -985,7 +999,9 @@ namespace Sintes
         //  hasta que se apaga, con tope. El tope no es timidez: diez zonas de
         //  tres segundos son 5.7 MB por pad, y este buffer se queda en memoria
         //  mientras el pad exista.
-        const int pre  = F.sostiene ? (int) (kRate * juce::jlimit (0.06f, 0.70f, P.atk + 0.10f)) : 0;
+        //  LA SALA TIENE QUE ESTAR LLENA cuando empieza la vuelta, o cada vuelta la vaciaria y la volveria a llenar.
+        const bool conSala = est && F.forma != fBajo && F.forma != fSub;
+        const int pre  = F.sostiene ? (int) (kRate * juce::jlimit (conSala ? 0.40f : 0.06f, 0.70f, P.atk + 0.10f)) : 0;
 
         //  EL FUNDIDO CRUZADO. Cuarenta y cinco milisegundos LINEALES: con el
         //  cuerpo periodico el fundido es solo un seguro, y su material a los
@@ -1013,7 +1029,7 @@ namespace Sintes
             //  en la cabecera- y esa era la decision a tomar.
             cuerpoDe[r] = F.sostiene
                 ? largoBucle (hz, lfoHzDe (F.forma), cuerpoSeg, &lfoDe[r])
-                : (int) (kRate * juce::jlimit (0.25f, 1.80f, P.atk + P.dec * 2.2f + P.rel));
+                : (int) (kRate * (juce::jlimit (0.25f, 1.80f, P.atk + P.dec * 2.2f + P.rel) + (conSala ? 0.35f : 0.0f)));
             zonaDe[r] = pre + cuerpoDe[r];
             total += (zonaDe[r] + kGuardas) * kCapas;
         }
@@ -1105,6 +1121,8 @@ namespace Sintes
                 rinde (tmpL.data(), est ? tmpR.data() : nullptr, rindeLen, F, P, hz, c, semilla,
                        F.sostiene ? (float) pre / (float) kRate : -1.0f,
                        F.sostiene ? lfoDe[r] : -1.0);
+                Grabados::acaba (F.forma, tmpL.data(), est ? tmpR.data() : nullptr, rindeLen, pre,
+                                 F.sostiene ? zonaLen - pre : 0, hz, semilla);
 
                 //  EL FUNDIDO CRUZADO DEL BUCLE. Ver Sintes.h: en la costura
                 //  las dos mitades son la misma muestra, asi que la union es
@@ -1532,7 +1550,7 @@ namespace Sintes
         //  mas corta-, y lo que quita si se oye.
         if (! F.sostiene)
         {
-            const int nFade = juce::jmin (240, 1 + (int) (kRate * 0.005));
+            const int nFade = conSala ? (int) (kRate * 0.12) : juce::jmin (240, 1 + (int) (kRate * 0.005));   // la sala se apaga, no se corta
             for (int q = 0; q < kZonas; ++q)
             {
                 const auto& Z = sb->zonas[(size_t) q];

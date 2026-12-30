@@ -617,6 +617,12 @@ aparato —golpe, caja, conjunto, soplo, sala— y los cuatro mandos de la famil
 mueven esa cadena. Así dieciséis presets salen de tres o cuatro grabaciones y
 siguen siendo dieciséis sonidos, que se miden **por pares** y no de uno en uno.
 
+**Lo que se sintetiza también pasa por esa mesa.** Un oscilador seco suena a
+oscilador: los LEADS, PLUCKS, FM y SYNC salen con conjunto y sala, en estéreo, y
+los BAJOS con algo de saturación. Un pluck son tres sierras y no una, un lead
+lleva la octava —la quinta, solo FIFTHS— y el filtro sigue al teclado a medias:
+siguiéndolo entero, en DO3 un lead dejaba los 4 kHz a −52 dB de la nota.
+
 **Multizona**, que es lo que separa «una muestra afinada» de un instrumento. Lo
 grabado lleva **nueve raíces** —una cada seis semitonos, de −24 a +24— por dos
 capas de fuerza: se estira tres semitonos como mucho. Lo sintetizado lleva cinco
@@ -637,6 +643,10 @@ porque no hay nada que saltar.
 y por eso los instrumentos **no vienen puestos de fábrica**. En la gama baja van en
 mono, que son la mitad de memoria. El destino se elige en la rejilla de arriba de
 INSTRUMENTOS, y la ficha abre en el pad del que vienes.
+
+**El DEMO toca con ocho de ellos** —bajo, piano eléctrico, colchón, cuerdas,
+metales, guitarra, vibráfono y arpa—, que se cargan detrás de los sesenta y cuatro
+golpes con la misma barra puesta; el último en llegar hace la mezcla.
 
 Un proyecto guarda la **receta** —familia, preset y mandos— y no el audio. Escribir
 el WAV devolvería un pad que suena parecido y que ha dejado de ser un instrumento:
