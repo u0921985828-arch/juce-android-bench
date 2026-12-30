@@ -9702,6 +9702,15 @@ int main()
                      "el rebote se lleva el solo", difOrigen, difSin,
                      ok ? "OK" : zatiFalla());
     }
+    //  demo#mezcla: y los siete faders del grafico, que se quedaban en el motor vivo y el fichero salia plano.
+    {
+        const auto vivo = std::make_unique<AudioEngine>(), rebote = std::make_unique<AudioEngine>();
+        for (int b = 0; b < 7; ++b) vivo->setGeqBanda (3, b, (float) (b - 3) * 2.5f);
+        rebote->copyStateFrom (*vivo);
+        int van = 0;
+        for (int b = 0; b < 7; ++b) van += std::abs (rebote->getGeqBanda (3, b) - (float) (b - 3) * 2.5f) < 0.01f ? 1 : 0;
+        std::printf ("%-34s %d de 7 bandas   %s\n", "el rebote se lleva el GEQ", van, van == 7 ? "OK" : zatiFalla());
+    }
     }
 
     // -----------------------------------------------------------------

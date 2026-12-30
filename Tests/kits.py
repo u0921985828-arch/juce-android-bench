@@ -2,10 +2,10 @@
 # ============================================================================
 #  LOS SESENTA Y CUATRO SONIDOS DE FABRICA.
 #
-#  Se sintetizan en el arranque (Source/Kits.h), asi que no hay ficheros que
-#  mirar en el repositorio: lo que se mide es lo que la app deja escrito en su
-#  sesion la primera vez que abre. Eso, ademas, comprueba el camino entero -
-#  generar, asignar al pad, escribir el WAV - y no solo la sintesis.
+#  Van dentro del binario en Ogg (Source/kit), pero no se miran ahi: lo que se
+#  mide es lo que la app deja escrito en su sesion la primera vez que abre. Eso
+#  comprueba el camino entero -abrir, asignar al pad, escribir el WAV- y no
+#  solo los ficheros.
 #
 #  Lo que un kit tiene que cumplir, y por que cada cosa:
 #

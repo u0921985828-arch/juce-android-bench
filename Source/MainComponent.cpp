@@ -16688,135 +16688,162 @@ void MainComponent::patronDemo()
     refreshStepGrid();
 }
 
-//  demo#cancion: EL PROYECTO DEMO, una cancion entera de dos minutos. Ocho patrones con su oficio
-//  -tres de bateria; bajo, acordes, dos melodias y un arpegio- y un arreglo de sesenta y cuatro
-//  compases en cuatro carriles: bateria, bajo, acordes y melodia. La menor, 120.
-//  Todo son pads de la fabrica; el cero de cada uno es la nota de `hz` en FabricaSonidos.h.
+//  demo#cancion: EL PROYECTO DEMO, una cancion entera de casi tres minutos. Ocho patrones con su oficio
+//  -tres de bateria; bajo, acordes, guitarra de estrofa, estribillo y puente- y un arreglo de sesenta y
+//  cuatro compases en cuatro carriles: bateria, bajo, acordes y melodia. La menor, 90, con el arrastre a mano.
+//  Todo son pads de la fabrica; el cero de cada uno es la nota de `hz` en Fabrica.h.
 void MainComponent::cancionDemo()
 {
-    bpmSlider.setValue (120.0, juce::sendNotificationSync);
+    bpmSlider.setValue (90.0, juce::sendNotificationSync);
     const int pc = engine.pasosPorCompas();
     auto largo = [this] (int banco, int pasos) { engine.setPatternLength (banco, pasos); };
-    auto pon = [this] (int banco, int pad, int paso, int semis, int vel, int cuartos)
+    enum { kick = 0, snare, hat, open, rim, tomLo, tomMi, tomHi, clap, ride, crash, shake, conga, cowbell, tamb,
+           vinilo = 32, riser = 34, impacto = 36, subidaPlato = 45,
+           bajo = 48, metales = 51, final_ = 52, colchon = 54, campana = 55, puls = 56, tecla = 57, cuerda = 60, arpegio = 63 };
+    //  EL ARRASTRE: la semicorchea debil llega tarde. Va en cada paso y no en SWING, que es del transporte y se
+    //  quedaria puesto en el proyecto siguiente. `tarde` lo mueve ademas en centesimas de paso, y la fuerza baila
+    //  un poco sola: dos golpes seguidos iguales son lo primero que suena a maquina.
+    auto pon = [this] (int banco, int pad, int paso, int semis, int vel, int cuartos, int tarde = 0)
     {
         pattern[(size_t) banco][(size_t) paso][(size_t) pad] = true;
         engine.setStep (banco, paso, pad, true);
         if (semis != 0)  engine.setStepNote (banco, paso, pad, semis);
-        engine.setStepVel (banco, paso, pad, vel);
-        if (cuartos > 0) engine.setStepLen (banco, paso, pad, juce::jmin (63, cuartos));
-        //  EL ARRASTRE: la semicorchea debil llega un poco tarde. Va en cada paso y no en SWING, que es
-        //  del transporte y se quedaria puesto en el proyecto siguiente.
-        if ((paso & 1) != 0) engine.setStepNudge (banco, paso, pad, 9);
+        engine.setStepVel (banco, paso, pad, juce::jlimit (1, 127, vel + ((paso * 7 + pad * 3) % 5 - 2) * 2));
+        if (cuartos > 0) engine.setStepLen (banco, paso, pad, cuartos);
+        const int t = tarde + ((paso & 1) != 0 ? 18 : 0) + (paso * 5 + pad) % 3;
+        if (t != 0) engine.setStepNudge (banco, paso, pad, t);
+        //  LA FUERZA TAMBIEN ES TIMBRE: un parche, una cuerda o una lamina tocados flojo suenan mas oscuros, y no
+        //  solo mas bajo. Es el filtro del paso, abierto del todo en los golpes fuertes.
+        if (pad == snare || pad == hat || pad == shake || pad == bajo || pad == puls || pad == tecla)
+            engine.setStepLock (banco, paso, pad, juce::jlimit (72, 100, 100 - (100 - vel) * 2 / 5));
     };
     //  Un renglon de caja de ritmos: cada caracter es un paso, y la fuerza va del 1 al 9.
-    auto ritmo = [&pon] (int banco, int pad, const char* r, int desde = 0)
+    auto ritmo = [&pon] (int banco, int pad, const char* r, int desde = 0, int tarde = 0)
     {
         for (int i = 0; r[i] != 0; ++i)
-            if (r[i] != '.') pon (banco, pad, desde + i, 0, 10 + 13 * (r[i] - '0'), 0);
+            if (r[i] != '.' && r[i] != ' ') pon (banco, pad, desde + i, 0, 10 + 13 * (r[i] - '0'), 0, tarde);
     };
-    enum { kick = 0, snare, hat, open, rim, tomLo, tomMi, tomHi, clap, ride, crash, shake, conga, cowbell,
-           riser = 34, impacto = 36, subidaPlato = 45,
-           bajo = 48, colchon = 54, campana = 55, puls = 56, tecla = 57, cuerda = 60, solista = 62, arpegio = 63 };
+    struct Acorde { int paso, pasos, vel; std::array<int, 4> notas; };      // notas en midi; cero, ninguna
+    auto acorde = [&] (int banco, int pad, int raiz, const Acorde& a, int tarde = 0)
+    {
+        pon (banco, pad, a.paso, a.notas[0] - raiz, a.vel, a.pasos * 4 - 1, tarde);
+        for (int k = 1; k < 4 && a.notas[(size_t) k] != 0; ++k)
+            engine.setStepExtra (banco, a.paso, pad, k - 1, a.notas[(size_t) k] - raiz, true);
+    };
+    struct Nota { int paso, midi, pasos, vel; };
 
-    //  P1 BATERIA DE ESTROFA, dos compases: bombo a negras, palma, y el hueco relleno flojito.
+    //  P1 BATERIA DE ESTROFA, dos compases: el bombo esquiva la caja, la caja susurra entre golpes y el charles acentua.
     largo (0, 2 * pc);
-    ritmo (0, kick,  "7...7...7...7...7...7...7...7..3");
-    ritmo (0, clap,  "....7.......7.......7.......7..2");
-    ritmo (0, hat,   "..7...7...7...74..7...7..37...73");
-    ritmo (0, shake, "3.52.35.3.52.35.3.52.35.3.52.354");
-    ritmo (0, rim,   "...4..5....4......4..5.....4.3..");
+    ritmo (0, kick,  "7......4..7.....7..4......7..5..");
+    ritmo (0, snare, "....7..1.2..7..2....7....1.27...", 0, 4);
+    ritmo (0, hat,   "7.4.7.4.7.4.7.427.4.7.427.4.7...", 0, 2);
+    ritmo (0, open,  "..............................5.");
+    ritmo (0, shake, "31423142314231423142314231423142", 0, 3);
 
-    //  P2 BATERIA DE ESTRIBILLO, cuatro compases: plato al entrar, charles abierto a contratiempo y percusion.
+    //  P2 BATERIA DE ESTRIBILLO, cuatro compases: plato al entrar, ride, palma sobre la caja, pandereta y congas.
     largo (1, 4 * pc);
     ritmo (1, crash, "7");
     for (int c = 0; c < 4; ++c)
     {
-        ritmo (1, kick,  c == 3 ? "9...9...9...9.5." : c == 1 ? "9...9...9...9..5" : "9...9...9...9...", c * pc);
-        ritmo (1, clap,  "....8.......8...", c * pc);
-        ritmo (1, snare, c == 3 ? "....6.......6..3" : "....6..2....6...", c * pc);
-        ritmo (1, open,  "..7...7...7...7.", c * pc);
-        ritmo (1, hat,   "54.454.454.454.5", c * pc);
-        ritmo (1, shake, "4.64.46.4.64.465", c * pc);
-        ritmo (1, conga, c & 1 ? "...4..6...3.4.6." : "...4..6....4....", c * pc);
-        ritmo (1, ride,  c < 2 ? "................" : "4...4...4...4...", c * pc);
+        ritmo (1, kick,  c == 3 ? "9..6..7...8..5.." : c == 1 ? "9......3..9..6.." : "9..5...6..9.....", c * pc);
+        ritmo (1, snare, c == 3 ? "....9..2.2..9.45" : "....9..1.2..9..2", c * pc, 4);
+        ritmo (1, clap,  "....7.......7...", c * pc, 7);
+        ritmo (1, hat,   c & 1 ? "7.4.7.427.4.7..." : "7.4.7.427.4.7.4.", c * pc, 2);
+        ritmo (1, open,  c & 1 ? "..............6." : "................", c * pc);
+        ritmo (1, ride,  "5.3.6.3.5.3.6.3.", c * pc);
+        ritmo (1, tamb,  "..5...5...5...5.", c * pc, 3);
+        ritmo (1, shake, "4253425342534253", c * pc, 3);
+        ritmo (1, conga, c & 1 ? "...3..5....3.45." : "......5...3...4.", c * pc);
     }
 
     //  P3 REDOBLE, un compas que entrega la seccion siguiente y deja sin bombo el ultimo tiempo.
     largo (2, pc);
-    ritmo (2, kick,  "9...9...9.......");
-    ritmo (2, clap,  "....7.......7...");
-    ritmo (2, snare, "....3.3.3.445678");
-    ritmo (2, tomHi, "......6..6......");
-    ritmo (2, tomMi, "..........6.5...");
-    ritmo (2, tomLo, ".............7.8");
-    ritmo (2, hat,   "..7...7.........");
+    ritmo (2, kick,  "9......5..8.....");
+    ritmo (2, snare, "....8..2.35.46..", 0, 3);
+    ritmo (2, tomHi, "...........6....");
+    ritmo (2, tomMi, ".............7..");
+    ritmo (2, tomLo, "..............79");
+    ritmo (2, hat,   "7.4.7.4.........", 0, 2);
 
-    //  P4 BAJO: a contratiempo del bombo, con la octava y una nota de paso que lleva al acorde que viene. BASS es un La 1.
+    //  P4 BAJO: con el bombo, la octava floja y la ultima nota llevando al acorde que viene. BASS es un La 1.
+    static constexpr Nota linea[] = {
+        {  0, 29, 6, 104 }, {  7, 29, 2, 70 }, { 10, 36, 3, 92 }, { 13, 33, 2, 78 }, { 15, 27, 1, 70 },
+        { 16, 28, 6, 104 }, { 23, 28, 2, 70 }, { 26, 35, 2, 90 }, { 29, 28, 2, 82 }, { 31, 32, 1, 74 },
+        { 32, 33, 6, 104 }, { 39, 33, 2, 72 }, { 42, 40, 3, 92 }, { 45, 38, 1, 70 }, { 46, 36, 2, 82 },
+        { 48, 31, 5, 102 }, { 53, 31, 2, 70 }, { 55, 34, 1, 72 }, { 56, 36, 5, 100 }, { 61, 36, 1, 72 }, { 62, 34, 1, 80 }, { 63, 31, 1, 74 } };
     largo (3, 4 * pc);
-    static constexpr int raices[4] = { 0, -4, 3, -2 };           // La Fa Do Sol
-    static constexpr int paso14[4] = { -2, 2, 2, -5 };
-    for (int c = 0; c < 4; ++c)
-    {
-        const int r = raices[c], o = c * pc;
-        pon (3, bajo, o,      r,               92, 6);   pon (3, bajo, o + 3,  r,      74, 3);
-        pon (3, bajo, o + 6,  r,               96, 7);   pon (3, bajo, o + 10, r + 12, 84, 3);
-        pon (3, bajo, o + 11, r + 7,  70, 4);   pon (3, bajo, o + 14, paso14[c], 88, 7);
-    }
+    for (const auto& n : linea) pon (3, bajo, n.paso, n.midi - 33, n.vel, n.pasos * 4 - 1, 2);
 
-    //  P5 ACORDES con novena, movidos lo justo: el colchon y la cuerda sostienen y la tecla los toca a tres por dos.
+    //  P5 ACORDES: Fa con novena, Mi con la novena alta, La menor y el Sol menor que vuelve a Fa por Do. El piano
+    //  electrico los toca movidos y el colchon los sostiene por debajo.
+    static constexpr Acorde piano[] = {
+        {  0, 6, 100, { 57, 60, 64, 67 } }, {  7, 2, 66, { 57, 60, 64, 67 } }, { 10, 5, 84, { 60, 64, 67, 69 } },
+        { 16, 6,  98, { 56, 62, 67, 71 } }, { 23, 2, 64, { 56, 62, 67, 0 } },  { 26, 5, 82, { 56, 62, 65, 71 } },
+        { 32, 6, 100, { 55, 59, 60, 64 } }, { 39, 2, 66, { 55, 59, 60, 64 } }, { 42, 5, 84, { 60, 64, 67, 71 } },
+        { 48, 6,  98, { 58, 62, 65, 69 } }, { 55, 1, 60, { 58, 62, 65, 0 } },  { 56, 5, 92, { 58, 64, 69, 62 } }, { 62, 2, 70, { 58, 61, 64, 68 } } };
+    static constexpr Acorde sosten[] = {
+        {  0, 16, 88, { 57, 60, 64, 0 } }, { 16, 16, 88, { 56, 59, 62, 0 } }, { 32, 16, 88, { 55, 60, 64, 0 } },
+        { 48,  8, 88, { 58, 62, 65, 0 } }, { 56,  8, 88, { 58, 60, 64, 0 } } };
     largo (4, 4 * pc);
-    static constexpr int acordes[4][4] = { { 55, 59, 60, 64 }, { 55, 57, 60, 64 }, { 55, 59, 62, 64 }, { 57, 59, 62, 67 } };
-    static constexpr int agudas[4] = { 64, 65, 67, 62 };
+    for (const auto& a : piano)  acorde (4, tecla, 64, a, 3);
+    for (const auto& a : sosten) acorde (4, colchon, 57, a);
+
+    //  P6 GUITARRA DE ESTROFA, en PLUCK (La 4), con el vibrafono (Mi 5) contestando donde ella respira.
+    static constexpr Nota estrofa[] = {
+        {  2, 72, 2,  84 }, {  4, 71, 2, 76 }, {  6, 72, 1, 80 }, {  7, 75, 1, 50 }, {  8, 76, 5, 104 }, { 14, 74, 2, 78 },
+        { 16, 71, 4,  96 }, { 20, 68, 3, 82 }, { 24, 74, 3, 98 }, { 27, 72, 1, 70 }, { 28, 71, 4, 86 },
+        { 34, 69, 2,  82 }, { 36, 71, 2, 80 }, { 38, 72, 1, 84 }, { 39, 75, 1, 50 }, { 40, 76, 4, 106 }, { 44, 79, 3, 92 }, { 47, 76, 1, 70 },
+        { 48, 77, 3,  98 }, { 51, 74, 3, 82 }, { 54, 70, 2, 78 }, { 56, 69, 5, 94 }, { 62, 67, 1, 66 }, { 63, 69, 1, 72 } };
+    static constexpr Nota respuesta[] = { { 12, 79, 4, 62 }, { 30, 80, 2, 54 }, { 31, 83, 4, 64 }, { 58, 81, 2, 60 }, { 60, 76, 4, 56 } };
+    largo (5, 4 * pc);
+    for (const auto& n : estrofa)   pon (5, puls,    n.paso, n.midi - 69, n.vel, n.pasos * 4 - 1, n.vel < 60 ? 28 : 4);   // las flojas son adornos: pegadas a la que viene
+    for (const auto& n : respuesta) pon (5, campana, n.paso, n.midi - 76, n.vel, n.pasos * 4 + 6);
+
+    //  P7 ESTRIBILLO: la misma guitarra en octavas y el vibrafono con ella, las cuerdas abiertas y los metales a golpes.
+    static constexpr Nota estribillo[] = {
+        {  0, 76, 3, 104 }, {  3, 79, 3, 92 }, {  6, 81, 6, 108 }, { 12, 79, 2, 88 }, { 14, 76, 2, 84 },
+        { 16, 74, 3, 102 }, { 19, 76, 3, 90 }, { 22, 80, 5, 106 }, { 28, 76, 2, 88 }, { 30, 74, 2, 84 },
+        { 32, 72, 3, 102 }, { 35, 74, 3, 90 }, { 38, 76, 6, 108 }, { 44, 79, 2, 90 }, { 46, 81, 2, 94 },
+        { 48, 82, 3, 108 }, { 51, 81, 3, 94 }, { 54, 77, 2, 88 },  { 56, 76, 6, 104 }, { 62, 74, 2, 84 } };
+    static constexpr Acorde cuerdas[] = {
+        {  0, 16, 96, { 57, 64, 67, 0 } }, { 16, 16, 96, { 56, 62, 67, 0 } }, { 32, 16, 98, { 55, 60, 64, 67 } },
+        { 48,  8, 98, { 58, 62, 65, 0 } }, { 56,  8, 96, { 58, 64, 69, 0 } } };
+    static constexpr Acorde golpesMetal[] = {
+        { 10, 1, 84, { 57, 0, 0, 0 } }, { 13, 2, 96, { 57, 60, 0, 0 } }, { 29, 2, 92, { 56, 62, 0, 0 } },
+        { 42, 1, 84, { 55, 0, 0, 0 } }, { 45, 2, 96, { 55, 60, 0, 0 } }, { 59, 1, 88, { 58, 0, 0, 0 } }, { 61, 2, 100, { 58, 64, 0, 0 } } };
+    largo (6, 4 * pc);
+    for (const auto& n : estribillo)
+    {
+        pon (6, puls, n.paso, n.midi - 69, n.vel, n.pasos * 4 - 1, 3);
+        engine.setStepExtra (6, n.paso, puls, 0, n.midi - 69 - 12, true);
+        pon (6, campana, n.paso, n.midi - 76, n.vel * 3 / 4, n.pasos * 4 + 6, 3);
+    }
+    for (const auto& a : cuerdas)     acorde (6, cuerda, 60, a);
+    for (const auto& a : golpesMetal) acorde (6, metales, 57, a, 2);
+
+    //  P8 PUENTE, con su propia armonia: Re menor, Mi menor, Fa y el Mi que devuelve al estribillo. El arpegio abre
+    //  el filtro a lo largo de los cuatro compases, el bajo solo pisa y el colchon crece.
+    static constexpr Acorde puente[] = {
+        {  0, 16, 92, { 57, 60, 64, 65 } }, { 16, 16, 92, { 59, 62, 64, 67 } }, { 32, 16, 96, { 57, 60, 64, 67 } },
+        { 48,  8, 96, { 57, 59, 64, 0 } },  { 56,  8, 98, { 56, 59, 62, 67 } } };
+    static constexpr int raices[4] = { 38, 40, 29, 28 };
+    static constexpr int dibujo[8] = { 0, 1, 2, 3, 2, 1, 3, 2 };
+    largo (7, 4 * pc);
+    for (const auto& a : puente) { acorde (7, tecla, 64, a, 3); acorde (7, colchon, 57, { a.paso, a.pasos, 92, { a.notas[0], a.notas[1], a.notas[2], 0 } }); }
     for (int c = 0; c < 4; ++c)
     {
-        const int o = c * pc;
-        auto acorde = [&] (int pad, int raiz, int paso, int vel, int cuartos, int cuantas)
-        {
-            pon (4, pad, o + paso, acordes[c][4 - cuantas] - raiz, vel, cuartos);
-            for (int k = 1; k < cuantas; ++k) engine.setStepExtra (4, o + paso, pad, k - 1, acordes[c][4 - cuantas + k] - raiz, true);
-        };
-        acorde (colchon, 57, 0, 74, 62, 3);
-        pon (4, cuerda, o, agudas[c] - 60, 62, 62);
-        acorde (tecla, 64, 0,  92, 10, 4);   acorde (tecla, 64, 3,  66, 5, 4);
-        acorde (tecla, 64, 6,  84, 9, 4);    acorde (tecla, 64, 10, 72, 7, 4);
-        if ((c & 1) != 0) acorde (tecla, 64, 13, 62, 6, 4);
-    }
-
-    //  P6 MELODIA DE ESTROFA, en PLUCK (La 4), con la campana (Mi 5) contestando; P7 LA DEL ESTRIBILLO, en LEAD (Do 5)
-    //  sobre su contracanto en ARP (Sol 4).
-    struct Nota { int paso, midi, pasos, vel; };
-    static constexpr Nota estrofa[] = {
-        { 0, 76, 3, 100 }, { 3, 74, 3, 78 }, { 6, 72, 3, 88 }, { 10, 71, 2, 74 }, { 12, 72, 3, 90 },
-        { 16, 69, 3, 98 }, { 19, 72, 3, 78 }, { 22, 76, 4, 92 }, { 28, 74, 2, 80 }, { 30, 72, 2, 76 },
-        { 32, 79, 3, 104 }, { 35, 76, 3, 80 }, { 38, 74, 3, 88 }, { 42, 72, 2, 74 }, { 44, 74, 3, 90 },
-        { 48, 71, 3, 98 }, { 51, 74, 3, 80 }, { 54, 79, 4, 96 }, { 60, 76, 2, 80 }, { 62, 74, 2, 74 } };
-    static constexpr Nota respuesta[] = { { 26, 84, 4, 58 }, { 27, 83, 4, 46 }, { 58, 83, 4, 58 }, { 59, 81, 5, 46 } };
-    static constexpr Nota estribillo[] = {
-        { 0, 81, 3, 108 }, { 3, 79, 3, 88 }, { 6, 76, 4, 100 }, { 10, 74, 2, 82 }, { 12, 76, 4, 98 },
-        { 16, 72, 6, 104 }, { 22, 74, 2, 82 }, { 24, 76, 3, 96 }, { 27, 77, 3, 88 }, { 30, 76, 2, 82 },
-        { 32, 79, 3, 108 }, { 35, 76, 3, 88 }, { 38, 74, 4, 100 }, { 42, 72, 2, 82 }, { 44, 74, 4, 98 },
-        { 48, 71, 6, 104 }, { 54, 72, 2, 82 }, { 56, 74, 4, 96 }, { 60, 76, 2, 88 }, { 62, 79, 2, 94 } };
-    largo (5, 4 * pc);
-    for (const auto& n : estrofa)    pon (5, puls,    n.paso, n.midi - 69, n.vel, n.pasos * 4 - 1);
-    for (const auto& n : respuesta)  pon (5, campana, n.paso, n.midi - 76, n.vel, n.pasos * 4 - 1);
-    largo (6, 4 * pc);
-    for (const auto& n : estribillo) pon (6, solista, n.paso, n.midi - 72, n.vel, n.pasos * 4 - 1);
-
-    //  P8 ARPEGIO en semicorcheas, y el filtro se le abre a lo largo de los cuatro compases. El contracanto del
-    //  estribillo es el mismo dibujo en corcheas y por debajo.
-    largo (7, 4 * pc);
-    static constexpr int dibujo[16] = { 0, 2, 3, 1, 2, 3, 0, 2, 3, 2, 1, 3, 2, 3, 1, 2 };
-    static constexpr int fuerza[16] = { 96, 52, 70, 88, 54, 66, 90, 52, 68, 86, 50, 64, 84, 56, 74, 60 };
-    for (int c = 0; c < 4; ++c)
+        pon (7, bajo, c * pc, raices[c] - 33, 98, 50);
+        pon (7, bajo, c * pc + 14, raices[c] - 33 + (c == 3 ? 0 : 7), 72, 6);
+        const auto& a = puente[c == 3 ? 4 : c];
         for (int k = 0; k < 16; ++k)
         {
-            const int paso = c * pc + k, nota = acordes[c][dibujo[k]] + 12 - 67;
-            pon (7, arpegio, paso, nota, fuerza[k], 4);
-            engine.setStepLock (7, paso, arpegio, 58 + 42 * paso / (4 * pc - 1));
-            if ((k & 1) == 0) pon (6, arpegio, paso, nota, fuerza[k] * 5 / 8, 5);
+            const int paso = c * pc + k;
+            pon (7, arpegio, paso, a.notas[(size_t) dibujo[k & 7]] + (k & 8 ? 12 : 0) - 67 + (k & 8 ? 0 : 12), (k % 4) == 0 ? 92 : (k & 1) ? 54 : 72, 5);
+            engine.setStepLock (7, paso, arpegio, 60 + 40 * paso / (4 * pc - 1));
         }
+    }
 
-    //  EL ARREGLO: entrada, estrofa, estribillo, respiro, estribillo doble y salida.
+    //  EL ARREGLO: entrada, estrofa, estribillo, puente, estribillo doble y salida.
     vaciaCancion();
     auto bloque = [&] (int carril, int patron, int compas, int pasos)
     {
@@ -16832,25 +16859,29 @@ void MainComponent::cancionDemo()
     enum { bateria, graves, armonia, melodia };
     const int medio = pc / 2;
 
-    //  0 a 8: acordes solos, el arpegio abriendose, la subida y el redoble.
-    cada (armonia, P5, 0, 64, 4);
-    bloque (melodia, P8, 4, 2 * pc + medio);   suelto (melodia, riser, 6, medio);   bloque (bateria, P3, 7, pc);
-    //  8 a 24: estrofa. La melodia espera cuatro compases y se calla antes del estribillo.
-    cada (bateria, P1, 8, 23, 2);              cada (graves, P4, 8, 32, 4);
-    suelto (melodia, impacto, 8, 0);           suelto (melodia, subidaPlato, 10, pc - 3);
-    cada (melodia, P6, 12, 20, 4);             bloque (melodia, P6, 20, 2 * pc + medio);
-    suelto (melodia, riser, 22, medio);        bloque (bateria, P3, 23, pc);
+    //  0 a 8: el piano solo con el vinilo y la guitarra asomando; a los tres compases, el redoble, y entra la base.
+    for (int c = 0; c < 3; ++c) suelto (bateria, vinilo, c, 0);
+    bloque (bateria, P3, 3, pc);               cada (bateria, P1, 4, 8, 2);
+    cada (graves, P4, 4, 32, 4);               cada (armonia, P5, 0, 32, 4);
+    bloque (melodia, P6, 0, 3 * pc + medio);   suelto (melodia, impacto, 4, 0);
+    //  8 a 24: estrofa. La guitarra canta, calla cuatro compases y vuelve.
+    cada (bateria, P1, 8, 15, 2);              bloque (bateria, P3, 15, pc);        cada (bateria, P1, 16, 23, 2);
+    cada (melodia, P6, 8, 16, 4);              suelto (melodia, subidaPlato, 15, 0);
+    bloque (melodia, P6, 20, 2 * pc + medio);  suelto (melodia, riser, 22, medio);  bloque (bateria, P3, 23, pc);
     //  24 a 32: estribillo.
     cada (bateria, P2, 24, 31, 4);             bloque (bateria, P3, 31, pc);        cada (melodia, P7, 24, 32, 4);
-    //  32 a 40: respiro sin bateria ni bajo.
-    suelto (bateria, impacto, 32, 0);          bloque (melodia, P6, 32, 4 * pc);
-    bloque (melodia, P8, 36, 2 * pc + medio);  suelto (melodia, riser, 38, medio);  bloque (bateria, P3, 39, pc);
+    //  32 a 40: puente, sin bateria al principio.
+    suelto (bateria, impacto, 32, 0);          for (int c = 33; c < 36; ++c) suelto (bateria, vinilo, c, 0);
+    cada (armonia, P8, 32, 40, 4);             cada (bateria, P1, 36, 39, 2);
+    suelto (melodia, riser, 38, medio);        bloque (bateria, P3, 39, pc);
     //  40 a 56: estribillo doble.
     cada (bateria, P2, 40, 47, 4);             bloque (bateria, P3, 47, pc);
     cada (bateria, P2, 48, 55, 4);             bloque (bateria, P3, 55, pc);
-    cada (graves, P4, 40, 60, 4);              cada (melodia, P7, 40, 56, 4);
-    //  56 a 64: salida.
-    cada (bateria, P1, 56, 60, 2);             bloque (melodia, P8, 56, 4 * pc);    suelto (bateria, impacto, 60, 0);
+    cada (graves, P4, 40, 60, 4);              cada (armonia, P5, 40, 60, 4);       cada (melodia, P7, 40, 56, 4);
+    //  56 a 64: salida, y el ultimo compas se posa en Do.
+    cada (bateria, P1, 56, 60, 2);             suelto (bateria, impacto, 60, 0);    bloque (armonia, P5, 60, 3 * pc);
+    cada (melodia, P6, 56, 60, 4);             bloque (melodia, P6, 60, 3 * pc);    suelto (armonia, final_, 63, 0);
+    for (int c = 61; c < 64; ++c) suelto (bateria, vinilo, c, 0);
 
     engine.setSongLength (64);
     songLenSlider.setValue (64.0, juce::dontSendNotification);
@@ -16864,30 +16895,31 @@ void MainComponent::cancionDemo()
     mezclaDemoPendiente = true;       // el kit llega despues y cada pad vuelve entonces a su defecto
 }
 
-//  LA MEZCLA DEL DEMO, con el kit ya puesto: cada familia a su canal con lo que le hace falta, y todo lo que no es
-//  bateria respira con el bombo.
+//  LA MEZCLA DEL DEMO, con el kit ya puesto: cada familia a su canal con lo que le hace falta. Los 64 sonidos salen
+//  igualados de sonoridad, asi que aqui la ganancia es el plano de cada instrumento y nada mas.
 void MainComponent::mezclaDemo()
 {
     mezclaDemoPendiente = false;
     const int antes = canalActual;
-    enum { cBombo, cCaja, cPlatos, cBajo, cAcordes, cMelodia, cEfectos };
+    enum { cBombo, cCaja, cPlatos, cBajo, cPiano, cFondo, cMelodia, cEfectos };
     struct Pista { int pad, canal; float gana, pan, suelta; bool corta; };
     static constexpr Pista pistas[] = {
-        {  0, cBombo,   1.45f,  0.00f,   5.0f, true  },                                                     // KICK
-        {  1, cCaja,    0.62f,  0.00f,   5.0f, true  }, {  8, cCaja,    0.92f,  0.00f,   5.0f, true  },     // SNARE, CLAP
-        {  4, cCaja,    0.50f,  0.30f,   5.0f, true  }, {  5, cCaja,    0.80f,  0.35f,   5.0f, true  },     // RIM, TOM LO
-        {  6, cCaja,    0.75f,  0.00f,   5.0f, true  }, {  7, cCaja,    0.70f, -0.35f,   5.0f, true  },     // TOM MI, TOM HI
-        { 12, cCaja,    0.55f, -0.40f,   5.0f, true  },                                                     // CONGA
-        {  2, cPlatos,  0.50f,  0.12f,   5.0f, true  }, {  3, cPlatos,  0.48f,  0.12f,   5.0f, true  },     // HAT, OPEN
-        {  9, cPlatos,  0.34f, -0.25f,   5.0f, true  }, { 10, cPlatos,  0.60f,  0.15f,   5.0f, true  },     // RIDE, CRASH
-        { 11, cPlatos,  0.36f, -0.30f,   5.0f, true  },                                                     // SHAKE
-        { 48, cBajo,    1.90f,  0.00f,  60.0f, true  },                                                     // BASS
-        { 54, cAcordes, 0.46f,  0.00f, 420.0f, false }, { 60, cAcordes, 0.34f,  0.00f, 420.0f, false },     // PAD, STRING
-        { 57, cAcordes, 0.62f,  0.00f, 180.0f, true  },                                                     // KEY
-        { 55, cMelodia, 0.50f, -0.25f, 500.0f, false }, { 56, cMelodia, 0.78f,  0.10f, 160.0f, true  },     // BELL, PLUCK
-        { 62, cMelodia, 0.88f,  0.00f, 140.0f, true  }, { 63, cMelodia, 0.52f, -0.12f, 120.0f, true  },     // LEAD, ARP
-        { 34, cEfectos, 0.70f,  0.00f,   5.0f, true  }, { 36, cEfectos, 0.95f,  0.00f,   5.0f, true  },     // RISER, IMPACT
-        { 45, cEfectos, 0.50f,  0.00f,   5.0f, true  } };                                                   // SWELL
+        {  0, cBombo,   1.60f,  0.00f,   5.0f, true  },                                                     // KICK
+        {  1, cCaja,    1.60f,  0.00f,   5.0f, false }, {  8, cCaja,    0.56f,  0.00f,   5.0f, true  },     // SNARE, CLAP
+        {  4, cCaja,    0.50f,  0.25f,   5.0f, true  }, {  5, cCaja,    0.95f,  0.35f,   5.0f, false },     // RIM, TOM LO
+        {  6, cCaja,    0.90f,  0.00f,   5.0f, false }, {  7, cCaja,    0.85f, -0.30f,   5.0f, false },     // TOM MI, TOM HI
+        { 12, cCaja,    0.36f, -0.40f,   5.0f, true  },                                                     // CONGA
+        {  2, cPlatos,  0.80f,  0.18f,   5.0f, true  }, {  3, cPlatos,  0.64f,  0.18f,   5.0f, true  },     // HAT, OPEN
+        {  9, cPlatos,  0.40f, -0.30f,   5.0f, false }, { 10, cPlatos,  0.90f, -0.20f,   5.0f, true  },     // RIDE, CRASH
+        { 11, cPlatos,  0.40f, -0.35f,   5.0f, true  }, { 14, cPlatos,  0.40f,  0.40f,   5.0f, true  },     // SHAKE, TAMB
+        { 48, cBajo,    1.50f,  0.00f,  45.0f, true  },                                                     // BASS
+        { 57, cPiano,   0.62f,  0.00f, 220.0f, true  },                                                     // KEY
+        { 54, cFondo,   0.36f,  0.00f, 450.0f, true  }, { 60, cFondo,   0.60f,  0.00f, 450.0f, true  },     // PAD, STRING
+        { 51, cFondo,   0.52f,  0.20f,  60.0f, true  }, { 63, cFondo,   0.40f, -0.15f, 180.0f, false },     // STAB, ARP
+        { 55, cMelodia, 0.47f, -0.25f, 600.0f, false }, { 56, cMelodia, 0.78f,  0.08f, 140.0f, true  },     // BELL, PLUCK
+        { 32, cEfectos, 0.14f,  0.00f,  40.0f, true  }, { 34, cEfectos, 0.32f,  0.00f,   5.0f, true  },     // VINYL, RISER
+        { 36, cEfectos, 0.55f,  0.00f,   5.0f, true  }, { 45, cEfectos, 0.42f,  0.00f,   5.0f, true  },     // IMPACT, SWELL
+        { 52, cPiano,   0.80f,  0.00f, 300.0f, true  } };                                                   // CHORD
     for (const auto& q : pistas)
     {
         const auto k = (size_t) q.pad;
@@ -16899,35 +16931,40 @@ void MainComponent::mezclaDemo()
     }
     for (int p : { 2, 3 }) { padChokeUI[(size_t) p] = 1; engine.setPadChoke (p, 1); }     // el charles cerrado calla al abierto
 
-    for (auto [p, a] : { std::pair { 2, 1.2f }, std::pair { 11, 1.3f } }) { padAnchoUI[(size_t) p] = a; engine.setPadAncho (p, a); }
-
-    //  Los niveles, medidos por canal en el estribillo (LUFS): bombo -17, bajo -22, caja -23, platos -22, acordes -20,
-    //  melodia -17. El limitador de cada canal sujeta el golpe, y asi el total sale a -13 sin tocar el de la escucha.
-    static constexpr float faders[] = { 2.3f, 3.3f, 3.0f, 2.6f, 2.1f, 3.1f, 1.8f };
+    //  Cuanto empuja cada canal contra su limitador. En el estribillo, medido pista a pista (LUFS): bombo -21, caja -24,
+    //  bajo -23, piano -23, guitarra -22, cuerdas y vibrafono -24; el total, a -13 antes del limitador de la escucha.
+    static constexpr float faders[] = { 2.50f, 2.90f, 1.60f, 4.00f, 2.25f, 1.95f, 2.75f, 1.50f };
     for (int c = cBombo; c <= cEfectos; ++c) engine.setCanalGain (c, faders[c]);
 
     //  p3, p4 y p5 a cero se quedan en su defecto.
     struct Puesto { int canal, ranura, fx; float p0, p1, mix, p3, p4, p5; };
     static constexpr Puesto cadena[] = {
-        { cBombo,   0, AudioEngine::kFxPre,   0.22f,   0.45f, 1.00f, 0.0f, 0.0f, 0.0f },
-        { cBombo,   1, AudioEngine::kFxLim,  -5.0f,   20.0f,  1.00f, 0.0f, 0.0f, 0.0f },
-        { cCaja,    0, AudioEngine::kFxRev,   0.45f,   0.45f, 0.22f, 0.0f, 0.0f, 0.0f },
-        { cCaja,    1, AudioEngine::kFxCmp, -30.0f,    3.0f,  1.00f, 0.0f, 8.0f, 60.0f },
-        { cCaja,    2, AudioEngine::kFxLim,  -5.0f,    6.0f,  1.00f, 0.0f, 0.0f, 0.0f },
-        { cPlatos,  0, AudioEngine::kFxHpf, 320.0f,    0.707f, 1.0f, 0.0f, 0.0f, 0.0f },
-        { cPlatos,  1, AudioEngine::kFxLim, -12.0f,   10.0f,  1.00f, 0.0f, 0.0f, 0.0f },
-        { cBajo,    0, AudioEngine::kFxPre,   0.50f,   0.60f, 1.00f, 0.0f, 0.0f, 0.0f },
-        { cBajo,    1, AudioEngine::kFxDuc,   2.0f,    0.60f, 1.00f, 4.0f, 0.0f, 0.0f },
-        { cBajo,    2, AudioEngine::kFxLim,  -9.0f,   40.0f,  1.00f, 0.0f, 0.0f, 0.0f },
-        { cAcordes, 0, AudioEngine::kFxHpf, 150.0f,    0.707f, 1.0f, 0.0f, 0.0f, 0.0f },
-        { cAcordes, 1, AudioEngine::kFxRev,   0.62f,   0.50f, 0.24f, 0.0f, 0.0f, 0.0f },
-        { cAcordes, 2, AudioEngine::kFxDuc,   2.0f,    0.62f, 1.00f, 4.0f, 0.0f, 0.0f },
-        { cAcordes, 3, AudioEngine::kFxWid,   1.6f,  160.0f,  1.00f, 0.0f, 0.0f, 0.0f },
-        { cMelodia, 0, AudioEngine::kFxDly, 375.0f,    0.38f, 0.24f, 3.0f, 0.0f, 0.0f },       // corchea con puntillo, al tempo
-        { cMelodia, 1, AudioEngine::kFxRev,   0.68f,   0.45f, 0.22f, 0.0f, 0.0f, 0.0f },
-        { cMelodia, 2, AudioEngine::kFxDuc,   2.0f,    0.42f, 1.00f, 4.0f, 0.0f, 0.0f },
-        { cMelodia, 3, AudioEngine::kFxLim,  -9.0f,   80.0f,  1.00f, 0.0f, 0.0f, 0.0f },
-        { cMelodia, 4, AudioEngine::kFxWid,   1.5f,  200.0f,  1.00f, 0.0f, 0.0f, 0.0f } };
+        { cBombo,   0, AudioEngine::kFxPre,   0.15f,   0.45f, 1.00f, 0.0f, 0.0f, 0.0f },
+        { cBombo,   1, AudioEngine::kFxLim,  -7.0f,   30.0f,  1.00f, 0.0f, 0.0f, 0.0f },
+        { cCaja,    0, AudioEngine::kFxGeq,   0.0f,    1.0f,  1.00f, 0.0f, 0.0f, 0.0f },
+        { cCaja,    1, AudioEngine::kFxCmp, -24.0f,    3.0f,  1.00f, 0.0f, 12.0f, 90.0f },
+        { cCaja,    2, AudioEngine::kFxRev,   0.35f,   0.50f, 0.12f, 0.0f, 0.0f, 0.0f },
+        { cCaja,    3, AudioEngine::kFxLim,  -4.5f,   40.0f,  1.00f, 0.0f, 0.0f, 0.0f },
+        { cPlatos,  0, AudioEngine::kFxHpf, 280.0f,    0.707f, 1.0f, 0.0f, 0.0f, 0.0f },
+        { cPlatos,  1, AudioEngine::kFxRev,   0.30f,   0.50f, 0.07f, 0.0f, 0.0f, 0.0f },
+        { cBajo,    0, AudioEngine::kFxGeq,   0.0f,    1.0f,  1.00f, 0.0f, 0.0f, 0.0f },
+        { cBajo,    1, AudioEngine::kFxCmp, -24.0f,    4.0f,  1.00f, 0.0f, 15.0f, 110.0f },
+        { cBajo,    2, AudioEngine::kFxPre,   0.35f,   0.55f, 1.00f, 0.0f, 0.0f, 0.0f },
+        { cBajo,    3, AudioEngine::kFxLim, -10.0f,   60.0f,  1.00f, 0.0f, 0.0f, 0.0f },
+        { cPiano,   0, AudioEngine::kFxHpf, 110.0f,    0.707f, 1.0f, 0.0f, 0.0f, 0.0f },
+        { cPiano,   1, AudioEngine::kFxGeq,   0.0f,    1.0f,  1.00f, 0.0f, 0.0f, 0.0f },
+        { cPiano,   2, AudioEngine::kFxGlu, -20.0f,    2.0f,  1.00f, 0.0f, 0.0f, 0.0f },
+        { cPiano,   3, AudioEngine::kFxRev,   0.50f,   0.50f, 0.12f, 0.0f, 0.0f, 0.0f },
+        { cPiano,   4, AudioEngine::kFxLim, -13.0f,   80.0f,  1.00f, 0.0f, 0.0f, 0.0f },
+        { cFondo,   0, AudioEngine::kFxHpf, 190.0f,    0.707f, 1.0f, 0.0f, 0.0f, 0.0f },
+        { cFondo,   1, AudioEngine::kFxRev,   0.65f,   0.50f, 0.20f, 0.0f, 0.0f, 0.0f },
+        { cFondo,   2, AudioEngine::kFxWid,   0.80f, 200.0f,  1.00f, 0.0f, 0.0f, 0.0f },
+        { cMelodia, 0, AudioEngine::kFxGeq,   0.0f,    1.0f,  1.00f, 0.0f, 0.0f, 0.0f },
+        { cMelodia, 1, AudioEngine::kFxCmp, -22.0f,    2.5f,  1.00f, 0.0f, 10.0f, 120.0f },
+        { cMelodia, 2, AudioEngine::kFxDly, 500.0f,    0.30f, 0.16f, 3.0f, 0.0f, 0.0f },       // corchea con puntillo, al tempo
+        { cMelodia, 3, AudioEngine::kFxRev,   0.55f,   0.50f, 0.16f, 0.0f, 0.0f, 0.0f },
+        { cMelodia, 4, AudioEngine::kFxLim, -13.0f,   80.0f,  1.00f, 0.0f, 0.0f, 0.0f },
+        { cEfectos, 0, AudioEngine::kFxLim, -10.0f,   80.0f,  1.00f, 0.0f, 0.0f, 0.0f } };
     for (const auto& q : cadena)
     {
         ponCanalActual (q.canal);
@@ -16938,6 +16975,15 @@ void MainComponent::mezclaDemo()
         for (auto [k, v] : { std::pair { 3, q.p3 }, std::pair { 4, q.p4 }, std::pair { 5, q.p5 } })
             if (v > 0.0f) engine.setFxParam (q.canal, q.fx, k, v);
     }
+    //  El hueco de cada uno, en el grafico: 100, 200, 400, 800, 1600, 3200 y 6400 Hz.
+    struct Curva { int canal; float dB[7]; };
+    static constexpr Curva curvas[] = {
+        { cCaja,    {  0.0f,  1.5f, -2.5f, -1.0f,  0.5f, 2.5f,  0.5f } },
+        { cBajo,    {  0.0f, -2.0f, -1.5f,  2.5f,  2.0f, 0.0f,  0.0f } },
+        { cPiano,   {  0.0f, -1.0f, -2.5f, -1.5f,  1.0f, 4.0f,  4.0f } },
+        { cMelodia, {  0.0f, -2.0f, -3.0f, -1.5f,  1.5f, 4.5f,  4.5f } } };
+    for (const auto& q : curvas)
+        for (int b = 0; b < 7; ++b) engine.setGeqBanda (q.canal, b, q.dB[b]);
     ponCanalActual (antes);
     refrescaRanuras();
     selectPad (juce::jmax (0, selectedPad));
@@ -23145,7 +23191,7 @@ void MainComponent::cargaInstrumento (int idx)
 
     if (in.bancoFabrica >= 0)
     {
-        //  LA FABRICA NO SON FICHEROS. Se sintetiza o sale de los recursos
+        //  LA FABRICA NO SON FICHEROS SUELTOS. Sale de los recursos
         //  incrustados, asi que entra por su propia puerta y no por el reparto.
         //
         //  Y POR ESA PUERTA SE PERDIA LA RED. Las dos ramas de esta misma

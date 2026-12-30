@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """QUE ES CADA SONIDO DE FABRICA, contra lo que su receta DICE que es.
 
-La tabla de `Source/FabricaSonidos.h` declara de cada uno la nota a la que esta
+La tabla de `Source/Fabrica.h` declara de cada uno la nota a la que esta
 afinado y lo que dura como mucho. Aqui se mide el sonido ya hecho -el WAV que la
 app escribe en su sesion la primera vez que abre, la MISMA fuente que kits.py- y
 se compara:
@@ -37,9 +37,9 @@ MAX_PERDIDA_DB = -2.0     # al sumar los dos canales
 
 def tabla():
     """slot -> (nombre, hz, segundos). Tienen que salir las sesenta y cuatro, en su orden."""
-    txt = open (os.path.join (ROOT, "Source", "FabricaSonidos.h"), encoding="utf8").read()
+    txt = open (os.path.join (ROOT, "Source", "Fabrica.h"), encoding="utf8").read()
     txt = txt[txt.index ("kSonidos[64]"):]
-    return [(n, float (h), float (s)) for n, h, s in re.findall (r'\{ "([^"]+)",\s*([\d.]+)f,\s*([\d.]+)f,', txt)]
+    return [(n, float (h), float (s)) for n, h, s in re.findall (r'\{ "([^"]+)",\s*([\d.]+)f,\s*([\d.]+)f \}', txt)]
 
 
 def lee (ruta):
@@ -83,7 +83,7 @@ def main():
     if not os.path.exists (APP): sys.exit ("no hay binario")
     if not display_alive(): sys.exit ("la pantalla virtual no responde")
     t = tabla()
-    if len (t) != 64: sys.exit ("la tabla de FabricaSonidos.h da %d filas y son 64" % len (t))
+    if len (t) != 64: sys.exit ("la tabla de Fabrica.h da %d filas y son 64" % len (t))
     filtro = [a.lower() for a in sys.argv[1:]]
     son = fabrica()
     fallos = []

@@ -213,7 +213,7 @@ mide ("y el pie se ve",
                                % (menu["pieAbajo"], menu["cuerpo"]))
 
 d = filas.get ("fabrica")
-#  La fabrica no son ficheros: se sintetiza o sale de los recursos incrustados,
+#  La fabrica no son ficheros sueltos: sale de los recursos incrustados,
 #  asi que entra por su propia puerta. Si esta en cero, el instrumento de dentro
 #  se ha quedado sin camino.
 mide ("la fabrica llena el banco", d is not None and d["pads"] == 16,

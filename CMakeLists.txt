@@ -42,9 +42,9 @@ juce_add_gui_app(Zati
 
 juce_generate_juce_header(Zati)
 
-# La letra de la casa (Oswald, dos pesos) como datos binarios.
-# Y NADA MAS: la fabrica se sintetiza entera, asi que la app no
-# distribuye audio de nadie. Ver THIRD-PARTY.md.
+# La letra de la casa (Oswald, dos pesos), las texturas y los 64 sonidos
+# de fabrica (Source/kit, Ogg Vorbis): grabaciones CC0 y sintesis propia,
+# con la procedencia de cada uno en Tools/fabrica/PROCEDENCIA.md.
 juce_add_binary_data(ZatiData SOURCES
     Source/fonts/OswaldBold.ttf
     Source/fonts/OswaldMedium.ttf
@@ -52,6 +52,70 @@ juce_add_binary_data(ZatiData SOURCES
     Source/texturas/grafito.png
     Source/texturas/acero.png
     Source/texturas/laca.png
+    Source/kit/kit_00_kick.ogg
+    Source/kit/kit_01_snare.ogg
+    Source/kit/kit_02_hat.ogg
+    Source/kit/kit_03_open.ogg
+    Source/kit/kit_04_rim.ogg
+    Source/kit/kit_05_tom_lo.ogg
+    Source/kit/kit_06_tom_mi.ogg
+    Source/kit/kit_07_tom_hi.ogg
+    Source/kit/kit_08_clap.ogg
+    Source/kit/kit_09_ride.ogg
+    Source/kit/kit_10_crash.ogg
+    Source/kit/kit_11_shake.ogg
+    Source/kit/kit_12_conga.ogg
+    Source/kit/kit_13_cowbell.ogg
+    Source/kit/kit_14_tamb.ogg
+    Source/kit/kit_15_splash.ogg
+    Source/kit/kit_16_bd.ogg
+    Source/kit/kit_17_sd.ogg
+    Source/kit/kit_18_ch.ogg
+    Source/kit/kit_19_oh.ogg
+    Source/kit/kit_20_rs.ogg
+    Source/kit/kit_21_lt.ogg
+    Source/kit/kit_22_mt.ogg
+    Source/kit/kit_23_ht.ogg
+    Source/kit/kit_24_cp.ogg
+    Source/kit/kit_25_cy.ogg
+    Source/kit/kit_26_cb.ogg
+    Source/kit/kit_27_clave.ogg
+    Source/kit/kit_28_maraca.ogg
+    Source/kit/kit_29_lc.ogg
+    Source/kit/kit_30_mc.ogg
+    Source/kit/kit_31_hc.ogg
+    Source/kit/kit_32_vinyl.ogg
+    Source/kit/kit_33_hiss.ogg
+    Source/kit/kit_34_riser.ogg
+    Source/kit/kit_35_fall.ogg
+    Source/kit/kit_36_impact.ogg
+    Source/kit/kit_37_click.ogg
+    Source/kit/kit_38_static.ogg
+    Source/kit/kit_39_wind.ogg
+    Source/kit/kit_40_thump.ogg
+    Source/kit/kit_41_glitch.ogg
+    Source/kit/kit_42_scrape.ogg
+    Source/kit/kit_43_boom.ogg
+    Source/kit/kit_44_tick.ogg
+    Source/kit/kit_45_swell.ogg
+    Source/kit/kit_46_crackl.ogg
+    Source/kit/kit_47_drone.ogg
+    Source/kit/kit_48_bass.ogg
+    Source/kit/kit_49_saw_bs.ogg
+    Source/kit/kit_50_sub_bs.ogg
+    Source/kit/kit_51_stab.ogg
+    Source/kit/kit_52_chord.ogg
+    Source/kit/kit_53_minor.ogg
+    Source/kit/kit_54_pad.ogg
+    Source/kit/kit_55_bell.ogg
+    Source/kit/kit_56_pluck.ogg
+    Source/kit/kit_57_key.ogg
+    Source/kit/kit_58_organ.ogg
+    Source/kit/kit_59_brass.ogg
+    Source/kit/kit_60_string.ogg
+    Source/kit/kit_61_fifth.ogg
+    Source/kit/kit_62_lead.ogg
+    Source/kit/kit_63_arp.ogg
 )
 
 target_sources(Zati PRIVATE

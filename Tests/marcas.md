@@ -50,9 +50,10 @@ ficha, ni en capturas:
 
    Esta regla **se incumplió** durante varias tandas: el binario llevó 31
    grabaciones de máquinas reales, 916 250 bytes, sin una línea de licencia,
-   mientras `THIRD-PARTY.md` afirmaba lo contrario. Se resolvió quitándolas —
-   los 64 sonidos se sintetizan— y con ellas se fueron los dos ficheros que
-   nombraban los aparatos. Hoy `Tests/marcas.py` corre **sin una sola
+   mientras `THIRD-PARTY.md` afirmaba lo contrario. Se resolvió quitándolas, y
+   con ellas se fueron los dos ficheros que nombraban los aparatos. Los 64 de
+   ahora son CC0 y síntesis propia, sonido a sonido en
+   `Tools/fabrica/PROCEDENCIA.md`. Hoy `Tests/marcas.py` corre **sin una sola
    excepción**: ver `THIRD-PARTY.md`.
 
 ## Lo que sí es libre

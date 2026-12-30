@@ -9,54 +9,37 @@ licencia allí donde se redistribuya el tipo.
 |---|---|---|---|
 | JUCE | 8.0.15 | GPLv3 **o** licencia comercial de JUCE — ver abajo | se compila dentro del binario |
 | Oboe (dentro de JUCE) | 1.10.0 | Apache 2.0 | `LICENSES/Oboe-Apache-2.0.txt` |
+| 64 sonidos de fábrica | — | CC0 1.0 y síntesis propia | `LICENSES/CC0-1.0.txt`, y uno a uno en `Tools/fabrica/PROCEDENCIA.md` |
 | Oswald (Bold, Medium), con cifras del mismo ancho y dos flechas añadidas por `Tools/letra.py` | Google Fonts | SIL OFL 1.1 | `LICENSES/Oswald-OFL.txt` |
 
-## Audio de fábrica — ninguno es de nadie
+## Audio de fábrica — grabaciones CC0 y síntesis propia
 
-**La app no distribuye una sola grabación.** Los 64 sonidos de fábrica se
-sintetizan al arrancar desde las recetas de `Source/Kits.h`, así que dentro del
-APK no hay audio con derechos de terceros: sólo la tipografía y el código.
+Los 64 sonidos de fábrica van dentro del APK, en `Source/kit/`, como Ogg Vorbis:
+**2 112 911 bytes**. Salen de dos sitios y de ninguno más:
 
-No siempre fue así, y conviene que conste. Este apartado afirmaba que «la app
-sale vacía» mientras `Source/kits/` llevaba **31 ficheros `.flac`, 916 250
-bytes**, incrustados como recurso — quince del banco A y los dieciséis del B,
-sacados de máquinas de verdad y **sin una sola línea de licencia por escrito**.
-La frase de cierre de aquel párrafo —*«si algún día se meten packs de fábrica,
-cada uno necesita su propia licencia por escrito antes de entrar aquí»*— era la
-condición que no se había cumplido.
+- **grabaciones en dominio público (CC0 1.0)**: la batería, el bajo, las
+  guitarras, las cuerdas, los metales, el piano y los efectos. La CC0 no pide
+  nada, ni siquiera citar; aun así cada fichero está nombrado con su autor y el
+  sitio de donde se bajó en **`Tools/fabrica/PROCEDENCIA.md`**, sonido a sonido;
+- **síntesis propia**: casi todo el banco B, los colchones, los bajos de
+  oscilador, el piano eléctrico y la sala que llevan todos.
 
-Se resolvió por donde no cuesta un permiso: **quitándolas**. Con ellas se fueron
-`Tools/fabrica.py`, que era el único sitio donde constaba la procedencia, y
-`Tests/clon.py`, que medía cuánto se parecía cada receta a la suya. Ya no hay
-procedencia que documentar.
+El texto de la licencia está en `LICENSES/CC0-1.0.txt`. Las recetas que los
+mezclan y acaban están en `Tools/fabrica/`, y `procede.py` escribe la tabla de
+procedencia **mirando qué fichero abre cada receta**: no se rellena a mano, así
+que no puede decir una cosa y sonar otra.
 
-**Lo que costó y lo que se ganó, medido** (`Tests/kits.py`, los 2016 pares):
+**Qué no entra, aunque sea libre**: nada con licencia que pida citar al autor
+(CC-BY), compartir igual (CC-BY-SA) o acompañar un texto (MIT). Se probó un banco
+MIT y se descartó: la regla 5 de `Tests/marcas.md` dice original o CC0.
 
-| | con grabaciones | sintetizada |
-|---|---|---|
-| par más parecido (listón 4.0 dB) | 5.50 dB | **5.27 dB** |
-| distancia mediana | 27.1 dB | **28.8 dB** |
-| sonoridad, del más al menos sonoro (tope 6.0 dB) | 1.7 dB | **2.9 dB** |
-| bytes de audio en el APK | 916 250 | **0** |
-
-Y una cosa que mejoró de verdad al hacerlo. Comparando el T60 de cada receta
-contra el de su grabación —`Tests/analiza.py`, mientras todavía se podían
-comparar— la síntesis sonaba **x3.36 más larga que su máquina en la mediana y
-x15.5 la peor**: un CLAP de 2.1 s donde el aparato da 0.135. Ésa es la razón de
-que la percusión sintetizada sonara blanda, y se corrigió receta a receta hasta
-**x1.00 de mediana y x1.33 la peor**.
-
-El ajuste **no se aplicó a `metal`**: un cúmulo inarmónico bate, así que «tiempo
-hasta caer 60 dB» se corta en el primer nulo del batido y no en la caída — subir
-su `decay` bajaba el T60 medido. Era la medida fallando, no el código.
-
-**Y el banco que lo hizo posible estaba roto.** `Tests/analiza.py` enumeraba las
-filas de `Kits.h` con una expresión que exigía los nueve campos, y treinta y tres
-están escritas en forma corta: no casaban, el contador no avanzaba, y **cada slot
-a partir de la catorceava quedaba corrido**. Cada grabación se comparaba con la
-receta de su vecina. No fallaba: daba números. Se descubrió porque un `RS` con
-`decay` 0.01 —un fichero de 0.05 s— seguía midiendo 1.8 s de T60, que es
-imposible.
+**Dos veces fue de otra manera, y conviene que conste.** Primero la app llevó 31
+grabaciones de máquinas reales —916 250 bytes— **sin una sola línea de licencia
+por escrito**, mientras este apartado afirmaba que «la app sale vacía»: se
+quitaron. Después los 64 se sintetizaban enteros al arrancar, que no debía nada a
+nadie y **sonaba a juguete**: una batería, un contrabajo o una sección de cuerdas
+no se imitan con osciladores. Lo que hay ahora cumple la condición que faltó la
+primera vez: cada sonido, con su licencia escrita antes de entrar.
 
 ## Lo de JUCE es una decisión, no un trámite
 

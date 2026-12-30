@@ -22,15 +22,8 @@
 //    C  TEXTURA   lo que no es un golpe: siseos, subidas, impactos, viento.
 //    D  TONOS     bajos, acordes, pinchazos y colchones.
 //
-//  SE SINTETIZAN, NO SE EMPAQUETAN: sesenta y cuatro WAV decentes son entre
-//  ocho y quince megas dentro de un APK que pesa catorce, y cada muestra
-//  grabada arrastra de quien es. Generarlos cuesta cero bytes de instalacion y
-//  son nuestros.
-//
-// ----------------------------------------------------------------------------
-//  COMO SE HACE CADA UNO esta en `Fabrica.h` (las piezas: capas, modos, unisono,
-//  mesa y sala) y en `FabricaSonidos.h` (las sesenta y cuatro recetas). Aqui
-//  queda lo de despues: EL NIVEL.
+//  SON GRABACIONES, y todas en dominio publico: ver `Fabrica.h` y THIRD-PARTY.md.
+//  Aqui queda lo comun con los instrumentos: EL NIVEL.
 //
 //  Normalizar al pico se oia como «mucha ganancia»: un charles dura 40 ms y un
 //  bombo 400, y con el mismo PICO el bombo mete diez veces mas energia al oido.
@@ -255,7 +248,6 @@ namespace Kits
         };
     }
 
-    //  LAS SESENTA Y CUATRO RECETAS viven en `FabricaSonidos.h`. Aqui solo el nombre.
     inline const char* nombre (int index) { return Fabrica::kSonidos[juce::jlimit (0, kNumSounds - 1, index)].nombre; }
 
     //  CUANTO HAY QUE SUBIR ESTO PARA QUE SUENE COMO LOS DEMAS.
@@ -411,32 +403,22 @@ namespace Kits
         }
     }
 
-    //  LA PUERTA: `Fabrica::rinde` da el sonido hecho y aqui se le pone el nivel.
-    //
-    //  Es una funcion PURA de su indice: se llama desde cuatro hebras a la vez.
-    //  `estereo` lo decide la gama del aparato, que la conoce la app. Lo que nace
-    //  en un canal -bombos, bajos, el sub- se guarda en uno: un grave que no esta
-    //  clavado en el centro se pierde al sumarse en el altavoz de un telefono.
+    //  LA PUERTA. El fichero trae ya su nivel; `estereo` lo decide la gama del
+    //  aparato, y en la que no lo lleva se suman los dos canales y se vuelve a
+    //  igualar, porque lo ancho pierde al sumarse.
     inline SampleBuffer::Ptr render (int index, bool estereo = true)
     {
-        Fabrica::Tira l, r;
-        Fabrica::rinde (index, estereo, l, r);
-        const int  len = (int) l.size();
-        const bool dos = ! r.empty();
-
         SampleBuffer::Ptr sb = new SampleBuffer();
         sb->sourceSampleRate = kRate;
-        sb->buffer.setSize (dos ? 2 : 1, len);
-        float* dL = sb->buffer.getWritePointer (0);
-        std::copy (l.begin(), l.end(), dL);
-        float* dR = dL;
-        if (dos) { dR = sb->buffer.getWritePointer (1); std::copy (r.begin(), r.end(), dR); }
-
-        //  Y LA MISMA GANANCIA A LOS DOS, medida sumando energias como manda
-        //  BS.1770. Ver `gananciaSonoridad` de dos canales.
-        const float g = dos ? gananciaSonoridad (dL, dR, len) : gananciaSonoridad (dL, len);
-        aplicaGanancia (dL, len, g);
-        if (dos) aplicaGanancia (dR, len, g);
+        sb->buffer = Fabrica::abre (index);
+        if (! estereo && sb->buffer.getNumChannels() == 2)
+        {
+            const int len = sb->buffer.getNumSamples();
+            sb->buffer.addFrom (0, 0, sb->buffer, 1, 0, len);
+            sb->buffer.setSize (1, len, true);
+            float* d = sb->buffer.getWritePointer (0);
+            aplicaGanancia (d, len, gananciaSonoridad (d, len));
+        }
         return sb;
     }
 }

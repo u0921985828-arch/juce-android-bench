@@ -1676,7 +1676,7 @@ def corre_y_juzga(combo, casa):
     #  rejilla de pasos a 11 px en `sec` -no en `llena-sec`-. Ni un hallazgo
     #  era de la app: eran corridas midiendo el estado de la de antes.
     #
-    #  Cuesta los 400 ms de la primera apertura -la fabrica se sintetiza otra
+    #  Cuesta los 400 ms de la primera apertura -la fabrica se abre otra
     #  vez- y son 224 corridas de 1456.
     #  Y `mixc` por lo mismo: para medir la pagina de CANALES hay que repartir
     #  los sesenta y cuatro pads por los dieciseis canales -si no, las dieciseis

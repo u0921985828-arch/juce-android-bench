@@ -36,7 +36,7 @@
 //
 //  Un multisample de verdad -un piano por notas y capas- son cientos de MB y no
 //  hay de donde sacarlo aqui. Es el mismo argumento que ya esta escrito para
-//  los iconos y para la mitad sintetizada de la fabrica: se dibuja/se genera
+//  los iconos y para las maquinas de la fabrica: se dibuja/se genera
 //  porque cuesta cero bytes de instalacion y porque es NUESTRO. Lo que se puede
 //  prometer es lo que la persona pidio: no un Kontakt, pero con calidad.
 //

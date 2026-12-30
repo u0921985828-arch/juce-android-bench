@@ -68,6 +68,70 @@
       <FILE id="texGra" name="grafito.png"             compile="0" resource="1" file="Source/texturas/grafito.png"/>
       <FILE id="texAce" name="acero.png"               compile="0" resource="1" file="Source/texturas/acero.png"/>
       <FILE id="texLac" name="laca.png"                compile="0" resource="1" file="Source/texturas/laca.png"/>
+      <FILE id="kit00" name="kit_00_kick.ogg" compile="0" resource="1" file="Source/kit/kit_00_kick.ogg"/>
+      <FILE id="kit01" name="kit_01_snare.ogg" compile="0" resource="1" file="Source/kit/kit_01_snare.ogg"/>
+      <FILE id="kit02" name="kit_02_hat.ogg" compile="0" resource="1" file="Source/kit/kit_02_hat.ogg"/>
+      <FILE id="kit03" name="kit_03_open.ogg" compile="0" resource="1" file="Source/kit/kit_03_open.ogg"/>
+      <FILE id="kit04" name="kit_04_rim.ogg" compile="0" resource="1" file="Source/kit/kit_04_rim.ogg"/>
+      <FILE id="kit05" name="kit_05_tom_lo.ogg" compile="0" resource="1" file="Source/kit/kit_05_tom_lo.ogg"/>
+      <FILE id="kit06" name="kit_06_tom_mi.ogg" compile="0" resource="1" file="Source/kit/kit_06_tom_mi.ogg"/>
+      <FILE id="kit07" name="kit_07_tom_hi.ogg" compile="0" resource="1" file="Source/kit/kit_07_tom_hi.ogg"/>
+      <FILE id="kit08" name="kit_08_clap.ogg" compile="0" resource="1" file="Source/kit/kit_08_clap.ogg"/>
+      <FILE id="kit09" name="kit_09_ride.ogg" compile="0" resource="1" file="Source/kit/kit_09_ride.ogg"/>
+      <FILE id="kit10" name="kit_10_crash.ogg" compile="0" resource="1" file="Source/kit/kit_10_crash.ogg"/>
+      <FILE id="kit11" name="kit_11_shake.ogg" compile="0" resource="1" file="Source/kit/kit_11_shake.ogg"/>
+      <FILE id="kit12" name="kit_12_conga.ogg" compile="0" resource="1" file="Source/kit/kit_12_conga.ogg"/>
+      <FILE id="kit13" name="kit_13_cowbell.ogg" compile="0" resource="1" file="Source/kit/kit_13_cowbell.ogg"/>
+      <FILE id="kit14" name="kit_14_tamb.ogg" compile="0" resource="1" file="Source/kit/kit_14_tamb.ogg"/>
+      <FILE id="kit15" name="kit_15_splash.ogg" compile="0" resource="1" file="Source/kit/kit_15_splash.ogg"/>
+      <FILE id="kit16" name="kit_16_bd.ogg" compile="0" resource="1" file="Source/kit/kit_16_bd.ogg"/>
+      <FILE id="kit17" name="kit_17_sd.ogg" compile="0" resource="1" file="Source/kit/kit_17_sd.ogg"/>
+      <FILE id="kit18" name="kit_18_ch.ogg" compile="0" resource="1" file="Source/kit/kit_18_ch.ogg"/>
+      <FILE id="kit19" name="kit_19_oh.ogg" compile="0" resource="1" file="Source/kit/kit_19_oh.ogg"/>
+      <FILE id="kit20" name="kit_20_rs.ogg" compile="0" resource="1" file="Source/kit/kit_20_rs.ogg"/>
+      <FILE id="kit21" name="kit_21_lt.ogg" compile="0" resource="1" file="Source/kit/kit_21_lt.ogg"/>
+      <FILE id="kit22" name="kit_22_mt.ogg" compile="0" resource="1" file="Source/kit/kit_22_mt.ogg"/>
+      <FILE id="kit23" name="kit_23_ht.ogg" compile="0" resource="1" file="Source/kit/kit_23_ht.ogg"/>
+      <FILE id="kit24" name="kit_24_cp.ogg" compile="0" resource="1" file="Source/kit/kit_24_cp.ogg"/>
+      <FILE id="kit25" name="kit_25_cy.ogg" compile="0" resource="1" file="Source/kit/kit_25_cy.ogg"/>
+      <FILE id="kit26" name="kit_26_cb.ogg" compile="0" resource="1" file="Source/kit/kit_26_cb.ogg"/>
+      <FILE id="kit27" name="kit_27_clave.ogg" compile="0" resource="1" file="Source/kit/kit_27_clave.ogg"/>
+      <FILE id="kit28" name="kit_28_maraca.ogg" compile="0" resource="1" file="Source/kit/kit_28_maraca.ogg"/>
+      <FILE id="kit29" name="kit_29_lc.ogg" compile="0" resource="1" file="Source/kit/kit_29_lc.ogg"/>
+      <FILE id="kit30" name="kit_30_mc.ogg" compile="0" resource="1" file="Source/kit/kit_30_mc.ogg"/>
+      <FILE id="kit31" name="kit_31_hc.ogg" compile="0" resource="1" file="Source/kit/kit_31_hc.ogg"/>
+      <FILE id="kit32" name="kit_32_vinyl.ogg" compile="0" resource="1" file="Source/kit/kit_32_vinyl.ogg"/>
+      <FILE id="kit33" name="kit_33_hiss.ogg" compile="0" resource="1" file="Source/kit/kit_33_hiss.ogg"/>
+      <FILE id="kit34" name="kit_34_riser.ogg" compile="0" resource="1" file="Source/kit/kit_34_riser.ogg"/>
+      <FILE id="kit35" name="kit_35_fall.ogg" compile="0" resource="1" file="Source/kit/kit_35_fall.ogg"/>
+      <FILE id="kit36" name="kit_36_impact.ogg" compile="0" resource="1" file="Source/kit/kit_36_impact.ogg"/>
+      <FILE id="kit37" name="kit_37_click.ogg" compile="0" resource="1" file="Source/kit/kit_37_click.ogg"/>
+      <FILE id="kit38" name="kit_38_static.ogg" compile="0" resource="1" file="Source/kit/kit_38_static.ogg"/>
+      <FILE id="kit39" name="kit_39_wind.ogg" compile="0" resource="1" file="Source/kit/kit_39_wind.ogg"/>
+      <FILE id="kit40" name="kit_40_thump.ogg" compile="0" resource="1" file="Source/kit/kit_40_thump.ogg"/>
+      <FILE id="kit41" name="kit_41_glitch.ogg" compile="0" resource="1" file="Source/kit/kit_41_glitch.ogg"/>
+      <FILE id="kit42" name="kit_42_scrape.ogg" compile="0" resource="1" file="Source/kit/kit_42_scrape.ogg"/>
+      <FILE id="kit43" name="kit_43_boom.ogg" compile="0" resource="1" file="Source/kit/kit_43_boom.ogg"/>
+      <FILE id="kit44" name="kit_44_tick.ogg" compile="0" resource="1" file="Source/kit/kit_44_tick.ogg"/>
+      <FILE id="kit45" name="kit_45_swell.ogg" compile="0" resource="1" file="Source/kit/kit_45_swell.ogg"/>
+      <FILE id="kit46" name="kit_46_crackl.ogg" compile="0" resource="1" file="Source/kit/kit_46_crackl.ogg"/>
+      <FILE id="kit47" name="kit_47_drone.ogg" compile="0" resource="1" file="Source/kit/kit_47_drone.ogg"/>
+      <FILE id="kit48" name="kit_48_bass.ogg" compile="0" resource="1" file="Source/kit/kit_48_bass.ogg"/>
+      <FILE id="kit49" name="kit_49_saw_bs.ogg" compile="0" resource="1" file="Source/kit/kit_49_saw_bs.ogg"/>
+      <FILE id="kit50" name="kit_50_sub_bs.ogg" compile="0" resource="1" file="Source/kit/kit_50_sub_bs.ogg"/>
+      <FILE id="kit51" name="kit_51_stab.ogg" compile="0" resource="1" file="Source/kit/kit_51_stab.ogg"/>
+      <FILE id="kit52" name="kit_52_chord.ogg" compile="0" resource="1" file="Source/kit/kit_52_chord.ogg"/>
+      <FILE id="kit53" name="kit_53_minor.ogg" compile="0" resource="1" file="Source/kit/kit_53_minor.ogg"/>
+      <FILE id="kit54" name="kit_54_pad.ogg" compile="0" resource="1" file="Source/kit/kit_54_pad.ogg"/>
+      <FILE id="kit55" name="kit_55_bell.ogg" compile="0" resource="1" file="Source/kit/kit_55_bell.ogg"/>
+      <FILE id="kit56" name="kit_56_pluck.ogg" compile="0" resource="1" file="Source/kit/kit_56_pluck.ogg"/>
+      <FILE id="kit57" name="kit_57_key.ogg" compile="0" resource="1" file="Source/kit/kit_57_key.ogg"/>
+      <FILE id="kit58" name="kit_58_organ.ogg" compile="0" resource="1" file="Source/kit/kit_58_organ.ogg"/>
+      <FILE id="kit59" name="kit_59_brass.ogg" compile="0" resource="1" file="Source/kit/kit_59_brass.ogg"/>
+      <FILE id="kit60" name="kit_60_string.ogg" compile="0" resource="1" file="Source/kit/kit_60_string.ogg"/>
+      <FILE id="kit61" name="kit_61_fifth.ogg" compile="0" resource="1" file="Source/kit/kit_61_fifth.ogg"/>
+      <FILE id="kit62" name="kit_62_lead.ogg" compile="0" resource="1" file="Source/kit/kit_62_lead.ogg"/>
+      <FILE id="kit63" name="kit_63_arp.ogg" compile="0" resource="1" file="Source/kit/kit_63_arp.ogg"/>
     </GROUP>
     <GROUP id="ZatiIcons" name="icons">
       <FILE id="icoApp" name="icon.png" compile="0" resource="0" file="ci/icon.png"/>

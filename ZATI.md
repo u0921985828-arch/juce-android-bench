@@ -643,29 +643,17 @@ Cuatro bancos de dieciséis, uno por máquina:
 | **C** | TEXTURA | lo que no es un golpe | VINYL, HISS, RISER, FALL, IMPACT, CLICK, STATIC, WIND, THUMP, GLITCH, SCRAPE, BOOM, TICK, SWELL, CRACKL, DRONE |
 | **D** | TONOS | lo melódico | BASS, SAW BS, SUB BS, STAB, CHORD, MINOR, PAD, BELL, PLUCK, KEY, ORGAN, BRASS, STRING, FIFTH, LEAD, ARP |
 
-**Los sesenta y cuatro se sintetizan**, y eso es una decisión legal antes que
-sonora. Treinta y uno venían de grabaciones de máquinas reales empotradas en el
-binario —916 250 bytes— **sin una línea de licencia por escrito**, mientras
-`THIRD-PARTY.md` afirmaba que la app sale vacía. Se resolvió quitándolas.
+**Son grabaciones en dominio público (CC0) y síntesis propia**, en Ogg Vorbis
+dentro del binario: 2 112 911 bytes en `Source/kit/`. El banco A es una batería
+grabada; el B, osciladores nuestros casi entero; el C, efectos grabados y ruido
+propio; el D, bajo, guitarras, cuerdas, metales y piano grabados, y colchones,
+bajos de oscilador y piano eléctrico nuestros. De dónde sale cada uno está escrito
+en `Tools/fabrica/PROCEDENCIA.md`, y cómo se hace, en las recetas de al lado.
 
-Lo que costó y lo que se ganó, con los 2016 pares de `Tests/kits.py`:
-
-| | con grabaciones | como está |
-|---|---|---|
-| par más parecido (listón 4.0 dB) | 5.50 dB | **5.27 dB** |
-| distancia mediana | 27.1 dB | **28.8 dB** |
-| sonoridad, del más al menos sonoro (tope 6.0) | 1.7 dB | **2.9 dB** |
-| audio de terceros en el APK | 916 250 bytes | **0** |
-
-**Y una cosa mejoró de verdad.** Comparando el T60 de cada receta contra el de
-su grabación —mientras todavía se podían comparar— la síntesis sonaba **x3.36
-más larga que su máquina en la mediana y x15.5 la peor**: un CLAP de 2.1 s donde
-el aparato da 0.135. Ésa es la razón de que la percusión sintetizada sonara
-blanda. Corregido receta a receta: **x1.00 de mediana, x1.33 la peor**. No se
-tocó `metal`: un cúmulo inarmónico bate y su T60 se corta en el primer nulo del
-batido, así que subir su `decay` bajaba el número — la medida fallando.
-
-`COWBEL` sigue sintetizado como siempre lo estuvo, y ahora como todos.
+Es la tercera fábrica. La primera llevaba 31 grabaciones de máquinas reales **sin
+una línea de licencia** y se quitó. La segunda se sintetizaba entera al arrancar:
+no debía nada a nadie y sonaba a juguete. La nota de cada pad es la misma en las
+tres, así que un proyecto viejo no desafina: cambia de timbre, no de melodía.
 
 **Todos se igualan por el MISMO camino.** La normalización salió de dentro del
 renderizado en cuanto hubo dos formas de llegar al final: dos caminos que se
@@ -1060,9 +1048,9 @@ medida las cierra, que es lo que no se puede deducir leyendo el código de hoy.
 **1 · `THIRD-PARTY.md` decía que la app sale vacía, y no era verdad.** Afirmaba
 que «no se distribuye ni un solo sample, loop, preset ni sonido de fábrica»
 mientras `Source/kits/` llevaba **31 ficheros FLAC, 916 250 bytes**, empotrados
-en el binario y sin una línea de licencia. **Resuelto quitándolas**: los 64 se
-sintetizan y el audio de terceros dentro del APK pasa a cero. Ver §9, con lo que
-costó y lo que se ganó.
+en el binario y sin una línea de licencia. **Resuelto quitándolas**, y
+desde entonces nada entra sin su licencia escrita: los 64 de hoy son CC0 y
+síntesis propia, con la procedencia de cada uno en `Tools/fabrica/`. Ver §9.
 
 **2 · Había marcas ajenas en `Source/`, y el documento que lo prohíbe afirmaba
 que no.** Trece nombres de pad visibles acabados en `808`, un preset `808 SUB`

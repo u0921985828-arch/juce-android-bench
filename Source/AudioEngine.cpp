@@ -7117,6 +7117,8 @@ void AudioEngine::copyStateFrom (const AudioEngine& s) noexcept
         }
         ins[c].eqFx.ponAncho  (s.ins[c].eqFx.anchoDe());
         ins[c].eqFx.ponSalida (s.ins[c].eqFx.salidaDe());
+        //  Y LOS SIETE FADERS DEL GRAFICO, que faltaban: el fichero salia con el GEQ puesto y plano (demo#mezcla).
+        for (int b = 0; b < Analogico::Geq7::kBandas; ++b) ins[c].geqFx.ponBanda (b, s.ins[c].geqFx.banda (b));
     }
 
     //  Los cuatro de DINAMICA ya han viajado en el bucle de `fxP` de arriba,

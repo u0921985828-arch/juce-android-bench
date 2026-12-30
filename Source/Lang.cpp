@@ -1763,19 +1763,6 @@ namespace
           "ستة عشر على الشاشة وأربعة بنوك: A و B و C و D. تعرض الشبكة واحدًا "
           "وتستمر الثلاثة الأخرى في العزف. المس واحدًا فيصدر صوتًا؛ واستمر بالضغط "
           "ليفتح كل ما يمكن فعله به." },
-        { "CARGAR trae un fichero, GRABAR toma lo que oiga el microfono y "
-          "FABRICA rellena los 64 con sonidos que se sintetizan aqui dentro, "
-          "sin ocupar sitio. AUTO CHOP parte un break por sus golpes y lo "
-          "reparte por los pads.", "CARGAR trae un fichero, GRABAR toma lo que oiga el micrófono y FÁBRICA rellena los 64 con sonidos que se sintetizan aquí dentro, sin ocupar sitio. AUTO CHOP parte un break por sus golpes y lo reparte por los pads.",
-          "LOAD brings in a file, REC takes whatever the microphone hears, and "
-          "FACTORY fills all 64 with sounds synthesised in here, taking up no "
-          "space at all. AUTO CHOP splits a break at its hits and spreads it "
-          "across the pads.",
-          "载入可导入文件，录音可采集麦克风输入，工厂音色则用应用内合成的声音填满全部 64 个音垫，"
-          "不占任何安装空间。自动切片会按鼓点切开一段循环并分配到各音垫。",
-          "«تحميل» يجلب ملفًا، و«تسجيل» يأخذ ما يسمعه الميكروفون، و«المصنع» يملأ "
-          "الأربعة والستين بأصوات تُركَّب هنا بالكامل دون أن تشغل أي مساحة. "
-          "و«التقطيع التلقائي» يقسم اللفة عند ضرباتها ويوزعها على البادات." },
         { "En SEC la rejilla son dieciseis pasos por dieciseis pads: toca una "
           "casilla y suena ahi. Con un paso tocado aparecen debajo sus mandos "
           "- nota, fuerza, repeticion, filtro y los bloqueos. Y en PIANO se "

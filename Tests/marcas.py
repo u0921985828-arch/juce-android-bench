@@ -43,9 +43,9 @@ ARBOL = ["Source", "Zati.jucer"]
 #  NINGUNA EXCEPCION, y eso es nuevo. Aqui vivian Tools/fabrica.py -de donde
 #  salia cada grabacion- y Tests/clon.py -cuanto se parecia cada receta a la
 #  suya-: los dos nombraban los aparatos y los dos hacian falta mientras las
-#  grabaciones estuvieran dentro del binario. Desde que la fabrica se sintetiza
-#  entera no hay procedencia que documentar, los dos se retiraron, y el
-#  repositorio no nombra una marca ajena en ningun sitio.
+#  grabaciones estuvieran dentro del binario. Se retiraron con ellas: las de
+#  ahora son CC0, su procedencia esta en Tools/fabrica/PROCEDENCIA.md y ninguna
+#  nombra una maquina de nadie.
 FUERA = ()
 
 
