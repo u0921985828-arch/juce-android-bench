@@ -371,7 +371,9 @@ miembros = {i.filename: z.read (i.filename) for i in z.infolist()}
 apartadas = 0
 texto = {}
 for f, b in miembros.items():
-    if f.endswith (".so"):
+    #  Por lo que lleva dentro y no por el nombre: el bundle guarda ademas la
+    #  .so con sus simbolos, `libjuce_jni.so.sym`, y ahi van otra vez las 262.
+    if b"OggS" in b:
         b, cuantas = sinGrabaciones (b)
         apartadas = max (apartadas, cuantas)
     texto[f] = cadenas (b)
